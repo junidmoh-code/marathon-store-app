@@ -32,6 +32,7 @@ import { InsightsLogProvider } from "./insights/InsightsLogProvider";
 import UpdateBanner from "./update/UpdateBanner";
 import ClockWarningBanner from "./components/ClockWarningBanner";
 import AuthGate from "./components/AuthGate";
+import PhoneUnlockRow from "./device/PhoneUnlockRow.jsx";
 import { usePermissions } from "./components/PermissionsContext";
 import { useBrandCheckCount } from "./components/concrete/BrandCheckTab";
 import { canVerifyBrand, useConcreteLiveSet } from "./components/concrete/concreteStore";
@@ -635,7 +636,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
         name,
         initial: (name[0] || "?").toUpperCase(),
         alerts: <NotificationSettingsRow push={push} mute={mute} />,
-        signOut: <HomeSignOutRow name={name} onSignOut={homeSignOut} />,
+        signOut: <><PhoneUnlockRow /><HomeSignOutRow name={name} onSignOut={homeSignOut} /></>,
         // The setting screens among the hub's cards, already gated above: a
         // second way in, from Settings. The hub keeps them too.
         cards: SETTING_CARDS.map((k) => allCards.find((c) => c.key === k)).filter(Boolean),

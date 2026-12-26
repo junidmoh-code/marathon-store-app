@@ -21,7 +21,7 @@ database, so **pressing an action in it is real.**
 | 3 | Upload key | **DONE**, backup **NEEDS JUNID** | `~/.marathon-sky-app/release/` on this Mac, with its password in a file beside it. **There is no backup.** Copy the folder somewhere safe. If it is lost, Google can reset it [3]. |
 | 4 | Company account | **DONE** (from Signal Studio's records) | Junid Trading (Pty) Ltd was verified on 17 November 2026. The public developer name says "Signal Studio". |
 | 5 | App in Play Console | **NEEDS JUNID** | Steps below. |
-| 6 | Permissions | **DONE** | Internet, camera, vibrate. |
+| 6 | Permissions | **DONE** | Internet, camera, vibrate, and fingerprint or face unlock (`USE_BIOMETRIC`; Android does not ask the person for it, and it has no form in Play). The app only hears yes or no from the phone, so nothing about it goes under Data safety. |
 | 7 | Icon and feature picture | **DONE** | `play-icon-512.png` and `google/feature-1024x500.png` in `~/brain/jobs/S161-SKYAPP/store/`. |
 | 8 | Store pictures | **DONE** as a draft | 8 pictures with made-up data in `~/brain/jobs/S161-SKYAPP/store/` (`apple/` 1320 x 2868, `google/` 1080 x 2160). Two, and the feature picture, show the mountain: replace them if its licence is not found. |
 | 9 | Name and description | **DONE** as a draft | `store-listing.md`. Junid approves. |

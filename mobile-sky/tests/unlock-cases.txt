@@ -1,0 +1,130 @@
+# The rules of the Face ID / fingerprint lock. Both phones run these same cases: sh mobile-sky/scripts/test-unlock.sh
+# "start" = the app is opened with that saved choice. Then: step => what the app must do ; open, locked or leaving ; what is saved
+# said X = the page says X is signed in ("-" nobody) · page = a new page started · yes/no/changed = the phone's own answer
+# left N / back N = seconds on a clock · choose X on|off = the offer or the switch · slow = the sign-out has not answered
+
+start -  # first sign-in, the offer, yes; from then on asked at every start
+said - =>  ; open ; -
+said A => offer ; open ; -
+choose A on => save ; open ; A on
+
+start A on  # opened, face accepted, the page finishes behind the lock
+page =>  ; locked ; A on
+said A =>  ; locked ; A on
+yes => open ; open ; A on
+
+start A on  # the face is quicker than the page
+yes => open ; open ; A on
+page =>  ; open ; A on
+said A =>  ; open ; A on
+
+start A on  # cancelled or failed: the normal sign-in; the same person signs in and the lock stays on, no second question
+page =>  ; locked ; A on
+said A =>  ; locked ; A on
+no => signOut ; leaving ; A on
+yes =>  ; leaving ; A on
+said - => startOver ; leaving ; A on
+page =>  ; leaving ; A on
+said - => open ; open ; A on
+said A =>  ; open ; A on
+
+start A on  # cancelled, then another person signs in: nothing is inherited
+no => signOut ; leaving ; A on
+page =>  ; leaving ; A on
+said - => open ; open ; A on
+said B => save,offer ; open ; -
+choose B off => save ; open ; B off
+
+start A on  # the sign-out hangs: started again, still locked, asked again
+said A =>  ; locked ; A on
+no => signOut ; leaving ; A on
+slow => startOver ; leaving ; A on
+page =>  ; leaving ; A on
+said A => signOut ; leaving ; A on
+said - => startOver ; leaving ; A on
+page =>  ; leaving ; A on
+said - => open ; open ; A on
+
+start A on  # nobody is signed in any more: the sign-in screen, without a face
+page =>  ; locked ; A on
+said - => open ; open ; A on
+
+start A on  # another account is in the page than the one that chose the lock
+page =>  ; locked ; A on
+said B => signOut ; leaving ; A on
+yes =>  ; leaving ; A on
+
+start A on  # the same, noticed after the face
+yes => open ; open ; A on
+said B => signOut ; leaving ; A on
+
+start A on  # signed out in the open app: the yes is forgotten, the next sign-in is asked
+said A =>  ; locked ; A on
+yes => open ; open ; A on
+said - => save ; open ; -
+said A => offer ; open ; -
+
+start A off  # a no is remembered for that person, also after a sign-out; never locked
+said A =>  ; open ; A off
+left 0 =>  ; open ; A off
+back 9999 =>  ; open ; A off
+said - =>  ; open ; A off
+said A =>  ; open ; A off
+said B => save,offer ; open ; -
+
+start A on  # a face or finger was added on the phone: sign in once, then asked again
+said A =>  ; locked ; A on
+changed => save,signOut ; leaving ; -
+said - => startOver ; leaving ; -
+page =>  ; leaving ; -
+said - => open ; open ; -
+said A => offer ; open ; -
+
+start A on  # a short time away does not ask, 5 minutes does; coming and going does not add up
+said A =>  ; locked ; A on
+yes => open ; open ; A on
+left 0 =>  ; open ; A on
+back 299 =>  ; open ; A on
+left 400 =>  ; open ; A on
+back 699 =>  ; open ; A on
+left 1000 =>  ; open ; A on
+back 1300 => prove ; locked ; A on
+yes => open ; open ; A on
+
+start A on  # left again while the phone was asking: still locked, asks again
+said A =>  ; locked ; A on
+left 0 =>  ; locked ; A on
+back 1 => prove ; locked ; A on
+
+start A on  # an old page that says "nobody" while the lock is down is not believed
+said A =>  ; locked ; A on
+yes => open ; open ; A on
+left 0 =>  ; open ; A on
+back 301 => prove ; locked ; A on
+said - => startOver ; leaving ; A on
+page =>  ; leaving ; A on
+said - => open ; open ; A on
+
+start A on  # a reload or a crash of the page neither locks nor opens
+page =>  ; locked ; A on
+said A =>  ; locked ; A on
+page =>  ; locked ; A on
+said A =>  ; locked ; A on
+yes => open ; open ; A on
+page =>  ; open ; A on
+said A =>  ; open ; A on
+
+start A on  # after the sign-in screen: waiting there is never locked
+page =>  ; locked ; A on
+said - => open ; open ; A on
+left 0 =>  ; open ; A on
+back 9999 =>  ; open ; A on
+
+start A on  # switched off, only in the open app and only for the person who is in
+choose A off =>  ; locked ; A on
+said A =>  ; locked ; A on
+choose A off =>  ; locked ; A on
+yes => open ; open ; A on
+choose B off =>  ; open ; A on
+choose A off => save ; open ; A off
+yes =>  ; open ; A off

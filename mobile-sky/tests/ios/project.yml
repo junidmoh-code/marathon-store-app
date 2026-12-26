@@ -1,0 +1,19 @@
+# The iPhone app with one more target: a robot that taps through the Face ID lock on a simulator, on the made-up-data build.
+# Never part of the real project. See UnlockUITests.swift.
+include:
+  - path: ../../ios/project.yml
+    relativePaths: true
+name: UnlockTests
+targets:
+  MarathonSky:
+    settings: { base: { INFOPLIST_FILE: ../../ios/MarathonSky/Info.plist } }
+  UnlockUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UnlockUITests.swift]
+    dependencies: [{ target: MarathonSky }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.marathonclub.sky.uitests, GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: MarathonSky } }
+schemes:
+  UnlockUITests:
+    build: { targets: { MarathonSky: all, UnlockUITests: [test] } }
+    test: { targets: [UnlockUITests], config: Debug }

@@ -22,4 +22,5 @@ You need a staff login made by your manager. The app is not for the public.
 **Review notes (both)**
 
 This app is only for the staff of Marathon Club shops in South Africa. Staff cannot make their own account; a manager makes it.
+Face ID, Touch ID or fingerprint is a choice each person makes after signing in. It only unlocks the app on that phone; the login stays the same, and cancelling it leads to the normal sign-in.
 Demo login: OPEN. It does not exist yet and must show made-up products and customers only.
