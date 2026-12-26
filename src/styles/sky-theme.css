@@ -10,29 +10,25 @@
  * a non-important inline declaration, so this changes how screens LOOK and
  * nothing about what they do.
  *
- * The map, in the DNA's words (design/DNA.md):
- *   page blacks ................ transparent — the room shows through, raw
- *   dark panels / sheets / cards STANDARD glass (40% white, blur 28, rim)
- *   faint white surfaces ....... standard glass
- *   modal scrims ............... transparent (nothing darkens the photo)
- *   ALL text ................... NAVY (#0b2a52). White on glass read as white
- *                                on clouds (Junid, 2026-11-02); navy clears
- *                                4.5:1 on glass AND on the bare sky
- *   the old accent blue ........ navy text; solid fills become navy buttons
- *                                (white text kept on those fills only)
- *   orange / amber ............. navy (no orange in the DNA)
- *   red / green ................ KEPT as deep red / deep green text on light
- *                                glass — a refusal and a success mean something
+ * The map (new identity, Junid 26 Dec 2026: white words on see-through surfaces, one orange accent, no white fill anywhere).
+ * Every value is a token, so day and night differ only in sky.css and skin-night.css:
+ *   page blacks ................ transparent: the photo shows through
+ *   dark panels, sheets, cards . the see-through surface (--sky-glass), denser where much is written (--sky-glass-strong)
+ *   faint white surfaces ....... the same surface, thinner
+ *   modal scrims ............... transparent
+ *   white, dim and blue words .. the ink of the look (--sky-ink and its deep form)
+ *   the old accent blue ........ words: ink; solid fills: the accent, with --sky-on-fill words on them
+ *   old orange and amber words . --sky-warn: a warning, not the accent
+ *   red and green .............. kept: a refusal and a success mean something
  *
  * Scope: html[data-sky="on"] #root only. The TV board turns it off (useSkyOff).
  * The screens rebuilt by hand use classes, not these inline colours, so the
  * remap never reaches them.
  */
 
-/* ── Type: navy ink is the default for everything in the app. Legacy screens
- * get the deeper navy: a title there may sit on the bare sky rather than on
- * glass, and #0b2a52 measured 4.36:1 on the sky's mid-blue. */
-html[data-sky="on"] #root { color: var(--sky-ink); --sky-legacy-ink: var(--sky-ink-deep); }   /* deep ink: the brighter phone sky (5 Nov) put #071d3d at 4.43:1 */
+/* ── Type: the look's ink is the default for everything in the app. Legacy screens
+ * get the deeper ink: a title there may sit on the bare photo rather than on a surface. */
+html[data-sky="on"] #root { color: var(--sky-ink); --sky-legacy-ink: var(--sky-ink-deep); }
 html[data-sky="on"] #root [style*="font-family: -apple-system"],
 html[data-sky="on"] #root [style*="font-family: system-ui"],
 html[data-sky="on"] #root [style*="SF Pro Display"] {
@@ -54,7 +50,7 @@ html[data-sky="on"] #root [style*="background: rgb(5, 5, 5)"]:not([style*="posit
   background: transparent !important;
 }
 
-/* ── Dark panels, sheets and cards → white glass ── */
+/* ── Dark panels, sheets and cards → the see-through surface ── */
 html[data-sky="on"] #root [style*="background: rgb(4, 5, 10)"],
 html[data-sky="on"] #root [style*="background: rgb(6, 9, 20)"],
 html[data-sky="on"] #root [style*="background: rgb(17, 17, 17)"],
@@ -76,11 +72,6 @@ html[data-sky="on"] #root [style*="background: rgba(6, 9, 20"] {
   border-color: var(--sky-rim) !important;
   box-shadow: var(--sky-highlight), var(--sky-shadow) !important;
   color: var(--sky-ink);
-}
-/* A text box with such a card colour of its own (the broadcast message) is white by day, solid: these are the colours its live
-   blur used to give (measured, 26 Dec 2026), and no cloud shows through while a person types. Night as it is. */
-html[data-sky="on"]:not([data-theme="night"]) #root :is(textarea, select)[style*="background: rgb(4, 5, 10)"] {
-  background: linear-gradient(180deg, rgb(231, 243, 255), rgb(233, 243, 255) 52%, rgb(222, 238, 255)) !important;
 }
 /* The danger modal (shop switch on the phone) stays glass with its red rim. */
 html[data-sky="on"] #root [style*="background: rgb(28, 14, 14)"] {
@@ -129,7 +120,7 @@ html[data-sky="on"] #root span[style*="background: rgba(0, 0, 0, 0."] {
   color: var(--sky-ink) !important;
 }
 
-/* ── Solid accent fills → navy primary buttons ── */
+/* ── Solid accent fills → the accent, with its own ink ── */
 html[data-sky="on"] #root [style*="background: rgb(74, 127, 255)"],
 html[data-sky="on"] #root [style*="background: rgb(60, 110, 255)"],
 html[data-sky="on"] #root [style*="background: rgb(10, 132, 255)"],
@@ -139,7 +130,7 @@ html[data-sky="on"] #root [style*="background: rgb(47, 111, 224)"] {
   border-color: var(--sky-fill) !important;
 }
 
-/* ── Borders in the old accent / hairline whites → the white rim ── */
+/* ── Borders in the old accent / hairline whites → the rim ── */
 html[data-sky="on"] #root [style*="solid rgba(60, 110, 255"],
 html[data-sky="on"] #root [style*="solid rgba(74, 127, 255"],
 html[data-sky="on"] #root [style*="solid rgba(120, 150, 255"],
@@ -152,7 +143,7 @@ html[data-sky="on"] #root [style*="solid rgba(255, 170, 40"] {
   border-color: rgb(var(--sky-r) / calc(var(--sky-r1) * .75)) !important;
 }
 
-/* ── Text: white, the old accent blue, the dim greys and the dim whites → white ──
+/* ── Text: white, the old accent blue, the dim greys and the dim whites → the ink ──
  * Matched as a whole declaration ("; color:" or at the start) so a
  * background-color or border-color with the same value is not caught. */
 html[data-sky="on"] #root [style^="color: rgb(255, 255, 255)"], html[data-sky="on"] #root [style*="; color: rgb(255, 255, 255)"],
@@ -184,7 +175,7 @@ html[data-sky="on"] #root [style^="color: rgba(157, 188, 255"], html[data-sky="o
 html[data-sky="on"] #root [style^="color: rgba(255, 255, 255, 0.3"], html[data-sky="on"] #root [style*="; color: rgba(255, 255, 255, 0.3"] {
   color: var(--sky-legacy-ink) !important;
 }
-/* Orange and amber are not in the DNA. */
+/* Old orange and amber words are warnings: never the accent's orange. */
 html[data-sky="on"] #root [style^="color: rgb(251, 191, 36)"], html[data-sky="on"] #root [style*="; color: rgb(251, 191, 36)"],
 html[data-sky="on"] #root [style^="color: rgb(255, 159, 10)"], html[data-sky="on"] #root [style*="; color: rgb(255, 159, 10)"],
 html[data-sky="on"] #root [style^="color: rgb(245, 166, 35)"], html[data-sky="on"] #root [style*="; color: rgb(245, 166, 35)"],
@@ -195,8 +186,7 @@ html[data-sky="on"] #root [style^="color: rgb(255, 209, 102)"], html[data-sky="o
   color: var(--sky-warn) !important;
   font-weight: 700;
 }
-/* Red stays red — a refusal must still look like one — deepened and given a
-   white halo so it reads on the blue room. */
+/* Red stays red — a refusal must still look like one — in the look's own red. */
 html[data-sky="on"] #root [style*="; color: rgb(248, 113, 113)"], html[data-sky="on"] #root [style^="color: rgb(248, 113, 113)"],
 html[data-sky="on"] #root [style*="; color: rgb(255, 107, 107)"], html[data-sky="on"] #root [style^="color: rgb(255, 107, 107)"],
 html[data-sky="on"] #root [style*="; color: rgb(255, 69, 58)"], html[data-sky="on"] #root [style^="color: rgb(255, 69, 58)"] {
@@ -220,14 +210,14 @@ html[data-sky="on"] #root [style*="; color: rgb(74, 202, 122)"], html[data-sky="
   color: var(--sky-good) !important;
 }
 
-/* ── SVG strokes in the old accent → white ── */
+/* ── SVG strokes in the old accent → the ink ── */
 html[data-sky="on"] #root svg[stroke="#4A7FFF"], html[data-sky="on"] #root svg[stroke="#6A9FFF"],
 html[data-sky="on"] #root svg [stroke="#4A7FFF"], html[data-sky="on"] #root svg[stroke="rgba(255,255,255,.35)"],
 html[data-sky="on"] #root svg[stroke="rgba(255,255,255,.65)"], html[data-sky="on"] #root svg[stroke="#fff"] {
   stroke: var(--sky-ink);
 }
 
-/* ── Form fields → white fields with navy text ── */
+/* ── Form fields → a surface with the ink on it ── */
 html[data-sky="on"] #root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
 html[data-sky="on"] #root textarea,
 html[data-sky="on"] #root select {
@@ -242,8 +232,8 @@ html[data-sky="on"] #root .sky-search input::placeholder { color: var(--sky-ink-
 html[data-sky="on"] #root input[type="checkbox"], html[data-sky="on"] #root input[type="radio"] { accent-color: var(--sky-navy); }
 
 
-/* ── White text survives ONLY on solid fills (navy buttons, the red alarm) ──
- * Last in the file so it wins over the navy remap above, for the fill itself
+/* ── A solid fill has its own ink (the accent's, and white on the red alarm) ──
+ * Last in the file so it wins over the remap above, for the fill itself
  * and everything inside it. */
 html[data-sky="on"] #root [style*="background: rgb(74, 127, 255)"], html[data-sky="on"] #root [style*="background: rgb(74, 127, 255)"] *,
 html[data-sky="on"] #root [style*="background: rgb(60, 110, 255)"], html[data-sky="on"] #root [style*="background: rgb(60, 110, 255)"] *,
