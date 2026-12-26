@@ -155,6 +155,24 @@ it("while the finger is down no style is written and no size or style is read", 
     it("busy: it stays under the finger, no jump up", () => { const s = low({ canClose: () => false }); s.drag(100, 110, 32); run(16); expect(s.y()).toBeGreaterThanOrEqual(400); });
     it("once it is open, a pull counts as always", () => { const s = low(); s.drag(100, 120, 400); run(200); s.up(); run(1500); s.drag(100, 260, 800); run(200); s.up(); run(1500); expect(s.onClose).toHaveBeenCalledTimes(1); });
   });
+  it("with nothing in it to scroll it says so; with a list, or once it has grown, it does not", () => {
+    let grown; vi.stubGlobal("ResizeObserver", class { constructor(f) { grown = f; } observe() {} disconnect() {} });
+    const make = (inside, tall = 600) => { const has = new Set(), p = animated({ ...target(), offsetHeight: 600, clientHeight: 600, scrollHeight: tall, scrollTop: 0, overflowY: "auto", isConnected: true, parentElement: null, tagName: "DIV", querySelectorAll: () => inside, setAttribute: (k) => has.add(k), removeAttribute: (k) => has.delete(k) }); return { p, has, off: attachSheetDrag(p, () => null, () => ({ onClose() {} })) }; };
+    const list = { scrollHeight: 900, clientHeight: 300, overflowY: "auto" }, cut = { scrollHeight: 90, clientHeight: 30, overflowY: "hidden" }, row = { scrollHeight: 40, clientHeight: 40, overflowY: "auto" };
+    expect(make([], 900).has.has("data-fits")).toBe(false); expect(make([row, list]).has.has("data-fits")).toBe(false);
+    const a = make([row, cut]); expect(a.has.has("data-fits")).toBe(true); a.p.scrollHeight = 900; grown(); expect(a.has.has("data-fits")).toBe(false);
+    const b = make([row]); const inner = { ...list, closest: () => null, parentElement: b.p, scrollTop: 0, tagName: "DIV" };   // a list that filled without a change of size
+    b.p.on.touchstart.forEach((f) => f({ target: inner, touches: [{ clientX: 1, clientY: 1 }] })); expect(b.has.has("data-fits")).toBe(false);
+    const box = { scrollHeight: 40, clientHeight: 40, overflowY: "auto" }, t = make([box]); expect(t.has.has("data-fits")).toBe(true);   // a text box that fills up while it is typed in
+    box.scrollHeight = 200; t.p.on.input.forEach((f) => f({ target: box })); run(120); expect(t.has.has("data-fits")).toBe(false);
+    const c = make([]); expect(c.has.has("data-fits")).toBe(true); c.off(); expect(c.has.size).toBe(0);
+  });
+  it("a keyboard over a sheet that already has its full height: its size stays, and it can scroll all the same", () => {
+    const vv = { ...target(), height: 800, offsetTop: 0 }; window.visualViewport = vv; const has = new Set();
+    const p = animated({ ...target(), offsetHeight: 700, clientHeight: 700, scrollHeight: 700, scrollTop: 0, overflowY: "auto", isConnected: true, parentElement: null, tagName: "DIV", contains: () => true, getBoundingClientRect: () => ({ top: 100 }), querySelectorAll: () => [], setAttribute: (k) => has.add(k), removeAttribute: (k) => has.delete(k) });
+    p.style.setProperty = () => { p.scrollHeight = 1040; }; attachSheetDrag(p, () => null, () => ({ onClose() {} })); expect(has.has("data-fits")).toBe(true);
+    document.activeElement = { tagName: "INPUT", type: "tel", parentElement: p, getBoundingClientRect: () => ({ top: 300 }) }; vv.height = 460; vv.on.resize.forEach((f) => f()); run(32); expect(has.has("data-fits")).toBe(false);
+  });
   it("a keyboard that opened during a touch that was no drag still gets its room when the finger lifts", () => {
     const vv = { ...target(), height: 800, offsetTop: 0 }; window.visualViewport = vv; const s = sheet(), wrote = [];
     s.panel.style.setProperty = (k, v) => wrote.push([k, v]); s.panel.contains = () => true; s.panel.getBoundingClientRect = () => ({ top: 200 });
