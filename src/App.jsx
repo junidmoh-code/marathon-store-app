@@ -184,6 +184,7 @@ import { parentOf, requestHomePanel, takeHomePanel, isAdminDesignScreen } from "
 import ChipTabs from "./components/shared/ChipTabs.jsx";
 import { useSkyOff, SkyShellHeader, SkyLogo, SkyRound, SkySearch, SkyPopover, SkyStorePill, ProductStage, SkyPlus, SkyBottomBar, BrandMark } from "./components/sky/Sky.jsx";
 import { IconCart, IconBox, IconBag, IconLayers, IconExpand, IconCamera as SkyIconCamera, IconClose as SkyIconClose } from "./components/sky/SkyIcons.jsx";
+import "./styles/tabs/b2.css";   // many screens share it: first load, in its old place (it came in only through EnginePolicyCard, now loaded on demand)
 import "./styles/tabs/wall.css";
 import "./styles/photo-viewer.css";
 import LookSwitch from "./components/sky/LookSwitch.jsx";
