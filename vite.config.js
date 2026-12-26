@@ -70,6 +70,8 @@ export default defineConfig({
   plugins: [react(), keepTopNames(), emitVersionJson(), retainAssets(), skyCards()],
   define: {
     __BUILD_VERSION__: JSON.stringify(buildVersion),
+    // The stores' checkers' sign-in (src/checkers/open.js): a salted hash, only for the phone apps, set by mobile-sky/scripts/build-web.sh.
+    __SKY_CHECKERS__: JSON.stringify(process.env.SKY_CHECKERS || ""),
     // NO API KEY IS BAKED INTO THIS BUNDLE, and none may be added. The photo
     // cleanup action used to define __GEMINI_API_KEY__ here from the build
     // machine's env, which put a spendable Google key in front of anyone who

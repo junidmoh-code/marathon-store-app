@@ -23,6 +23,7 @@ import { auth } from "../firebase";
 import { toAuthPassword, usernameToEmail } from "../utils/auth-utils";
 import OnScreenKeyboard, { isTouchOnlyDevice } from "./OnScreenKeyboard";
 import { isPhone } from "../device/phoneKeyboard.js";
+import { PrivacyLink } from "./PrivacyLink.jsx";
 
 const FONT   = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 const BLUE   = "#4A7FFF";
@@ -48,6 +49,8 @@ export default function Login() {
     if (!canSubmit) return;
     setBusy(true);
     setError(null);
+    // Phone builds only: the stores' checkers' name and PIN open made-up data, no server. Everybody else goes on as always.
+    if (typeof __SKY_CHECKERS__ !== "undefined" && __SKY_CHECKERS__ && await import("../checkers/open.js").then((m) => m.openCheckers(username, pin, __SKY_CHECKERS__)).catch(() => false)) return;
     try {
       const email    = usernameToEmail(username);
       const password = toAuthPassword(pin);
@@ -164,6 +167,7 @@ export default function Login() {
 
         <div style={{ marginTop:20, textAlign:"center", fontSize:12, color:"#555" }}>
           Admin? <a href="#admin" style={{ color:BLUE_L, textDecoration:"none" }}>Sign in with Google</a>
+          <div><PrivacyLink style={{ color:BLUE_L }} /></div>
         </div>
       </form>
 

@@ -1,16 +1,25 @@
 # Marathon Sky on Android: Google Play checklist
 
-25 December 2026. **NOT READY TO SUBMIT.** Nothing has been created in Play Console or uploaded.
+26 December 2026. **NOT READY TO SUBMIT.** Nothing has been created in Play Console or uploaded.
 
-DONE = built and checked as described. OPEN = work left. NEEDS JUNID = his decision, account or approval.
+DONE = built and checked as described. OPEN = work left. NEEDS JUNID = Junid's decision, account or approval.
 
 App two. All its screens are inside the app; nothing loads from the preview link, so nothing runs out. The shop data is the live
 database, so **pressing an action in it is real.**
 
-**Open before this build can be called ready:** the night mountain picture is a stock photo and no licence for it was found.
+**Company:** JUNID TRADING (PTY) LTD, 15 Sandown Rd, North Beach, Durban 4001, South Africa (as on Signal Studio's public Google Play page,
+26 December 2026). Same Apple and Google accounts as Signal Studio.
+**Background photos:** "Junid, 26 Dec 2026: I generated the mountain photos."
+This app is for the company's own staff only. It is not for the public stores' search or charts.
 
-**Risk:** Google must be able to log in to review it [1], and can refuse an app that is too thin. Internal testing (up to
-100 people by email) "might not be subject to standard Play policy or security reviews" [2], so start there.
+## The route: closed testing, staff by email (read 26 December 2026)
+
+Chosen: a **closed testing** track. Only listed Google accounts can install it, up to 2,000 a list, and it updates through
+Play [2]. Start with **internal testing** (up to 100) on Junid's phone [2]. Google calls these testing tracks and does not
+state that one may be used for good [2]. A private app in managed Google Play would need device management on staff's own
+phones [5], so it is not used.
+
+**Risk:** a closed track needs the app content forms and a working demo login [1][4], and some reviews take 7 days or longer [6].
 
 ## Checklist
 
@@ -19,27 +28,33 @@ database, so **pressing an action in it is real.**
 | 1 | Package name | **DONE** in the build | `com.marathonclub.sky`. Fixed for ever at the first upload. Not checked with Play. |
 | 2 | Signed build | **DONE** | `~/brain/jobs/S161-SKYAPP/files/marathon-sky-1.0.0.aab` for Play and the `.apk` beside it for a direct install. Version 1.0.0 (code 1), Android 16 (level 36). Built and opened on an Android 15 test phone in the cloud with made-up data, day and night, switching by itself. Not run on a real phone. |
 | 3 | Upload key | **DONE**, backup **NEEDS JUNID** | `~/.marathon-sky-app/release/` on this Mac, with its password in a file beside it. **There is no backup.** Copy the folder somewhere safe. If it is lost, Google can reset it [3]. |
-| 4 | Company account | **DONE** (from Signal Studio's records) | Junid Trading (Pty) Ltd was verified on 17 November 2026. The public developer name says "Signal Studio". |
+| 4 | Company account | **DONE** | JUNID TRADING (PTY) LTD, verified by Google on 17 November 2026 (Signal Studio's own notes). Public developer name: "Signal Studio by Junid Trading" (Signal Studio's Play page, 26 December 2026); Marathon Sky would show the same name. Company accounts have no 12-tester rule [7]. |
 | 5 | App in Play Console | **NEEDS JUNID** | Steps below. |
 | 6 | Permissions | **DONE** | Internet, camera, vibrate, and fingerprint or face unlock (`USE_BIOMETRIC`; Android does not ask the person for it, and it has no form in Play). The app only hears yes or no from the phone, so nothing about it goes under Data safety. |
 | 7 | Icon and feature picture | **DONE** | `play-icon-512.png` and `google/feature-1024x500.png` in `~/brain/jobs/S161-SKYAPP/store/`. |
-| 8 | Store pictures | **DONE** as a draft | 8 pictures with made-up data in `~/brain/jobs/S161-SKYAPP/store/` (`apple/` 1320 x 2868, `google/` 1080 x 2160). Two, and the feature picture, show the mountain: replace them if its licence is not found. |
+| 8 | Store pictures | **DONE** as a draft | 8 pictures with made-up data in `~/brain/jobs/S161-SKYAPP/store/` (`apple/` 1320 x 2868, `google/` 1080 x 2160). Two, and the feature picture, show the mountain, see row 14. |
 | 9 | Name and description | **DONE** as a draft | `store-listing.md`. Junid approves. |
-| 10 | Privacy policy | **OPEN** | Too thin, and not linked inside the app. Same gaps as in the Apple checklist. |
-| 11 | Data safety form | **NEEDS JUNID** | Draft below. Not needed for internal testing only [4]. |
-| 12 | Demo login | **NEEDS JUNID** | Made-up data only. Not built. |
+| 10 | Privacy policy | **OPEN**, one gap | `/privacy` is rewritten and checked against the code, names JUNID TRADING (PTY) LTD with its address and contact, and opens from the sign-in screen and Settings. **NEEDS JUNID:** how long records are kept; then a lasting public address. Google wants it public, without a login, not a PDF [8][1]. |
+| 11 | Data safety form | **NEEDS JUNID** | Draft below. Needed for closed testing; not for internal testing only [4]. |
+| 12 | Login for the checkers | **DONE** in the code, goes into build 3 | Name and PIN open the app on made-up data inside the build; nothing of the live system is used. Phone builds only. Text: `checkers.md`; name and PIN: see the private file on Junid's Mac. Goes under App content > App access [1]. |
 | 13 | Content rating, audience, ads | **NEEDS JUNID** | 18 and over, no ads. |
-| 14 | Mountain picture licence | **NEEDS JUNID** | Show a licence that allows use in an app, or choose another picture. |
+| 14 | Background photos (two) | **DONE** | Source: "Junid, 26 Dec 2026: I generated the mountain photos." |
 | 15 | Test on a real phone | **NEEDS JUNID** | Sign in, scan, take a photo, poor signal, the back button. |
+| 16 | Account deletion | Not needed while sign-up is off in the store build; **OPEN** if it ships | In the app and on a web page [9]. |
+| 17 | Developer verification | **NEEDS JUNID** to check | Global rollout begins January 2027 [10]. Check the package shows as registered in Play Console [11]. |
+| 18 | Staff Google accounts | **NEEDS JUNID** | About 40 addresses. |
 
-## To put the test on Junid's phone
+## To give it to staff (each step needs Junid's yes)
 
-Quickest: open the `.apk` on the phone and allow the install. Android warns about it, and it does not update itself.
+1. Junid: Play Console > Create app. Name "Marathon Sky", app, free. Junid ticks Google's declarations.
+2. Testing > Internal testing > a list with Junid in it. Upload the `.aab`. Open the link on Junid's phone [2].
+3. App content: privacy policy, app access (demo login), Data safety, content rating, audience [1].
+4. Testing > Closed testing > list the staff's Google addresses, country South Africa, send for review [2].
+5. Send staff the opt-in link. Each opts in and installs [2].
+6. Do not turn on "managed Google Play" for this app [2].
+7. A leaver: take them off the list (no more updates) and switch off their sign-in [2].
 
-Through Play:
-1. Junid: Play Console > Create app. Name "Marathon Sky", app, free. He ticks Google's own declarations himself.
-2. Testing > Internal testing > make an email list with himself in it.
-3. Upload the `.aab`, or say yes and Claude guides it. Open the link on the phone.
+Do not hand out the `.apk` to staff: it does not update itself, and from 2027 an unregistered app is hard to install [10][11].
 
 ## What does not work inside the Android app
 
@@ -62,9 +77,16 @@ photos and videos, purchase history, other financial info (card slips), other us
 A change to the screens needs a new build with a higher build number, sent to the store. If this design goes live on the
 website later, the app can be pointed at the website, and then every web deploy updates it at once.
 
-## Sources (read 23 December 2026)
+## Sources (read 26 December 2026)
 
 1. https://support.google.com/googleplay/android-developer/answer/9859455
 2. https://support.google.com/googleplay/android-developer/answer/9845334
 3. https://support.google.com/googleplay/android-developer/answer/9842756
 4. https://support.google.com/googleplay/android-developer/answer/10787469
+5. https://knowledge.workspace.google.com/admin/devices/manage-private-android-apps-in-google-play
+6. https://support.google.com/googleplay/android-developer/answer/9859751
+7. https://support.google.com/googleplay/android-developer/answer/14151465
+8. https://support.google.com/googleplay/android-developer/answer/10144311
+9. https://support.google.com/googleplay/android-developer/answer/13327111
+10. https://developer.android.com/blog/posts/android-developer-verification-2027
+11. https://developer.android.com/developer-verification/guides/faq

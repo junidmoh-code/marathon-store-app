@@ -33,6 +33,7 @@ import UpdateBanner from "./update/UpdateBanner";
 import ClockWarningBanner from "./components/ClockWarningBanner";
 import AuthGate from "./components/AuthGate";
 import PhoneUnlockRow from "./device/PhoneUnlockRow.jsx";
+import { PrivacyPage, PrivacyRow } from "./components/PrivacyLink.jsx";
 import { usePermissions } from "./components/PermissionsContext";
 import { useBrandCheckCount } from "./components/concrete/BrandCheckTab";
 import { canVerifyBrand, useConcreteLiveSet } from "./components/concrete/concreteStore";
@@ -636,7 +637,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
         name,
         initial: (name[0] || "?").toUpperCase(),
         alerts: <NotificationSettingsRow push={push} mute={mute} />,
-        signOut: <><PhoneUnlockRow /><HomeSignOutRow name={name} onSignOut={homeSignOut} /></>,
+        signOut: <><PrivacyRow /><PhoneUnlockRow /><HomeSignOutRow name={name} onSignOut={homeSignOut} /></>,
         // The setting screens among the hub's cards, already gated above: a
         // second way in, from Settings. The hub keeps them too.
         cards: SETTING_CARDS.map((k) => allCards.find((c) => c.key === k)).filter(Boolean),
@@ -721,62 +722,6 @@ const TvWithAutoCollect = lazyScreen(() => import("./screens/TvWithAutoCollect.j
 
 // Insights auth persists for the session via sessionStorage.
 // Cleared when the user taps Exit so the next visit re-asks for the password.
-
-// ─── PRIVACY POLICY PAGE ─────────────────────────────────────────────────────
-function PrivacyPage() {
-  const section = (num, title, children) => (
-    <div style={{ marginBottom: "2rem" }}>
-      <h2 style={{ fontSize: "1.1rem", fontWeight: "700", color: "#111", marginBottom: "0.5rem" }}>
-        {num}. {title}
-      </h2>
-      <p style={{ color: "#444", lineHeight: "1.75", margin: 0 }}>{children}</p>
-    </div>
-  );
-
-  return (
-    <div className="sky-policy" style={{ minHeight: "100vh", background: "#fff", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif", color: "#111" }}>
-      <style>{`/* SF Pro Display — system font, no import needed */`}</style>
-
-      {/* Header */}
-      <div style={{ borderBottom: "1px solid #e5e7eb", padding: "1.25rem 1.5rem", display: "flex", alignItems: "center", gap: "0.75rem" }}>
-        <span style={{ fontFamily: "'Bebas Neue', system-ui", fontSize: "1.4rem", letterSpacing: "0.05em", color: "#111" }}>MARATHON CLUB</span>
-      </div>
-
-      {/* Content */}
-      <div style={{ maxWidth: "680px", margin: "0 auto", padding: "2.5rem 1.5rem" }}>
-        <h1 style={{ fontFamily: "'Bebas Neue'", fontSize: "2.2rem", letterSpacing: "0.04em", color: "#111", marginBottom: "0.4rem" }}>
-          Privacy Policy
-        </h1>
-        <p style={{ color: "#9ca3af", fontSize: "0.88rem", marginBottom: "2.5rem" }}>Last updated: May 2026</p>
-
-        {section(1, "Introduction",
-          `Marathon Club ("we", "our", "us") is committed to protecting your privacy. This policy explains how we collect and use your information.`)}
-        {section(2, "Information We Collect",
-          "We collect your name and phone number when you place an order at our store. This information is provided by our store staff on your behalf.")}
-        {section(3, "How We Use Your Information",
-          "We use your phone number to send you WhatsApp notifications about your order status, including when your order is placed, ready for collection, out of stock, or available the next day.")}
-        {section(4, "Data Storage",
-          "Your order information is stored securely in Google Firebase. We retain order data for operational and business analytics purposes.")}
-        {section(5, "WhatsApp Messages",
-          "By placing an order at Marathon Club, you consent to receiving WhatsApp notifications about your order. Messages are sent via the Meta WhatsApp Business API.")}
-        {section(6, "Your Rights",
-          <>You may contact us at any time to request removal of your data by contacting us at{" "}
-            <a href="mailto:distreda@gmail.com" style={{ color: "#FF3D00", textDecoration: "none" }}>distreda@gmail.com</a>.
-          </>)}
-        {section(7, "Contact",
-          <>For any privacy-related questions, contact us at{" "}
-            <a href="mailto:distreda@gmail.com" style={{ color: "#FF3D00", textDecoration: "none" }}>distreda@gmail.com</a>
-            {" "}or visit us at Marathon Club, Durban, South Africa.
-          </>)}
-      </div>
-
-      {/* Footer */}
-      <div style={{ borderTop: "1px solid #e5e7eb", padding: "1.25rem 1.5rem", textAlign: "center" }}>
-        <span style={{ color: "#9ca3af", fontSize: "0.8rem" }}>© {new Date().getFullYear()} Marathon Club. All rights reserved.</span>
-      </div>
-    </div>
-  );
-}
 
 // ─── PWA: update banner + install prompts ────────────────────────────────────
 // Listens for the custom events main.jsx dispatches on SW updates and the

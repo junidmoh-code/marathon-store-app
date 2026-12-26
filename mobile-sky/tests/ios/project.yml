@@ -10,7 +10,7 @@ targets:
   UnlockUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UnlockUITests.swift]
+    sources: [UnlockUITests.swift, CheckersUITests.swift]
     dependencies: [{ target: MarathonSky }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.marathonclub.sky.uitests, GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: MarathonSky } }
 schemes:
