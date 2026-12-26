@@ -615,6 +615,36 @@ describe("the category detail screen", () => {
     expect(textOf(tree)).toContain("Black Cap");
   });
 
+  // Junid, 26 Dec 2026: yes to Back here, navigation only. Back is the page's own "Back to the policy", nothing more.
+  it("Back closes old rows and History first, asks the server nothing, and keeps a half-typed row as the page's own button does", async () => {
+    const press = (tree, label) => act(async () => { tree.root.findAll((n) => n.type === "button" && instText(n).includes(label))[0].props.onClick({ stopPropagation() {} }); });
+    const after = async (leave) => {
+      const tree = await renderCard();
+      await openFirst(tree, "Caps & Beanies");
+      expect(innerBack()?.label).toBe("Engine policy");
+      const category = textOf(tree);
+      await press(tree, "old rows");
+      expect(textOf(tree)).toContain("Black Cap"); expect(innerBack()?.label).toBe("the policy");
+      const field = tree.root.findAll((n) => n.type === "input" && n.props.onChange)[0];
+      await act(async () => { field.props.onChange({ target: { value: "7" } }); });
+      const asked = callableMock.mock.calls.length;
+      await leave(tree);
+      expect(callableMock.mock.calls.length).toBe(asked);
+      expect(textOf(tree)).toBe(category); expect(innerBack()?.label).toBe("Engine policy");
+      // the half-typed row is still there: opening the rows again asks before it is thrown away
+      const ask = vi.fn(() => false), had = globalThis.window; globalThis.window = Object.assign(Object.create(had || null), { confirm: ask });
+      try { await press(tree, "old rows"); } finally { globalThis.window = had; }
+      expect(ask).toHaveBeenCalledTimes(1);
+      await press(tree, "Policy history"); expect(innerBack()?.label).toBe("the policy");
+      await leave(tree); expect(textOf(tree)).toBe(category);
+      await act(async () => tree.unmount());
+      return category;
+    };
+    const own = await after((tree) => press(tree, "Back to the policy"));
+    const back = await after(() => act(async () => { innerBack().run(); }));
+    expect(back).toBe(own);
+  });
+
   it("says in one line that sizes OUTSIDE the run are not set here", async () => {
     const c = { ...CENSUS, categories: [{ ...CENSUS.categories[2], perSize: true,
       entry: { perSize: true, hub2: { sizes: { 7: { target: 3, minQty: 1 } } } }, effectiveEntry: { perSize: true, hub2: { sizes: { 7: { target: 3, minQty: 1 } } } },

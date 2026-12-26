@@ -1218,6 +1218,7 @@ function CategoryDetail({
   onPreview, onSave, onBack, onPanel, onOpenRows, onRowField, onSaveRows, onRevert, onOpenMember,
 }) {
   useInnerBack(onBack, parent ? parent.label : "Engine policy"); // the header's Back closes this page first
+  useInnerBack(panel ? () => onPanel("") : null, "the policy"); // "old rows" and "History": Back does what their own button does
   const armed = c.armedEffective || [];
   // The links that are on (policyFollow.js): { "marathon-pine": "trophy" }.
   const linkedTo = census?.policyFollow || null;
