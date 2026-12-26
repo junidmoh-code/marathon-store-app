@@ -1,7 +1,7 @@
 import { defineConfig, configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { keepTopNames } from "./scripts/keepTopNames.mjs";
 import { retainPreviousAssets } from "./scripts/retainPreviousAssets.mjs";
@@ -42,8 +42,31 @@ function retainAssets() {
   };
 }
 
+// The sky preview and its phone apps only: SKY_CARDS names the folder of small photos made by scripts/thumbs/card-photos.mjs.
+// Unset (every other build, the live site's too) = nothing is added. SKY_CARDS_LIST_ONLY=1 = the list without the photos.
+function skyCards() {
+  return {
+    name: "sky-cards",
+    apply: "build",
+    writeBundle(options) {
+      const from = process.env.SKY_CARDS;
+      if (!from) return;
+      const to = resolve(options.dir ?? "dist", "cards");
+      mkdirSync(to, { recursive: true });
+      const list = readFileSync(resolve(from, "index.json"), "utf8");   // the list first: every name in it has its file already
+      const listed = Object.entries(JSON.parse(list).cards).map(([id, tag]) => `${id}.${tag}.webp`);
+      if (!process.env.SKY_CARDS_LIST_ONLY) {
+        const there = new Set(readdirSync(from));
+        for (const f of listed) { if (!there.has(f)) throw new Error(`small photo missing: ${f}`); cpSync(resolve(from, f), resolve(to, f)); }
+      }
+      writeFileSync(resolve(to, "index.json"), list);
+      console.log("[sky-cards]", listed.length, process.env.SKY_CARDS_LIST_ONLY ? "names" : "photos");
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), keepTopNames(), emitVersionJson(), retainAssets()],
+  plugins: [react(), keepTopNames(), emitVersionJson(), retainAssets(), skyCards()],
   define: {
     __BUILD_VERSION__: JSON.stringify(buildVersion),
     // NO API KEY IS BAKED INTO THIS BUNDLE, and none may be added. The photo
