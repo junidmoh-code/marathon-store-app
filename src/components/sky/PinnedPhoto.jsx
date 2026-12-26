@@ -9,11 +9,17 @@ export default function PinnedPhoto() {
   useLayoutEffect(() => {
     const el = strip.current, row = el?.parentElement;
     if (!row?.getBoundingClientRect || typeof window === "undefined" || !window.addEventListener) return undefined;
-    let top = 0, held = null;
-    const look = () => { const now = window.scrollY > 2 && row.getBoundingClientRect().top <= top + 1; if (now !== held) { held = now; el.toggleAttribute("data-held", now); } };
+    let top = null, held = null;
+    // Where the row is held is read again each time: a screen can let go of its row and take it back at the same size (the locator
+    // while you type on a phone), and then nothing but the scroll tells.
+    const look = () => {
+      const t = parseFloat(window.getComputedStyle(row).top) || 0;
+      if (t !== top) { top = t; bg.current.style.top = `${-top}px`; }
+      const now = window.scrollY > 2 && row.getBoundingClientRect().top <= top + 1;
+      if (now !== held) { held = now; el.toggleAttribute("data-held", now); }
+    };
     const place = () => {
-      top = parseFloat(window.getComputedStyle(row).top) || 0;
-      Object.assign(bg.current.style, { top: `${-top}px`, left: `${-el.getBoundingClientRect().left}px`, width: `${document.documentElement.clientWidth}px` });
+      Object.assign(bg.current.style, { left: `${-el.getBoundingClientRect().left}px`, width: `${document.documentElement.clientWidth}px` });
       look();
     };
     place();
