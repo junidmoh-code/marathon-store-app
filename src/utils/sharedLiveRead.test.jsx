@@ -9,6 +9,7 @@
 // What is counted is onValue calls per path, because an onValue call is the
 // download. A version that kept the per-hook onValue AND the shared one would
 // pass every other test and save nothing.
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -527,7 +528,7 @@ describe("a held value, looked at without subscribing (S161 round three)", () =>
 // elsewhere: by the source saying what it must say.
 describe("App.jsx's own fallback reads go through the shared listener", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  const app = readFileSync(resolve(here, "../App.jsx"), "utf8");
+  const app = appSource();
   it("products, customers and the returns log", () => {
     expect(app).toContain('subscribeLivePath("products", (snap) => {');
     expect(app).toContain('subscribeLivePath("customers", snap => {');

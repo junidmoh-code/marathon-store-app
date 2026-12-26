@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -26,8 +27,8 @@ beforeAll(() => {
   globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activeElement: null };
 });
 
-const { AssistantDesktop } = await import("../../App.jsx");
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const { AssistantDesktop } = await import("../../screens/AssistantView.jsx");
+const APP = appSource();
 
 
 const { unavailableLast } = await import("./divisionAvailability.js");

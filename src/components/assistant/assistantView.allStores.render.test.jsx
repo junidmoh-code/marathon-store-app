@@ -31,7 +31,7 @@ beforeAll(() => {
   globalThis.localStorage ??= { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 });
 
-const { AssistantView } = await import("../../App.jsx");
+const { AssistantView } = await import("../../screens/AssistantView.jsx");
 const S = await import("../../utils/activeStore.js");
 
 const PE = { user: { uid: "u1", email: "a@m.internal" }, permRecord: { destShop: "marathon-pe", permissions: ["place_orders"] },

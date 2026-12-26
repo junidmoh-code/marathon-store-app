@@ -6,6 +6,7 @@
 // tab is READ-ONLY (inputs disabled) whenever the registry is on the seed
 // fallback — a write layered on the fallback could fork live data.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -84,7 +85,7 @@ describe("read-only on the seed fallback", () => {
 });
 
 describe("layer 1 — the route gate in App.jsx (source pin)", () => {
-  const app = readFileSync(path.join(SRC, "App.jsx"), "utf8");
+  const app = appSource();
   it("the Admin view is mounted ONLY through guard(ROLES.ADMIN, …)", () => {
     expect(app).toMatch(/role === ROLES\.ADMIN\)\s+view = guard\(ROLES\.ADMIN,/);
   });

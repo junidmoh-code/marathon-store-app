@@ -1,9 +1,10 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { parentOf } from "./skyNav.js";
 import { shownName } from "../blackFriday/shownName.js";
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
-const app = read("../../App.jsx");
+const app = appSource();
 
 describe("New Arrivals (was Black Friday)", () => {
   it("no way into the old card; its old link opens the renamed one", () => {

@@ -2,6 +2,7 @@
 // touched. Fixtures are the real record shapes: hubOrderRecord
 // (scripts/shopify/onlineOrders/orderModel.mjs) for a website hub order, the
 // Assistant's walk-in order for a till order.
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { isWebsiteOrder, tvBoardOrders, tvDivisionForSection } from "./tvBoardOrders";
@@ -51,7 +52,7 @@ describe("a website hub order shows on neither TV board", () => {
     expect(isWebsiteOrder({ ...tillMarathon, customerName: "Shopify" })).toBe(false);
   });
   it("in-app DISPLAY and kiosk both go through the same filter, so the voice never sees it either", () => {
-    const app = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+    const app = appSource();
     const tv = app.slice(app.indexOf("function TvWithAutoCollect("), app.indexOf("function TvOnlyShell("));
     expect(tv).toContain("() => tvBoardOrders(ordersRaw, boardNetwork, section)");
     // the announce effect walks `orders` — the filtered list — never ordersRaw
@@ -80,7 +81,7 @@ describe("every other surface is unaffected", () => {
     expect(boardShowsOrder(NETWORK, 2, websiteHubOrder)).toBe(true);
   });
   it("only the TV board calls tvBoardOrders", () => {
-    const app = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+    const app = appSource();
     const uses = app.split("tvBoardOrders(").length - 1;
     expect(uses).toBe(1);
     const at = app.indexOf("tvBoardOrders(");

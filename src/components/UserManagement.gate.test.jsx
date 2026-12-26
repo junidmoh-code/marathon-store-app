@@ -19,6 +19,7 @@
 // under act() with no DOM, which is the smallest thing that can tell the two
 // cases apart. Owner approved the devDependency 2026-08-03.
 
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -180,7 +181,7 @@ describe("LAYER 2 — the component gate, with the route gate bypassed", () => {
 // prevent. If App.jsx is ever refactored so the route decision can be imported,
 // replace this with a real assertion on that function.
 describe("LAYER 1 — the App.jsx route gate, independent of the component gate", () => {
-  const appSrc = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+  const appSrc = appSource();
 
   // The `if (wantUserMgmt) { … }` block, up to its closing `} else`.
   const routeBlock = (() => {

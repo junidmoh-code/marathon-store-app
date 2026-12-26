@@ -1,10 +1,11 @@
 // ─── MISSING PRODUCTS — ITS OWN TILE AND ROUTE; THE OLD WAY IN LEADS THERE ───
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMissingProductsHash, MISSING_PRODUCTS_ROLE } from "./missingProductsRoute";
 
-const APP = readFileSync(join(process.cwd(), "src", "App.jsx"), "utf8");
+const APP = appSource();
 const HEALTH = readFileSync(join(process.cwd(), "src", "components", "stock", "HealthView.jsx"), "utf8");
 
 describe("isMissingProductsHash", () => {

@@ -2,6 +2,7 @@
 //   1. Marathon PE / Trophy (and records with no shop) get the OLD literal.
 //   2. Pine / Concrete get their own section's hub from the registry.
 //   3. Nothing automatic is raised for a location that is not live.
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
@@ -287,7 +288,7 @@ describe("Source tabs", () => {
       ["hub1refill", "Hub 1 Refill"], ["clothing", "Hub 2 Refill"], ["refillhistory", "Refill History"],
     ]);
     expect(tabs.slice(0, 2).map((t) => t.loc)).toEqual(["hub1", "hub2"]);
-    const APP = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+    const APP = appSource();
     expect(APP).not.toContain("SOURCE_SHOP_TABS");
   });
   it("Marathon PE and Trophy never get a Source tab, whoever is looking", () => {

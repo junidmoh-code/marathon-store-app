@@ -16,6 +16,7 @@
 //           whole pool. Marathon Pine is exempt, by config, not by code.
 //   MERGE PICKER / DEACTIVATED LIST  keep them by design.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -52,7 +53,7 @@ describe("browsableProducts — the one browse filter", () => {
 });
 
 describe("the ordering grid (App.jsx AssistantView) — phone AND desktop", () => {
-  const app = read("../../App.jsx");
+  const app = appSource();
   it("gates the WHOLE pool, so browse and search cannot disagree", () => {
     // 2026-09-05, BUG 1: the gate moved from `browse` into `base` — the single
     // pool the grid, the Fuse index, the code-hit branch, the desktop overlay

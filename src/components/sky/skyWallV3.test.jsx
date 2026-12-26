@@ -3,13 +3,14 @@
 // tap inside it; the tiles carry no three-dot; there is no back-to-top button.
 // The drag-to-close, the sticky header and the safe areas are driven in a real
 // browser by scripts/sky-wall-v3.e2e.mjs.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { readFileSync } from "node:fs";
 import { SkySheet, SkySheetHead } from "./SkySheet.jsx";
 
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;

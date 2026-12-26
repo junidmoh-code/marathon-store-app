@@ -10,6 +10,7 @@
 //   5. no strip without brands (refill mode), and the CSS hides it ≥768px
 //   6. AssistantDesktop with a lifted brand shows/sets THAT value
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -63,7 +64,7 @@ describe("brandOptions / filterByBrand / reconcileBrand", () => {
 });
 
 const { default: AssistantPhone } = await import("../sky/AssistantPhone.jsx");
-const { AssistantDesktop } = await import("../../App.jsx");
+const { AssistantDesktop } = await import("../../screens/AssistantView.jsx");
 
 function mountPhone(over = {}) {
   let brand = over.brand || "All";
@@ -118,7 +119,7 @@ describe("the phone brand strip", () => {
 
 describe("one brand value for both layouts", () => {
   it("AssistantView holds the brand and hands the same value to the desktop and the phone", () => {
-    const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const APP = appSource();
     expect(APP).toContain("brand={brand} setBrand={setBrand}");
     expect(APP).toContain("brands={isRefillMode ? null : brandOpts} brand={brand} onBrand={setBrand}");
     expect(APP).toContain("const brandOpts = useMemo(() => brandOptions(browse), [browse]);");

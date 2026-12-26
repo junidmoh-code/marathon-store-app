@@ -3,6 +3,7 @@
 // The SOCIAL autopilot was the exception (default ON from 7 Oct). Junid, 30 Nov 2026: "Generation is never
 // automatic … Gemini runs only when Junid taps Generate or Regenerate." It is now OFF in code, pinned here, and
 // each scheduled engine still returns on the flag before any work.
+const { appSource } = require("../../src/testing/appSource.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -45,7 +46,7 @@ test("generateProductPhotos refuses a call that names no products (no unattended
 });
 
 test("the studio's Generate button only generates PICKED products", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "..", "src", "App.jsx"), "utf8");
+  const app = appSource();
   assert.doesNotMatch(app, /selectedIds\.size \? generateSelected : runAI/);
   assert.doesNotMatch(app, /Generate next clothing/);
 });

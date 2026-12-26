@@ -12,6 +12,7 @@
 //      mirrored 300px thumbnail only as the offline fallback (item 2)
 //   6. the order pill and drawer still follow the cart
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi } from "vitest";
 import React, { useMemo, useState } from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -27,7 +28,7 @@ const { default: SneakerWall, tilePhotoSrc, TilePhoto } = await import("./Sneake
 const { cardPhotoSteps } = await import("../../utils/cardPhoto.js");
 const { groupOrderLines, orderLinesTotal } = await import("./assistantOrderModel");
 const WALL = readFileSync(new URL("./SneakerWall.jsx", import.meta.url), "utf8");
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 const PAIR = readFileSync(new URL("./WallPair.jsx", import.meta.url), "utf8");
 
 const KOBE = { id: "pKobe", name: "Air Force 1 Low QS Kobe Yellow", brand: "Nike", retailPrice: 750, sizes: ["6", "7", "8", "10"], photoUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/products%2FpKobe%2Fphoto.jpg?alt=media&token=t" };

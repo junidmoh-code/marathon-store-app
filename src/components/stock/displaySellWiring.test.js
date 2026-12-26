@@ -1,11 +1,12 @@
 // Display pair selling (Junid, 10 Dec 2026): source pins for the wiring that
 // lives inside App.jsx and cannot be mounted cheaply.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
-const APP = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../App.jsx"), "utf8");
+const APP = appSource();
 
 describe("display pair selling wiring", () => {
   it("every size grid asks the 14-day prompt before selecting or adding", () => {

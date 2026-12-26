@@ -30,7 +30,7 @@ globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activ
 const mem = new Map();
 globalThis.localStorage ??= { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
-const app = await import("../../App.jsx");
+const app = { ...(await import("../../screens/SourceView.jsx")), ...(await import("../../screens/base.jsx")), ...(await import("../../screens/WarehouseView.jsx")) };
 const live = await import("../../utils/sharedLiveRead.js");
 const { LINGER_MS } = await import("../../utils/sharedLiveReadCore.js");
 const { currentNetwork } = await import("../../utils/networkStore.js");

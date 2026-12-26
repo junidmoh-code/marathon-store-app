@@ -33,6 +33,7 @@
 // → tomorrowGate) precisely so these fences could be behavioural tests rather
 // than source-string pins alone. Source pins remain where the behaviour lives
 // inside the component and cannot be reached any other way.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -48,7 +49,7 @@ const src = (p) => readFileSync(join(HERE, p), "utf8");
 // The order screen's size gate and ✕ note moved to
 // components/assistant/assistantOrderModel.js (2026-10-19, the sneaker wall);
 // the pins read it alongside App.jsx so they keep guarding the same text.
-const app = () => src("../../App.jsx") + "\n" + src("../assistant/assistantOrderModel.js");
+const app = () => appSource() + "\n" + src("../assistant/assistantOrderModel.js");
 
 const SNEAKER  = { id: "s1", category: "Footwear", productType: "sneaker" };
 const CLOTHING = { id: "c1", category: "Clothing", productType: "clothing" };

@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -32,7 +33,7 @@ beforeAll(() => {
 // The cart bar appears only once something is in the cart.
 
 const { default: AssistantPhone } = await import("../sky/AssistantPhone.jsx");
-const { AssistantDesktop } = await import("../../App.jsx");
+const { AssistantDesktop } = await import("../../screens/AssistantView.jsx");
 const { lastUsedStoreDiffers } = await import("../sky/Sky.jsx");
 
 const SHOPS = [{ id: "concrete" }, { id: "marathon-pe" }, { id: "pine" }, { id: "trophy" }];
@@ -121,7 +122,7 @@ describe("phone: the store lives in the header pill", () => {
     const bar = byTestId(mountPhone({ cartCount: 2 }).r, "sky-cartbar");
     expect(bar).toHaveLength(1);
     expect(bar[0].findAll((n) => n.type === "span" && n.children.join("") === "2 items")).toHaveLength(1);
-    const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const APP = appSource();
     expect(APP).toContain("{!checkoutOpen && !selected && !isDesktop && cart.length > 0 && (");
     const css = readFileSync(new URL("../../styles/sky.css", import.meta.url), "utf8");
     expect(css).toMatch(/\.sky-bottombar \{[^}]*min-height: 48px/);

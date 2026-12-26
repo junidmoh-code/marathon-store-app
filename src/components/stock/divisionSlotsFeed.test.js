@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import { divisionSlotShops, divisionSlotPath, combineDivisionSlots } from "./divisionSlotsFeed";
@@ -38,7 +39,7 @@ describe("S99 the per-division slot feed", () => {
   });
 });
 
-const APP = fs.readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 describe("S99 wiring pins", () => {
   it("the two per-shop reads are shared usePathState listeners, off on Section 2, and the whole node is still Section 2 only", () => {
     expect(APP).toContain("usePathState(divisionSlotPath(slotShops[0]))");

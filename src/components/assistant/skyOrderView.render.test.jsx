@@ -17,6 +17,7 @@
 //   8. KEEP #5  no-stock pills: dim, struck through, no ⊘ cursor, no tooltip
 //   9. the popup: style code, hub, per-size counts, chosen size pressed
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -45,9 +46,9 @@ beforeAll(() => {
   globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activeElement: null };
 });
 
-const { AssistantDesktop } = await import("../../App.jsx");
+const { AssistantDesktop } = await import("../../screens/AssistantView.jsx");
 const { cardPhotoSteps } = await import("../../utils/cardPhoto.js");
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 
 const FULL = "https://firebasestorage.googleapis.com/v0/b/b/o/products%2FpKobe%2Fphoto.jpg?alt=media&token=t";
 const KOBE = { id: "pKobe", name: "Air Force 1 Low QS Kobe Yellow", brand: "Nike", retailPrice: 750, sizes: ["6", "7", "8"], photoUrl: FULL };
