@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 const held = vi.fn(async () => null);
 vi.mock("../../offline/useMirroredPhotoSrc", () => ({ heldPhotoUrl: (...a) => held(...a) }));
 import { CardPhoto } from "./CardPhoto.jsx";
 import { cardPhotoSteps, _resetCardPhotoForTests } from "../../utils/cardPhoto";
+import { _resetPhotoQueueForTests } from "../../utils/photoQueue";
 import { cardPhotoTag } from "../../utils/cardPhotoPath";
 import { setCardList, _resetCardListForTests } from "../../utils/cardList";
 
@@ -110,6 +111,35 @@ describe("<CardPhoto>", () => {
     clock.mockReturnValue(430); load(t3);
     expect(nodes[2].dataset.ph).toBeUndefined();
     clock.mockRestore();
+  });
+  describe("on a wall (queue)", () => {
+    const q = (top) => ({ ...node(), getBoundingClientRect: () => ({ top, bottom: top + 100, width: 90, height: 100 }) });
+    const at = (el, n) => { let t; act(() => { t = TestRenderer.create(el, { createNodeMock: () => { nodes.push(n); return n; } }); }); return t; };
+    beforeEach(() => {
+      vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+      vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {} }); vi.stubGlobal("window", { innerHeight: 800 });
+      _resetPhotoQueueForTests();
+    });
+    afterEach(() => { _resetPhotoQueueForTests(); vi.unstubAllGlobals(); });
+    it("the one on screen gets its address; the one below only when that one is in, or has failed", async () => {
+      for (const end of [load, fail]) {
+        _resetCardPhotoForTests(); _resetPhotoQueueForTests();
+        const a = q(10), b = q(2000);
+        at(<CardPhoto product={mk("z")} queue fade />, b); const t = at(<CardPhoto product={P} queue fade />, a);
+        await Promise.resolve();
+        expect(a.src).toBe(STEPS()[0]); expect(b.src).toBeUndefined(); expect(b.dataset.ph).toBe("wait");
+        if (end === load) load(t, a); else for (let k = 0; k < 3; k++) await act(async () => { img(t).props.onError({ currentTarget: a }); });
+        await Promise.resolve(); await Promise.resolve();
+        expect(b.src).toBeTruthy();
+      }
+    });
+    it("a product with no photo draws the fallback, queued or not", () => {
+      for (const queue of [true, false]) for (const product of [{ id: "p9" }, null]) expect(at(<CardPhoto product={product} queue={queue} fallback="none" />, q(10)).toJSON()).toBe("none");
+    });
+    it("one already shown this session does not queue", () => {
+      const n = q(5000); load(at(<CardPhoto product={P} queue />, n), n);
+      expect(img(at(<CardPhoto product={P} queue />, q(5000))).props.src).toBe(STEPS()[0]);
+    });
   });
   it("a photo loading does not draw the card again", () => {
     let draws = 0; const Probe = () => { draws++; return <CardPhoto product={P} />; };

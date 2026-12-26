@@ -199,6 +199,7 @@ import { usePriceRecheck } from "./components/assistant/usePriceRecheck";
 import { popularTopIds, popularFirst, nameMatchesFirst } from "./components/assistant/popularSneakers";
 import { StudioPhoto, withStudioFirst } from "./components/assistant/StudioPhoto.jsx";
 import { usePopularSneakers } from "./components/assistant/usePopularSneakers";
+import { rememberTop, rememberedTop } from "./components/assistant/wallOrder";
 import { answerStyleCodeSibling, recordLabelCodes } from "./components/stock/hubCleanupStore";
 import { extractDominantColours } from "./utils/dominantColours";
 import { displaySendNeedsSize } from "./utils/displaySend";
@@ -11711,9 +11712,15 @@ export function AssistantView({ products, onExit, orders = [] }) {
   const outHere = (p) => unavailableIds.has(p.id) || deadForOrder(p)
     || (onSection2Hubs && sizesOf(p).length > 0 && sizesOf(p).every((sz) => sneakerOut(p, sz)));
   // A typed or scanned code (digits only) keeps the search's order: the code hit leads.
-  const topKey = mode === "sneaker" && !/^\d{3,}$/.test(deferredSearch.trim())
+  const topFound = mode === "sneaker" && !/^\d{3,}$/.test(deferredSearch.trim())
     ? popularTopIds({ items: popularItems, list: filtered, isOut: outHere, query: deferredSearch }).join(",")
     : "";
+  // Until the week's list and the hubs' stock are both in, the last settled order (wallOrder.js), so the wall does not re-shuffle.
+  const topSettled = popularItems !== null && (onSection2Hubs ? ["hub1", "hub2"] : sectionHubIds).every((hub) => sneakerCellsOf(hub).settled);
+  const plainWall = mode === "sneaker" && !deferredSearch.trim() && !splitOn;
+  const lastTop = useMemo(() => rememberedTop(effectiveShop), [effectiveShop]);
+  const topKey = plainWall && !topSettled && lastTop ? lastTop : topFound;
+  useEffect(() => { if (plainWall && topSettled && filtered.length) rememberTop(effectiveShop, topFound); }, [plainWall, topSettled, effectiveShop, topFound, filtered.length]);
   // Keyed on the ids, not on stock: a stock tick that moves nothing must not
   // hand the grid a new list (that resets how far it has been scrolled open).
   const ordered = useMemo(

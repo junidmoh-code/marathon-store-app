@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { cardFileName, cardPhotoTag } from "./cardPhotoPath.js";
-import { listedCardUrl, loadCardList, setCardList, _resetCardListForTests } from "./cardList.js";
+import { cardFileName, cardPhotoTag, packCardList, readCardList, tagHint } from "./cardPhotoPath.js";
+import { cardPhotoSteps } from "./cardPhoto.js";
+import { listedCardUrl, loadCardList, readKeptList, setCardList, _resetCardListForTests } from "./cardList.js";
 
 const photo = (tok) => `https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/products%2Fp1%2Fphoto.jpg?alt=media&token=${tok}`;
 const LIST = { v: 1, cards: { p1: cardPhotoTag(photo("abc")) } };
@@ -37,6 +38,53 @@ describe("the small copies served with the preview", () => {
     ["null", answer(null)],
   ])("no list (%s): nothing is thrown and nothing is named", async (_n, get) => {
     await loadCardList(get);
+    expect(listedCardUrl("p1", photo("abc"))).toBeNull();
+  });
+  it("the packed form names the same files, for the same photos only", () => {
+    const cards = { p1: cardPhotoTag(photo("abc")), p1777895620932: "1m7152s", p1777895620931: "7", p1794495453768: "s63jcr" };
+    const packed = JSON.parse(JSON.stringify(packCardList(cards)));
+    expect(readCardList(packed)).toEqual(Object.fromEntries(Object.entries(cards).map(([k, t]) => [k, tagHint(t)])));
+    setCardList(packed);
+    expect(listedCardUrl("p1", photo("abc"))).toBe("/cards/p1.115e7ca.webp");      // the whole tag is in the name
+    expect(listedCardUrl("p1", photo("new"))).toBeNull();
+    expect(listedCardUrl("p2", photo("abc"))).toBeNull();
+    for (const bad of [{ ...packed, tags: "x" }, { ...packed, ids: 5 }, { v: 3 }]) { setCardList(bad); expect(listedCardUrl("p1", photo("abc"))).toBeNull(); }
+  });
+  // As many names as the preview has (7,468), made up the same way: p + a time in ms, and a real tag.
+  const pic = (id, tok = "t") => `https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/products%2F${id}%2Fphoto.jpg?alt=media&token=${tok}`;
+  const ids = Array.from({ length: 7468 }, (_, i) => `p${1777895620932 + i * 2214013 + ((i * 7919) % 1000)}`);
+  const all = Object.fromEntries(ids.map((id) => [id, cardPhotoTag(pic(id))]));
+  it("every one of 7,468 names comes back, from the short form and from the old one", () => {
+    const short = JSON.stringify(packCardList(all));
+    expect(short.length).toBeLessThan(JSON.stringify({ v: 1, cards: all }).length / 2);
+    for (const form of [JSON.parse(short), { v: 1, cards: all }]) {
+      setCardList(form);
+      expect(ids.filter((id) => listedCardUrl(id, pic(id)) !== `/cards/${cardFileName(id, pic(id))}`)).toEqual([]);
+    }
+  });
+  it("a missing, cut-off or half list: the card uses thumb_300, then the full photo", async () => {
+    const short = JSON.stringify(packCardList(all)), half = packCardList(Object.fromEntries(Object.entries(all).slice(0, 3734)));
+    const product = (id) => ({ id, photoUrl: pic(id) }), last = product(ids.at(-1));
+    const bodies = { missing: null, "cut off on the way": short.slice(0, short.length / 2), "names without their tags": JSON.stringify({ ...packCardList(all), tags: packCardList(all).tags.slice(0, 5000) }), "half the names": JSON.stringify(half) };
+    for (const [name, body] of Object.entries(bodies)) {
+      _resetCardListForTests();
+      await loadCardList(vi.fn(async () => ({ ok: body !== null, json: async () => JSON.parse(body) })));
+      const steps = cardPhotoSteps(last);
+      expect(steps, name).toHaveLength(2);
+      expect(steps[0], name).toContain("thumb_300.webp"); expect(steps[1], name).toBe(last.photoUrl);
+    }
+    expect(cardPhotoSteps(product(ids[0]))[0]).toBe(`/cards/${cardFileName(ids[0], pic(ids[0]))}`);   // half a list still serves its half
+  });
+  it("the kept list is used without the network, and never replaces a newer one", async () => {
+    const kept = answer(LIST);
+    await readKeptList(kept);
+    expect(kept.mock.calls[0][1].cache).toBe("only-if-cached");
+    expect(listedCardUrl("p1", photo("abc"))).toBeTruthy();
+    _resetCardListForTests();
+    await loadCardList(answer(LIST)); await readKeptList(answer({ v: 1, cards: {} }));
+    expect(listedCardUrl("p1", photo("abc"))).toBeTruthy();
+    _resetCardListForTests();
+    await readKeptList(vi.fn(async () => { throw new TypeError("not kept"); }));
     expect(listedCardUrl("p1", photo("abc"))).toBeNull();
   });
   it("the phone apps' build: its own packed list, the photos from the preview's full address", async () => {
