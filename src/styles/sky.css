@@ -367,7 +367,10 @@ span.sky-storepill { cursor: default; padding: 0 13px; }
   content-visibility: auto;
   contain-intrinsic-size: auto 240px;
 }
-.sky-card:hover { transform: translateY(-4px); box-shadow: var(--sky-highlight), var(--sky-shadow-lg); }
+/* The lift is a mouse's: on a phone the card that appears under the finger rose 4 px by itself. */
+@media (hover: hover) and (pointer: fine) {
+  .sky-card:hover { transform: translateY(-4px); box-shadow: var(--sky-highlight), var(--sky-shadow-lg); }
+}
 .sky-stage {
   position: relative;
   display: flex; align-items: flex-end; justify-content: center;
