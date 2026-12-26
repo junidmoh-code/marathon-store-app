@@ -28,7 +28,6 @@ import { writeProductThumb, writeApprovedThumbFromUrl } from "./utils/productThu
 import { setPrimaryPhotoInApp, undoPrimaryPhotoInApp } from "./utils/primaryPhotoBrowser";
 import { uploadPhotoMasterBestEffort } from "./utils/photoMasterBrowser";
 import { masterHistoryExtra } from "./utils/photoMaster";
-import PhotoReplacementScreen from "./components/photoReplacement/PhotoReplacementScreen";
 import { photoReplacementQueue } from "./utils/photoReplacement";
 import { replaceProductPhotoInApp, keepProductPhotoInApp, staffName } from "./utils/photoReplacementBrowser";
 const photoReplacementActions = { replace: replaceProductPhotoInApp, keep: keepProductPhotoInApp, nameOf: staffName };
@@ -40,6 +39,7 @@ import { InsightsLogContext } from "./insights/InsightsLogContext";
 import { markScreenReady } from "./offline/screenReady";
 import { AssistantEmptyNote } from "./components/assistant/AssistantEmptyNote";
 import { useMirroredPath, useMirrorLeg } from "./offline/useMirroredPath";
+import { useHeldValue } from "./utils/useHeldValue.js";
 import { MirrorDot } from "./offline/MirrorDot.jsx";
 import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
 import { EmptyListText } from "./offline/EmptyListText.jsx";
@@ -63,10 +63,11 @@ import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from 
 import { serverCreateProductOn } from "./createProduct/flag";
 import { runPerCell } from "./utils/perCellParallel";
 import { stockSizeKey } from "./utils/sizeKey";
-import { lazyScreen } from "./utils/lazyScreen.jsx";
+import { lazyScreen, setPreloadScreens } from "./utils/lazyScreen.jsx";
+import ScreenFrame from "./components/sky/ScreenFrame.jsx";
+import { hashScreenOf, preloadListFor } from "./components/sky/openingScreen.js";
 import { notePendingUpdate } from "./offline/pendingWrites";
 import { InsightsLogProvider } from "./insights/InsightsLogProvider";
-import { recentDaysStartKey } from "./insights/insightsLogRange";
 import { useInsightsWindow } from "./insights/useInsightsWindow";
 import { subscribeLivePath, subscribeLiveQuery, childQueryKey } from "./utils/sharedLiveRead";
 import { buildCustomerIndex, byMostRecentOrder } from "./insights/customerIndex";
@@ -84,7 +85,6 @@ import AllProductsList from "./components/concrete/AllProductsList";
 import BrandCheckTab, { useBrandCheckCount } from "./components/concrete/BrandCheckTab";
 import { canVerifyBrand, useConcreteLiveSet } from "./components/concrete/concreteStore";
 import { BRAND_CHECK_TAB, CONCRETE_PRODUCTS_CARD } from "./config/temporaryCards";
-import ConcreteProductsCard from "./components/concrete/ConcreteProductsCard";
 import { isSuperAdmin as isSuperAdminEmail } from "./config/superAdmins";
 import { toAuthPassword } from "./utils/auth-utils";
 import { normalizeSAPhone, isValidLocalSAPhone, toLocalSA, saSignificantDigits, phoneKeyVariants, phoneGroupKey } from "./utils/phone";
@@ -93,25 +93,19 @@ import { resolveCustomerKey, resolveOrderCustomer } from "./utils/orderCustomer"
 import { formatSize } from "./utils/sizeLabel";
 import { SizeTag } from "./components/SizeTag";
 import { kidsBothLabel } from "./utils/kidsSizeChart";
-import UserManagement from "./components/UserManagement";
-import EnginePolicyCard from "./components/stock/EnginePolicyCard";
-import CardSlipScreen from "./components/cardrecon/CardSlipScreen";
 import { hasSlipScope } from "./components/cardrecon/slipScope";
 import { usePrefetchSlipTerminals } from "./components/cardrecon/slipTerminals";
 import { useStageAsk } from "./components/shared/StageAsk";
 import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "./utils/genLook";
 import { concretePlateStatus } from "./utils/concretePlateStatus";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
-import BfSaleStoreList from "./components/bfCandidates/BfSaleStoreList";
 import { bfCandidatesApi } from "./components/bfCandidates/bfCandidatesApi";
 import { enginePolicyVisibleForViewer } from "./config/enginePolicy";
 import TvDisplayMockup from "./components/TvDisplayMockup";
 import { createVoiceKeeper, isKioskLaunch, readVoiceArmed, shouldShowVoiceHint, voiceWanted } from "./components/tv/tvVoiceKeeper";
 import { useSpecials } from "./components/TvSpecialsRail";
 import AppErrorBoundary from "./AppErrorBoundary";
-import DisplayChecks from "./pages/DisplayChecks";
 import { displayChecksVisibleForViewer, primeDisplayCheckSwitches } from "./config/displayChecks";
-import StockView from "./components/stock/StockView";
 // TEMPORARY — hub sneaker stock-take. Both of these render nothing once
 // HUB_SNEAKER_COUNT_ENABLED is flipped off; removing the feature is deleting
 // these three lines plus the two src/components/stock/hubCount* modules.
@@ -133,22 +127,17 @@ import DisplayRegistrationCard from "./components/stock/DisplayRegistrationCard"
 // Stock Audit — the daily shelf-walk lists (Out of Stock / Not Selling). Both
 // are precomputed once a day inside refillHealthScan; the screen reads one
 // small node per store and nothing else.
-import StockAuditView from "./components/stock/StockAuditView";
 import { WebOrderBanner } from "./components/online/WebOrderBadge.jsx";
 import { hubQueueDay } from "./utils/onlineOrders.js";
 import { compareHubQueue, leadsInToday } from "./utils/hubQueueOrder.js";
 import { stockAuditVisibleForViewer } from "./config/stockAudit";
-import DisplayRegistrationView from "./components/stock/DisplayRegistrationView";
-import { useShopifyAwaitingCount } from "./components/shopify/ShopifyPublishView";
-import ShopifyPublishTabs from "./components/shopify/ShopifyPublishTabs";
-import TvAdSettingsCard from "./components/TvAdSettingsCard";
+import { useShopifyAwaitingCount } from "./components/shopify/shopifyAwaitingCount.js";
 import { isCardHidden, isRoleHidden } from "./components/hiddenCards";
 // The photo regenerator's vocabulary and call-shaping, shared with the same
 // tool on the Shopify product page so the two can never offer different fixes
 // or send differently-shaped requests (src/components/shopify/aiStudioCore.js).
 import { FIX_PRESETS, PHOTO_ENGINES, NOTE_MAX, buildGenerateRequest, costByEngineStr,
          photoFailureSuffix, toggleFix, fixFits } from "./components/shopify/aiStudioCore";
-import StockHoldRelease from "./components/stock/StockHoldRelease";
 import { STOCK_HOLD_ENABLED, canReleaseStockHold } from "./config/stockHold";
 import { loadHoldConfig } from "./components/stock/stockHoldStore";
 import RefillQueue from "./components/stock/RefillQueue";
@@ -163,13 +152,6 @@ import NotificationSettingsRow from "./push/NotificationSettingsRow";
 import PushBanner from "./push/PushBanner";
 import { usePushRegistration } from "./push/usePush";
 import { usePushMute } from "./push/useMute";
-import PushAssignmentsCard from "./push/PushAssignmentsCard";
-import CostWatchCard from "./components/admin/CostWatchCard";
-import MirrorFleetCard from "./components/admin/MirrorFleetCard";
-import NetworkSettingsCard from "./components/admin/NetworkSettingsCard";
-import OnlineOrdersSettingsCard from "./components/admin/OnlineOrdersSettingsCard";
-import ShippingCard from "./components/admin/ShippingCard";
-import DeviceCodesCard from "./device/DeviceCodesCard";
 import { changeProductType, saveProductPatch, useLiveProduct } from "./components/admin/productSave";
 import { ProductNameEditor } from "./components/admin/ProductNameEditor.jsx";
 import { deviceStamp, orderActionName, stampPatch, stampRecord } from "./device/deviceStamp";
@@ -180,13 +162,8 @@ import { useFocusOrder } from "./push/useFocusOrder";
 import { orderCardKey } from "./push/deepLink";
 import { earliestSaleTs, pendingSaleRows } from "./components/stock/refillQueueCore";
 import RefillHistory from "./components/stock/RefillHistory";
-import HealthView from "./components/stock/HealthView";
-import MissingProductsScreen from "./components/stock/MissingProductsScreen";
 import { isMissingProductsHash } from "./utils/missingProductsRoute";
-import NetworkTotals from "./components/stock/NetworkTotals";
-import StockLocator from "./components/stockLocator/StockLocator";
 import { assistantTextSearch, buildAssistantFuse } from "./components/assistant/assistantTextSearch";
-import AttentionView from "./components/stock/AttentionView";
 import { hasStockAccess } from "./components/stock/stockAccess";
 import AssistantLabelFinder from "./components/assistant/AssistantLabelFinder";
 import OrderLinesPanel from "./components/assistant/OrderLinesPanel.jsx";
@@ -1288,9 +1265,8 @@ function useOrders(scopeShop = null, enabled = true) {
 // mirror filters its local copy the same way (orderIsAtHub), downloading nothing.
 // Measured 26 Nov: Hub 1 805 KB, Hub 2 3,110 KB (its clothing refill lines),
 // Hub 3 488 KB, against 4,402 KB for the whole node.
-function useHubOrders(hub, network) {
+export function useHubOrders(hub, network) {
   const authReady = useAuthReady() && !!hub;
-  const [orders, setOrders] = useState(() => Object.assign([], { settled: false, scope: hub }));
   const mirrored = useMirroredPath("orders", authReady);
   const live = mirrored.verdict === "fallback";
   // Same gap reader as useOrders (offline/ordersGap.js, S46): the queue shows
@@ -1309,6 +1285,10 @@ function useHubOrders(hub, network) {
       .sort((a, b) => tsMs(b?.createdAt) - tsMs(a?.createdAt)),
     { settled: true, scope: hub },
   ), [network, hub]);
+  // The queue this device still holds live is on the first drawing, not one render later.
+  const held = useHeldValue();
+  const [orders, setOrders] = useState(() => held.first({ key: field ? childQueryKey("orders", field, hub) : null, on: authReady && !!field, live, mirrored: null },
+    shape, Object.assign([], { settled: false, scope: hub })));
 
   useEffect(() => {
     if (live || !mirrored.settled || !hub) return;
@@ -1321,8 +1301,9 @@ function useHubOrders(hub, network) {
     if (!authReady || !live || !field) return undefined;
     const readRef = query(ref(database, "orders"), orderByChild(field), equalTo(hub));
     let retryTimer = null;
+    held.check(childQueryKey("orders", field, hub), () => setOrders(Object.assign([], { settled: false, scope: hub })));
     const unsub = subscribeLiveQuery(childQueryKey("orders", field, hub), () => readRef,
-      (snap) => { hubRetryTries.current = 0; setOrders(shape(snap.val())); },
+      (snap) => { hubRetryTries.current = 0; if (!held.drawn(snap)) setOrders(shape(snap.val())); },
       (err) => {
         console.warn(`Firebase read error on /orders (${field}=${hub}):`, err);
         setOrders((prev) => (prev.scope === hub ? Object.assign(prev.slice(), { settled: prev.settled === true, error: true, scope: hub }) : Object.assign([], { settled: false, error: true, scope: hub })));
@@ -1571,79 +1552,6 @@ function useInsightsLog() {
   return log;
 }
 
-// Bounded reader: only the last `days` SA days, via an orderByKey() range.
-// /insights_log has no `.indexOn` in the live rules, so orderByChild is not
-// available — push keys encode write time, so a key range IS a time range
-// (src/insights/insightsLogRange.js documents the measured key/timestamp skew
-// and the 48h padding that covers it). Callers still filter on `timestamp`,
-// so the range can only ever change what is DOWNLOADED, never what is rendered.
-function useInsightsLogRecentDays(days) {
-  const authReady = useAuthReady();
-  const [log, setLog] = useState([]);
-  // The range anchor is a function of TODAY, and a till is left open all day —
-  // often across midnight. Without re-anchoring, a terminal opened on Monday
-  // still asks for Monday's window on Tuesday, so the newest day silently falls
-  // outside the query and the Source screen loses a day of history. Re-stamp the
-  // SA day key on a slow tick (the same pattern useLiveOrders uses); setState
-  // with an unchanged key is a no-op, so this costs nothing until the day flips.
-  const [saDay, setSaDay] = useState(() => saDateString());
-  useEffect(() => {
-    const t = setInterval(() => setSaDay(saDateString()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  // ─── THE OFFLINE MIRROR ─────────────────────────────────────────────────
-  // The local copy answers the SAME key range, against the same push keys, so
-  // the window is identical — and the caller still filters on `timestamp`
-  // afterwards, as it always has. mirrorVersion re-reads when the feed brings
-  // new entries; without it a screen left open would never see today's.
-  // useMirrorLeg, NOT useMirroredPath: this reader wants a RANGE, and asking
-  // for the whole node just to learn that it changed would rebuild 112,968
-  // rows in memory every time the feed moved — which is the cost the ranged
-  // local read exists to avoid, moved onto the device.
-  const { serving: insightsServing, version: insightsVersion } = useMirrorLeg("insights", authReady);
-  const liveInsights = !insightsServing;
-
-  useEffect(() => {
-    if (liveInsights) return undefined;
-    let cancelled = false;
-    (async () => {
-      const { startKey } = recentDaysStartKey(days, serverNowMs());
-      const { getMirrorDbHandle } = await import("./offline/mirrorDbHandle");
-      const { readInsightsFromKey } = await import("./offline/localReads");
-      try {
-        const data = await readInsightsFromKey(await getMirrorDbHandle(), startKey);
-        if (cancelled) return;
-        setLog(!data ? [] : Object.values(data).filter(Boolean)
-          .sort((a, b) => tsMs(b.timestamp) - tsMs(a.timestamp)));
-      } catch (err) {
-        // Not an empty window — a local read that failed. Leaving the last
-        // rendered log in place is the honest thing; the next pass re-reads.
-        console.warn("offline mirror: local /insights_log range failed:", err);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [liveInsights, insightsVersion, days, saDay]);
-
-  useEffect(() => {
-    if (!authReady || !liveInsights) return undefined;
-    const { startKey } = recentDaysStartKey(days, serverNowMs());
-    const q = query(ref(database, "insights_log"), orderByKey(), startAt(startKey));
-    const unsub = onValue(q, snap => {
-      const data = snap.val();
-      if (!data) { setLog([]); return; }
-      setLog(
-        Object.values(data)
-          .filter(Boolean)
-          .sort((a, b) => tsMs(b.timestamp) - tsMs(a.timestamp))
-      );
-    });
-    return () => unsub();
-    // saDay is a DEPENDENCY, not decoration: when the SA date rolls over the
-    // query re-anchors to the new day's window.
-  }, [authReady, days, saDay, liveInsights]);
-  return log;
-}
-
 // The sentinels InsightsView already uses for its All Time period, hoisted so
 // the two all-time screens ask for the same window in the same words.
 const ALL_TIME_START = "0000-01-01T00:00:00.000Z";
@@ -1864,16 +1772,15 @@ function normalizeSourceResponse(v) {
 // returns null and every completed/badge check keeps treating the cell as
 // pending — partials stay visible until the last unit ships.
 // Old compiled nodes (with createdAt/date/products keys) are filtered out gracefully.
-function useAllSourceResponses() {
+const NO_SOURCE_ANSWERS = Object.freeze({ responses: Object.freeze({}), progress: Object.freeze({}) });
+export function useAllSourceResponses() {
   const authReady = useAuthReady();
-  const [responses, setResponses] = useState({});
-  const [progress, setProgress] = useState({});
 
   // ─── THE OFFLINE MIRROR ─────────────────────────────────────────────────
   // /restock_requests is 1.4 MB and carries base64 photos inline. Six screens
   // read it. The shaping below is the SAME function on both paths, so what
   // they render cannot depend on where the rows came from.
-  const applySourceResponses = useCallback((data) => {
+  const shapeSourceResponses = useCallback((data) => {
       const result = {};
       const prog = {};
       Object.entries(data).forEach(([date, dateNode]) => {
@@ -1900,27 +1807,33 @@ function useAllSourceResponses() {
           if (Object.keys(sizes).length) result[date][key] = sizes;
         });
       });
-      setResponses(result);
-      setProgress(prog);
+      return { responses: result, progress: prog };
   }, []);
 
   const mirrored = useMirroredPath("restock_requests", authReady);
   const live = mirrored.verdict === "fallback";
+  const held = useHeldValue();
+  const [answers, setAnswers] = useState(() => held.first({ key: "restock_requests", on: authReady, live, mirrored }, (v) => shapeSourceResponses(v || {}), NO_SOURCE_ANSWERS));
 
   useEffect(() => {
-    if (live || !mirrored.settled) return;
-    applySourceResponses(mirrored.value || {});
-  }, [live, mirrored.settled, mirrored.value, applySourceResponses]);
+    if (live || !mirrored.settled || held.drawn(mirrored.value)) return;
+    setAnswers(shapeSourceResponses(mirrored.value || {}));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, mirrored.settled, mirrored.value, shapeSourceResponses]);
 
   useEffect(() => {
     if (!authReady || !live) return undefined;
-    const unsub = onValue(ref(database, "restock_requests"), snap => {
-      applySourceResponses(snap.val() || {});
-    });
+    // Shared and kept across a screen switch (utils/sharedLiveRead.js): 1.4 MB that every visit to Source used to
+    // download again.
+    held.check("restock_requests", () => setAnswers(NO_SOURCE_ANSWERS));
+    const unsub = subscribeLivePath("restock_requests", snap => {
+      if (!held.drawn(snap)) setAnswers(shapeSourceResponses(snap.val() || {}));
+    }, () => {});
     return () => unsub();
-  }, [authReady, live, applySourceResponses]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, live, shapeSourceResponses]);
 
-  return { responses, progress };
+  return answers;
 }
 
 // Saves Source's Available / OOS response for a product size on a given date.
@@ -1939,7 +1852,7 @@ function useAllSourceResponses() {
 // whole/letter sizes unchanged), every read through useAllSourceResponses
 // decodes back, so in-memory code keeps comparing raw catalogue sizes. Existing
 // leaves are raw whole/letter sizes, which encode to themselves — no migration.
-function saveSourceResponse(date, productKey, size, response, extra) {
+export function saveSourceResponse(date, productKey, size, response, extra) {
   update(ref(database, sourceResponsePath(date, productKey)), {
     [assertSafeSegment(encodeSizeKey(size), "size key")]: { response, respondedOn: serverNowIso(), ...(extra || {}), by: deviceStamp(`source-${response}`) }
   }).catch(err => console.warn("saveSourceResponse failed:", err));
@@ -1948,7 +1861,7 @@ function saveSourceResponse(date, productKey, size, response, extra) {
 // Records PARTIAL Transfer & Fulfil progress on a still-open cell. No `response`
 // field on purpose (see useAllSourceResponses) — the cell stays pending with a
 // "n of m sent" badge until the remainder ships and saveSourceResponse closes it.
-function saveSourceFulfilProgress(date, productKey, size, fulfilledQty, meta) {
+export function saveSourceFulfilProgress(date, productKey, size, fulfilledQty, meta) {
   update(ref(database, sourceResponsePath(date, productKey)), {
     [assertSafeSegment(encodeSizeKey(size), "size key")]: { fulfilledQty, lastFulfilledAt: serverNowIso(), ...(meta || {}), by: deviceStamp("source-fulfil-part") }
   }).catch(err => console.warn("saveSourceFulfilProgress failed:", err));
@@ -2239,7 +2152,8 @@ function useClothingSoldMovements(fromSaDate) {
     if (!authReady || !liveMv) return undefined;
     const startIso = saStartIso(start);
     const q = query(ref(database, "stock_movements"), orderByChild("ts"), startAt(startIso));
-    const unsub = onValue(q, snap => {
+    // The key names the whole query, so Clothing Sold keeps its window across a screen switch.
+    const unsub = subscribeLiveQuery(`stock_movements?orderByChild=ts&startAt=${encodeURIComponent(startIso)}`, () => q, snap => {
       setMovements(shapeMovements(snap.val()));
     }, err => console.warn("stock_movements read error:", err));
     return () => unsub();
@@ -2262,21 +2176,24 @@ function relativeTimeFromIso(iso) {
 }
 
 // Raw OOS log for today — real-time stream, no compilation needed.
-function useRestockLogRaw(date) {
+export function useRestockLogRaw(date) {
   const authReady = useAuthReady();
-  const [entries, setEntries] = useState(null);   // { date, rows }
   // One day of /restock_log. Small on its own, but the whole node is 8.0 MB
   // and already mirrored, so reading one day from the local copy costs
   // nothing at all rather than a subscription per day viewed.
-  const mirrored = useMirroredPath(date ? `restock_log/${date}` : null, authReady && !!date);
+  const path = date ? `restock_log/${date}` : null;
+  const mirrored = useMirroredPath(path, authReady && !!date);
   const live = mirrored.verdict === "fallback";
+  const held = useHeldValue();
+  const [entries, setEntries] = useState(() => held.first({ key: path, on: authReady && !!date, live, mirrored },
+    (v) => ({ date, rows: v ? Object.values(v).filter(Boolean) : [] }), null));   // { date, rows }
   // Entries are stamped with the date they were read for: across SA midnight
   // the date moves before the new day's snapshot lands, and the old day's rows
   // must not be served under the new date meanwhile (Sonnet architect, #784).
   const stamp = (rows) => setEntries({ date, rows });
 
   useEffect(() => {
-    if (live || !mirrored.settled) return;
+    if (live || !mirrored.settled || held.drawn(mirrored.value)) return;
     const data = mirrored.value;
     stamp(data ? Object.values(data).filter(Boolean) : []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2284,10 +2201,13 @@ function useRestockLogRaw(date) {
 
   useEffect(() => {
     if (!authReady || !date || !live) return undefined;
-    const unsub = onValue(ref(database, `restock_log/${date}`), snap => {
+    // Shared and kept across a screen switch: Home's badge and Source read the same day.
+    held.check(`restock_log/${date}`, () => setEntries(null));
+    const unsub = subscribeLivePath(`restock_log/${date}`, snap => {
+      if (held.drawn(snap)) return;
       const data = snap.val();
       stamp(data ? Object.values(data).filter(Boolean) : []);
-    });
+    }, () => {});
     return () => unsub();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, date, live]);
@@ -5764,6 +5684,32 @@ const SocialView = lazyScreen(() => import("./components/social/SocialView"), "S
 const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
 const BarcodeCatalog = lazyScreen(() => import("./components/stock/BarcodeCatalog"), "BarcodeCatalog");
 const PriceLabels = lazyScreen(() => import("./components/stock/PriceLabels"), "PriceLabels");
+// S161 round three: every other screen that already had a file of its own.
+const PhotoReplacementScreen = lazyScreen(() => import("./components/photoReplacement/PhotoReplacementScreen"), "PhotoReplacementScreen");
+const ConcreteProductsCard = lazyScreen(() => import("./components/concrete/ConcreteProductsCard"), "ConcreteProductsCard");
+const UserManagement = lazyScreen(() => import("./components/UserManagement"), "UserManagement");
+const EnginePolicyCard = lazyScreen(() => import("./components/stock/EnginePolicyCard"), "EnginePolicyCard");
+const CardSlipScreen = lazyScreen(() => import("./components/cardrecon/CardSlipScreen"), "CardSlipScreen");
+const BfSaleStoreList = lazyScreen(() => import("./components/bfCandidates/BfSaleStoreList"), "BfSaleStoreList");
+const DisplayChecks = lazyScreen(() => import("./pages/DisplayChecks"), "DisplayChecks");
+const StockView = lazyScreen(() => import("./components/stock/StockView"), "StockView");
+const StockAuditView = lazyScreen(() => import("./components/stock/StockAuditView"), "StockAuditView");
+const DisplayRegistrationView = lazyScreen(() => import("./components/stock/DisplayRegistrationView"), "DisplayRegistrationView");
+const ShopifyPublishTabs = lazyScreen(() => import("./components/shopify/ShopifyPublishTabs"), "ShopifyPublishTabs");
+const TvAdSettingsCard = lazyScreen(() => import("./components/TvAdSettingsCard"), "TvAdSettingsCard");
+const StockHoldRelease = lazyScreen(() => import("./components/stock/StockHoldRelease"), "StockHoldRelease");
+const PushAssignmentsCard = lazyScreen(() => import("./push/PushAssignmentsCard"), "PushAssignmentsCard");
+const CostWatchCard = lazyScreen(() => import("./components/admin/CostWatchCard"), "CostWatchCard");
+const MirrorFleetCard = lazyScreen(() => import("./components/admin/MirrorFleetCard"), "MirrorFleetCard");
+const NetworkSettingsCard = lazyScreen(() => import("./components/admin/NetworkSettingsCard"), "NetworkSettingsCard");
+const OnlineOrdersSettingsCard = lazyScreen(() => import("./components/admin/OnlineOrdersSettingsCard"), "OnlineOrdersSettingsCard");
+const ShippingCard = lazyScreen(() => import("./components/admin/ShippingCard"), "ShippingCard");
+const DeviceCodesCard = lazyScreen(() => import("./device/DeviceCodesCard"), "DeviceCodesCard");
+const HealthView = lazyScreen(() => import("./components/stock/HealthView"), "HealthView");
+const MissingProductsScreen = lazyScreen(() => import("./components/stock/MissingProductsScreen"), "MissingProductsScreen");
+const NetworkTotals = lazyScreen(() => import("./components/stock/NetworkTotals"), "NetworkTotals");
+const StockLocator = lazyScreen(() => import("./components/stockLocator/StockLocator"), "StockLocator");
+const AttentionView = lazyScreen(() => import("./components/stock/AttentionView"), "AttentionView");
 
 // Missing-Prices category chips: All + the real top-levels (so a new category
 // appears automatically) + an Uncategorized catch-all. Keys match typeOf()
@@ -18375,16 +18321,8 @@ function SourceView({ onExit, orders, returnsLog, products }) {
     else saveSourceFulfilProgress(date, key, size, newQty, meta);
   }, []);
 
-  // Immutable insights_log — the durable source for PAST-day straggler cells.
-  // Live /orders is keyed by the daily orderNumber (resets each morning), so
-  // past-day requests read straight from /orders vanished. The log keeps every
-  // ready transition forever, so past days survive.
-  //
-  // BOUNDED: this screen only ever looks back HISTORY_RETENTION_DAYS, so it
-  // requests that range instead of the whole 18.73 MB node. The window is
-  // derived from the constant the queue renders, so changing
-  // HISTORY_RETENTION_DAYS moves the query with it.
-  const insightsLog = useInsightsLogRecentDays(HISTORY_RETENTION_DAYS);
+  // (The five days of /insights_log this screen used to download are gone, S161 round three: past days come from
+  // /restock_log since 24 Oct 2026 and nothing here read them any more.)
 
   // Photo lookup for log-reconstructed cards (the log carries no photo).
   // Joined BY PRODUCT ID first — the old name-keyed map (last duplicate wins)
@@ -22543,6 +22481,23 @@ function AppInner() {
   }, [role]);
   // ────────────────────────────────────────────────────────────────────────────
 
+  // ── A TAP SHOWS THE FRAME AT ONCE (S161 round three, Junid 26 Dec: "opening tabs … slow") ──────────────────────────
+  // The new screen used to be built inside the tap: on a phone nothing moved until all of it was drawn. Now the tap's
+  // own render is the header and a light frame; the screen is built right behind it in a render that never holds up a
+  // touch. The key names the SCREEN, so an item opened inside one (#product/…) never takes its screen away. Home and
+  // the TV board open as before, and so does the first screen after a reload.
+  const screenKey = hashScreenOf(hash, { signIn: wantAdmin && !isSuperAdmin }) || role || "home";
+  const drawnKey = useDeferredValue(screenKey);
+  const opening = drawnKey !== screenKey && screenKey !== "home" && screenKey !== ROLES.DISPLAY;
+  // Which screens the background may fetch (utils/lazyScreen.jsx): the ones this person can open, likeliest first.
+  useEffect(() => {
+    setPreloadScreens(!authUser || permSaved || role === ROLES.DISPLAY ? null : preloadListFor({
+      isSuperAdmin, hasPermission, canAccessStock, stockAdmin: permRecord?.stockRole === "admin", displayChecks: displayChecksRouteOpen,
+      hubCount: hubCountRouteOpen, enginePolicy: enginePolicyVisibleForViewer({ email: authUser?.email, permFlags: permRecord?.permFlags }),
+      cardSlip: hasSlipScope(permRecord), hidden: (key) => isCardHidden(key, permRecord, isSuperAdmin),
+    }));
+  }, [authUser, permSaved, permRecord, isSuperAdmin, hasPermission, canAccessStock, displayChecksRouteOpen, hubCountRouteOpen, role]);
+
   // ── ALL CONDITIONAL RETURNS AFTER ALL HOOKS ─────────────────────────────────
   // (Privacy page handled by the outer App wrapper before AuthGate mounts.)
 
@@ -22554,7 +22509,9 @@ function AppInner() {
   const guard = (roleKey, node) => hasPermission(ROLE_TO_PERMISSION[roleKey]) ? node : null;
 
   let view = null;
-  if (wantDeviceCodes) {
+  if (opening) {
+    view = <ScreenFrame name={screenKey} head={role === ROLES.ASSISTANT && screenKey === role} />;
+  } else if (wantDeviceCodes) {
     // ── THE ROUTE GATE (layer 2 of 3) ──────────────────────────────────────
     // Junid, or MC's enrolled code-making device. Anyone else signed in as a
     // real account gets the admin sign-in (which only Junid can pass).
