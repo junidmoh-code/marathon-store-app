@@ -4,6 +4,7 @@
 // unmount-before-start), but not layby-specific and with a wider scan box that
 // suits 1D barcodes on shoe labels. First good read wins, then it stops itself.
 
+import { SheetBack } from "../sky/innerBack.js";
 import { useEffect, useRef, useState } from "react";
 import { loadScanner, SCANNER_NOT_LOADED } from "../../utils/scannerLib.js";
 
@@ -59,7 +60,7 @@ export default function CameraScanner({ title = "Scan", hint = "Point the camera
   }, []);
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.94)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.94)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={onClose} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 18px", color: "#fff" }}>
         <div style={{ fontWeight: 800, fontSize: 16, letterSpacing: ".04em" }}>{title}</div>
         <button onClick={onClose}

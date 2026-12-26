@@ -19,6 +19,8 @@
 // windowed, because a row's height changes when it expands into size rows and a
 // windowed list would have to re-measure on every tap.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { get, ref } from "firebase/database";
@@ -73,7 +75,7 @@ function PhotoLightbox({ url, onClose }) {
   return (
     <div onClick={onClose}
       style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.9)",
-               display: "flex", alignItems: "center", justifyContent: "center", padding: 18, cursor: "zoom-out" }}>
+               display: "flex", alignItems: "center", justifyContent: "center", padding: 18, cursor: "zoom-out" }}><SheetBack onClose={onClose} />
       <img src={url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 14 }} />
     </div>
   );
@@ -118,14 +120,14 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
   const [loadError, setLoadError] = useState("");
 
   const [seeded, setSeeded] = useState([]);         // manually added rows (no cell at this hub)
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept("HubSneakerCount.query", "");
   const [addQuery, setAddQuery] = useState("");
-  const [page, setPage] = useState(0);
-  const [openRow, setOpenRow] = useState("");
+  const [page, setPage] = useKept("HubSneakerCount.page", 0);
+  const [openRow, setOpenRow] = useKept("HubSneakerCount.openRow", "");
   const [inputs, setInputs] = useState({});         // { "pid::sizeKey": "3" }
   const [busyCell, setBusyCell] = useState("");
   const [toast, setToast] = useState(null);
-  const [tab, setTab] = useState("count");
+  const [tab, setTab] = useKept("HubSneakerCount.tab", "count");
   useOpenAtTop(tab);
   const [photo, setPhoto] = useState(null);           // tapped product photo, full-screen
   // Cells the counter has chosen to re-count. A recorded cell is otherwise

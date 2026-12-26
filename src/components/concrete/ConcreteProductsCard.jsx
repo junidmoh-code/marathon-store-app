@@ -21,6 +21,7 @@
 // (concreteStore.markConcreteProduct → src/utils/concreteListing.js). The row
 // flips the moment it is tapped; a failed save flips it back and says why in
 // red (never silent). A small toast offers Undo for a few seconds.
+import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ChipTabs from "../shared/ChipTabs.jsx";
@@ -75,13 +76,13 @@ const chip = (sel) => ({
 });
 
 export default function ConcreteProductsCard({ products = [], ProductPhoto = null, registry = TAXONOMY_SEED, liveOnConcrete = null, onExit }) {
-  const [q, setQ] = useState("");
-  const [category, setCategory] = useState("all");
-  const [sub, setSub] = useState("all");
+  const [q, setQ] = useKept("ConcreteProductsCard.q", "");
+  const [category, setCategory] = useKept("ConcreteProductsCard.category", "all");
+  const [sub, setSub] = useKept("ConcreteProductsCard.sub", "all");
   useOpenAtTop(sub);
-  const [mode, setMode] = useState("all");
+  const [mode, setMode] = useKept("ConcreteProductsCard.mode", "all");
   useOpenAtTop(mode);
-  const [shown, setShown] = useState(CARD_PAGE);
+  const [shown, setShown] = useKept("ConcreteProductsCard.shown", CARD_PAGE);
   const [overrides, setOverrides] = useState({});   // pid → on (optimistic, until the echo)
   const [busy, setBusy] = useState({});             // pid → true while saving
   const [err, setErr] = useState(null);

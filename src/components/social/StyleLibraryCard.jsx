@@ -25,6 +25,7 @@
 // video is already decoded in this browser — downscaled to a JPEG, and stored
 // beside it. The grid renders that JPEG with loading="lazy". A video body is
 // fetched only when Junid taps a tile to actually watch it, and only that one.
+import { useKept } from "../sky/wayBack.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, input as inputStyle, bBlue, bGray, bRed } from "../stock/ui";
 import RowBoundary from "./RowBoundary";
@@ -181,7 +182,7 @@ export default function StyleLibraryCard({ onNotice, notice }) {
   const [progress, setProgress] = useState(null);
   const [note, setNote] = useState("");
   const [tags, setTags] = useState("");
-  const [tagFilter, setTagFilter] = useState(null);
+  const [tagFilter, setTagFilter] = useKept("StyleLibraryCard.tagFilter", null);
   const fileRef = useRef(null);
 
   const loadFirst = useCallback(async () => {

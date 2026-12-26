@@ -5,6 +5,7 @@
 //   canClose — false while it saves, or for a sheet that only its own buttons close: a drag gives a little and returns
 //   beside   — what the screen draws over its sheet (a photo, a message)
 //   first    — the share of the screen it opens at, when there is more to show: a drag up opens it fully
+import { useSheetBack } from "./innerBack.js";
 import { useRef } from "react";
 import { useSheetDrag } from "./sheetDrag.js";
 
@@ -13,6 +14,7 @@ const SEEN = "calc(100dvh - env(safe-area-inset-top, 0px) - 14px)";
 
 export default function DragSheet({ onDim = null, canClose = true, sheet = true, first = null, zIndex = 60, dim = undefined, outer = {}, outerStyle = null, panel = {}, panelRef = null, style = null, handle = true, beside = null, children }) {
   const own = useRef(null), ref = panelRef || own, dimRef = useRef(null);
+  useSheetBack(() => onDim?.(), canClose && !!onDim);   // Back closes it first; a busy one stays
   useSheetDrag(ref, dimRef, { enabled: sheet, canClose: canClose && !!onDim, onClose: onDim, rest: first ? (el) => el.offsetHeight - first * window.innerHeight : null });
   return (
     <div {...outer} className="sky-dsheetroot" onClick={canClose && onDim ? onDim : undefined}

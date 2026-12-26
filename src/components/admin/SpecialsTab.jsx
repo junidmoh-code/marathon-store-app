@@ -13,6 +13,7 @@
 // active specials) with a Refresh button; the catalogue comes from the
 // existing products subscription via props. No new onValue anywhere.
 
+import { useKept } from "../sky/wayBack.js";
 import { useEffect, useMemo, useState } from "react";
 import { loadSpecials, startSpecials, endSpecials } from "./priceStore";
 import { buildSpecialStartPlan, buildSpecialEndPlan } from "../../utils/specials";
@@ -34,9 +35,9 @@ export default function SpecialsTab({ products = [] }) {
   const [endSelected, setEndSelected] = useState(() => new Set());
   const [endPreview, setEndPreview] = useState(null); // a built plan
   // Start flow
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKept("SpecialsTab.search", "");
   const [addSelected, setAddSelected] = useState(() => new Set());
-  const [mode, setMode] = useState("percent");
+  const [mode, setMode] = useKept("SpecialsTab.mode", "percent");
   const [percentDraft, setPercentDraft] = useState("");
   const [priceDraft, setPriceDraft] = useState("");
   const [plannedEnd, setPlannedEnd] = useState("");

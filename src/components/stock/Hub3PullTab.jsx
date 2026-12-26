@@ -22,6 +22,7 @@
 // Hub3PullView is the screen itself, fed plain values (previewable, testable);
 // the default export wires it to the live reads and to hub3PullSend.
 
+import { useKept } from "../sky/wayBack.js";
 import DragSheet from "../sky/DragSheet.jsx";
 import React, { useMemo, useState } from "react";
 import { httpsCallable } from "../../utils/callable.js";
@@ -61,7 +62,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
   subTabs = HUB3_SUBTABS, dests = HUB3_SUBTABS, intro = HUB3_INTRO, countLabel = "Hub 3 count", fromLabel = "Hub 3", testId = "hub3-pull" }) {
   const [hidden, setHidden] = useState(() => new Set());
   const [tapped, setTapped] = useState(null);
-  const [openKey, setOpenKey] = useState(null);
+  const [openKey, setOpenKey] = useKept("Hub3PullView.openKey", null);
   const [choice, setChoice] = useState({});
   const [notes, setNotes] = useState([]);   // [{ text, tone }]
 

@@ -1,8 +1,10 @@
 // ─── EVERY SCREEN OPENS AT THE TOP (Junid, 25 Dec 2026) ──────────────────────
 // "When you open a tab, it doesn't open from the top. It opens from the middle." The page is one scroller shared by
 // every screen, so a new screen used to start wherever the last one had been left. One rule for all of them: a new
-// screen, a new tab, an opened item and Back all start at 0. Nothing here runs while a person scrolls.
+// screen, a new tab and an opened item all start at 0. Only Back does not: a screen come back to stands where it was left
+// (Junid, 26 Dec 2026; wayBack.js). Nothing here runs while a person scrolls.
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { backInPlace, letGoOfPlace } from "./wayBack.js";
 
 let opens = 0;                       // how many times something was opened since the app loaded
 export const opensSoFar = () => opens;
@@ -49,7 +51,7 @@ export function holdAtTop() {
 }
 
 /** Something in the app itself wants to scroll the new screen (a notification opening on its order): it may. */
-export const letGoOfTop = () => release?.();
+export const letGoOfTop = () => { release?.(); letGoOfPlace(); };
 
 /** Call with what names the screen on view. When it changes, the new screen starts at the top. */
 export function useOpenAtTop(key, { first = false } = {}) {
@@ -62,6 +64,7 @@ export function useOpenAtTop(key, { first = false } = {}) {
     seen.current = { key };
     changed.current = true;
     if (start) opens += 1;
+    if (backInPlace()) { release?.(); return; }
     toTop();
     if (start) holdAtTop();
   });
@@ -72,8 +75,9 @@ export function useOpenAtTop(key, { first = false } = {}) {
     changed.current = false;
     const n = opens;
     if (!n) return undefined;
+    const top = () => { if (!backInPlace()) toTop(); };
     let id = 0;
-    id = requestAnimationFrame(() => { if (n === opens) toTop(); id = requestAnimationFrame(() => { if (n === opens) toTop(); }); });
+    id = requestAnimationFrame(() => { if (n === opens) top(); id = requestAnimationFrame(() => { if (n === opens) top(); }); });
     return () => { if (typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(id); };
   }, [key]);
 }

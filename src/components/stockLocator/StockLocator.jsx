@@ -11,6 +11,8 @@
 //
 // WHAT IT READS: stock/{loc}/{productId} — one product at nine locations, only
 // for the product on screen (useLocatorStock.js). Never a whole location.
+import { useInnerBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathState } from "../stock/useStock";
 import { FONT } from "../stock/ui";
@@ -184,8 +186,8 @@ export default function StockLocator({ products = [], onExit }) {
   const registry = locs.value && Object.keys(locs.value).length ? locs.value : undefined;
   const online = useOnline();
 
-  const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState(null);
+  const [query, setQuery] = useKept("StockLocator.query", "");
+  const [openId, setOpenId] = useKept("StockLocator.openId", null);
   const [nonce, setNonce] = useState(0);
   const [recent, setRecent] = useState(readRecent);
   const inputRef = useRef(null);
@@ -226,6 +228,7 @@ export default function StockLocator({ products = [], onExit }) {
     else if (product) { change(""); inputRef.current?.focus?.(); }
     else onExit?.();
   };
+  useInnerBack(product ? goBack : null, STOCK_LOCATOR_NAME); // the edge swipe and Android's Back do the same
   const openFirst = () => { if (search.exact) open(search.exact.id); else if (search.items.length) open(search.items[0].id); };
   const recentProducts = recent.map((id) => byId.get(id)).filter(Boolean).slice(0, 6);
   const q = query.replace(/\s+/g, " ").trim();

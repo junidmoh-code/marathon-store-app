@@ -9,6 +9,7 @@
 // we guard against React StrictMode's double-mount and against unmount-before-
 // start with a "live" ref so stop() is only ever called on a running instance.
 
+import { SheetBack } from "../sky/innerBack.js";
 import { useEffect, useRef, useState } from "react";
 import { loadScanner, SCANNER_NOT_LOADED } from "../../utils/scannerLib.js";
 
@@ -59,7 +60,7 @@ export default function QrScanner({ onScan, onClose }) {
   }, [onScan]);
 
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,.92)", display:"flex", flexDirection:"column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <div style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,.92)", display:"flex", flexDirection:"column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={onClose} />
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 18px", color:"#fff" }}>
         <div style={{ fontWeight:800, fontSize:16, letterSpacing:".04em" }}>Scan layby parcel</div>
         <button onClick={onClose}

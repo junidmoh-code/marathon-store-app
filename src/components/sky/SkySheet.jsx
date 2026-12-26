@@ -10,6 +10,7 @@
 // Presentation only: `onClose` is the caller's own reset (AssistantView's
 // resetSheet), and every control inside is the caller's, unchanged.
 
+import { useSheetBack } from "./innerBack.js";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useSheetDrag } from "./sheetDrag.js";
 import { ProductStage } from "./Sky.jsx";
@@ -18,6 +19,7 @@ export function SkySheet({ onClose, label = "Product", testId = "sky-sheet", chi
   const ref = useRef(null);
   const dim = useRef(null);
   useSheetDrag(ref, dim, { onClose });
+  useSheetBack(onClose);   // Back closes it first
   // Another product in the same sheet (an alternative was picked): it starts at its own top.
   useLayoutEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [label]);
 

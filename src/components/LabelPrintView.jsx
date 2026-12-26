@@ -10,6 +10,7 @@
 // already-open connection). ≥1024px gets the desktop workspace (rail + browse +
 // sticky queue); mobile keeps a single column with the queue inline.
 
+import { useKept } from "./sky/wayBack.js";
 import React, { useMemo, useState } from "react";
 import { labelNumberFirst, searchProducts } from "../utils/productSearch";
 import { isDeactivated } from "../utils/deactivation";
@@ -35,9 +36,9 @@ function Thumb({ p, size = 44, radius = 10 }) {
 
 // myShop: the viewer's destShop. A one-shop account picks only its own shop.
 export default function LabelPrintView({ products = [], onExit, myShop = null }) {
-  const [query, setQuery] = useState("");
-  const [cat, setCat] = useState("all");            // category filter (Footwear / Accessories / …)
-  const [store, setStore] = useState("all");        // store filter (Marathon PE / Trophy / …)
+  const [query, setQuery] = useKept("LabelPrintView.query", "");
+  const [cat, setCat] = useKept("LabelPrintView.cat", "all");            // category filter (Footwear / Accessories / …)
+  const [store, setStore] = useKept("LabelPrintView.store", "all");        // store filter (Marathon PE / Trophy / …)
   const [cart, setCart] = useState({});             // { [productId]: { product, qty } } — the print queue
   const [busy, setBusy] = useState(false);          // batch print in flight
   const [toast, setToast] = useState(null);         // { kind: "ok"|"err", text }

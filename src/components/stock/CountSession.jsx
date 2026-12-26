@@ -5,6 +5,7 @@
 // it `live` — so partial coverage is normal (per-cell state). A count equal to the
 // current value (or a true zero) flips state via setCellState without a movement.
 
+import { useKept } from "../sky/wayBack.js";
 import { runPerCell } from "../../utils/perCellParallel";
 import { stockSizeKey } from "../../utils/sizeKey";
 import React, { useState, useMemo, useEffect } from "react";
@@ -28,9 +29,9 @@ function Thumb({ product }) {
 }
 
 export default function CountSession({ products, registry, actorRole }) {
-  const [loc, setLoc] = useState("");
+  const [loc, setLoc] = useKept("CountSession.loc", "");
   const [productId, setProductId] = useState("");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKept("CountSession.q", "");
   const [counts, setCounts] = useState({});       // { size: "n" }
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);

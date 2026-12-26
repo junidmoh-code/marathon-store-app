@@ -1,5 +1,6 @@
 // Display pair selling (Junid, 10 Dec 2026) — the pop-up and the day counter.
 // Decisions live in ../stock/displaySellCore.js; these only draw.
+import { SheetBack } from "../sky/innerBack.js";
 import { formatSize } from "../../utils/sizeLabel";
 import { DISPLAY_SELL_TARGET } from "../stock/displaySellCore";
 
@@ -8,7 +9,7 @@ export function DisplaySellPrompt({ prompt, onOrder, onClose, onShowAlternatives
   return (
     <div role="dialog" aria-modal="true" aria-label="Display pair" data-testid="display-sell-prompt"
       onClick={onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={onClose} />
       <div onClick={(e) => e.stopPropagation()}
         style={{ position: "relative", width: "100%", maxWidth: 360, background: "#141a2b", border: "1px solid rgba(251,191,36,.5)", borderRadius: 14, padding: "20px 18px 16px", color: "#fff", fontFamily: "inherit" }}>
         <button type="button" aria-label="Close" onClick={onClose}

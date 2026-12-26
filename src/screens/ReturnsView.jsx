@@ -1,4 +1,5 @@
 // ReturnsView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
+import { useKept } from "../components/sky/wayBack.js";
 import { useState, useMemo, useCallback, useDeferredValue } from "react";
 import { ref, push, get } from "firebase/database";
 import { database } from "../firebase";
@@ -82,10 +83,10 @@ function logReturn(entry) {
 }
 
 export function ReturnsView({ orders, products = [], onExit }) {
-  const [search,      setSearch]      = useState("");
-  const [expandedId,  setExpandedId]  = useState(null);
+  const [search,      setSearch]      = useKept("ReturnsView.search", "");
+  const [expandedId,  setExpandedId]  = useKept("ReturnsView.expandedId", null);
   const [failure,     setFailure]     = useState(null);  // { orderId, kind, message } — a return that did NOT ledger
-  const [retFilter,   setRetFilter]   = useState("all"); // all | toreturn | returned
+  const [retFilter,   setRetFilter]   = useKept("ReturnsView.retFilter", "all"); // all | toreturn | returned
   const returnsLog = useReturnsLog();
   const todayDate  = getSADateString();
   // Desktop workspace gate (>=1024px). Mobile keeps the single column.

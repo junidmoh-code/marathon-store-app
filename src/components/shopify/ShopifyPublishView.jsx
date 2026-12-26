@@ -50,6 +50,8 @@
 // Thumb follow LabelPrintView.jsx, rows use the home list's separator
 // treatment (RoleCard in App.jsx), and every colour/spacing value comes from
 // stock/ui.js. Writes go ONLY to /shopify_publish, through the store.
+import { SheetBack } from "../sky/innerBack.js";
+import { go, leaveScreen, useAddress, useKept, useOnChange } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import { isConcreteProduct } from "../../utils/concreteListing";
 import ChipTabs from "../shared/ChipTabs.jsx";
@@ -90,9 +92,8 @@ const PAGE_SIZE = 60;
 // `#shopify/{pid}` is the product-page route — the publishing twin of the
 // admin catalogue's #product/{id}. Returns null when the hash is anything
 // else.
-function parseShopifyHash() {
-  if (typeof window === "undefined") return null;
-  const m = (window.location.hash || "").match(/^#shopify\/(.+)$/);
+function parseShopifyHash(hash) {
+  const m = (hash || "").match(/^#shopify\/(.+)$/);
   return m ? m[1] : null;
 }
 
@@ -178,7 +179,7 @@ function BatchPublishConfirmDialog({ items, busy, onCancel, onConfirm }) {
   return (
     <div onClick={onCancel}
       style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)",
-               display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+               display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={onCancel} can={!busy} />
       <div onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label="Put products on the public storefront?"
         style={{ ...GLASS_SOLID, width: "100%", maxWidth: 460, padding: "22px 20px", fontFamily: FONT }}>
@@ -391,13 +392,13 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
 export { useShopifyAwaitingCount } from "./shopifyAwaitingCount.js";
 
 export default function ShopifyPublishView({ products = [], onExit, topSlot = null, title = "SHOPIFY PUBLISHING" }) {
-  const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [query, setQuery] = useKept("ShopifyPublishView.query", "");
+  const [debouncedQuery, setDebouncedQuery] = useKept("ShopifyPublishView.debouncedQuery", "");
   // Opens on Awaiting review — the work. "All" is gone with the categories,
   // and the home badge this page is reached from counts exactly this tab, so
   // landing anywhere else would answer a different question than the one that
   // was tapped.
-  const [filter, setFilter] = useState("awaiting");
+  const [filter, setFilter] = useKept("ShopifyPublishView.filter", "awaiting");
 useOpenAtTop(filter);
 
   // The search drives section matching (and, when narrow enough, section
@@ -424,40 +425,16 @@ useOpenAtTop(filter);
   const requestedPids = useRef(new Set());         // in-flight/done per-pid body fetches
 
   // ── Product-page routing (hash-driven, matching AdminProductDetail) ────────
-  // #shopify/{pid} opens the product page, browser back clears it. The list
+  // #shopify/{pid} opens the product page, Back closes it. The list
   // stays mounted underneath (this component keeps rendering), so open
   // sections, filter, search and batch selection all survive the round trip.
-  // Both ways open at the top (sky/openAtTop.js).
-  const [detailPid, setDetailPid] = useState(() => parseShopifyHash());
+  // The product opens at the top; the list is where it was left.
+  const detailPid = parseShopifyHash(useAddress());
   useOpenAtTop(detailPid);
-  useEffect(() => {
-    const onHashChange = () => setDetailPid(parseShopifyHash());
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
-  // The pid THIS view pushed onto the history stack, if any. Back can only
-  // safely pop when the product on screen is the one we pushed.
-  const pushedPid = useRef(null);
-  const openProduct = (pid) => {
-    pushedPid.current = pid;
-    window.location.hash = "shopify/" + pid;
-  };
-  // Back to the list. Pop the history entry only when it is OURS — i.e. this
-  // product is the one a row tap pushed. Anything else (a tab opened straight
-  // onto a shared #shopify/{pid} link, a hand-edited address bar) has no
-  // in-app entry to pop: history.back() would either do nothing, stranding
-  // the page with a dead Back button, or leave the app entirely for whatever
-  // the tab was showing before. Clearing the hash always lands on the list.
-  // (window.history.length can't answer this — it counts the whole tab's
-  // history, including pages from other sites.)
-  const backToList = () => {
-    if (pushedPid.current && pushedPid.current === detailPid) {
-      pushedPid.current = null;
-      window.history.back();
-    } else {
-      window.location.hash = "";
-    }
-  };
+  const openProduct = (pid) => go({ role: "shopify_publish", hash: "#shopify/" + pid });
+  // Back to the list, or to whatever screen the product was opened from; a product opened straight by its link goes up
+  // to the list (sky/wayBack.js, the one way back of the app).
+  const backToList = leaveScreen;
 
   // Mount reads: shallow keys + the indexed pipeline queries. Both are
   // partial by design — never get(/shopify_publish).
@@ -574,8 +551,8 @@ useOpenAtTop(filter);
   // stale pair, so Clothing→Tees → tap Footwear would paint one frame filtered
   // on "Footwear AND Tees" — an empty list lying "nothing matches" — before
   // correcting itself (reviewer finding, 2026-08-28).
-  const [catTop, setCatTop] = useState("all");
-  const [catSub, setCatSub] = useState("all");
+  const [catTop, setCatTop] = useKept("ShopifyPublishView.catTop", "all");
+  const [catSub, setCatSub] = useKept("ShopifyPublishView.catSub", "all");
   const pickTop = useCallback((top) => { setCatTop(top); setCatSub("all"); }, []);
 
   // Membership first (tab logic only), then the chips are counted from it,
@@ -646,8 +623,8 @@ useOpenAtTop(filter);
   //
   // Reset on a tab change and on a new search, because "show 60 more" means
   // nothing against a list you are no longer looking at.
-  const [shown, setShown] = useState(PAGE_SIZE);
-  useEffect(() => { setShown(PAGE_SIZE); }, [filter, q, catTop, catSub]);
+  const [shown, setShown] = useKept("ShopifyPublishView.shown", PAGE_SIZE);
+  useOnChange(() => { setShown(PAGE_SIZE); }, [filter, q, catTop, catSub]);
   const visible = useMemo(() => (fullList ? fullList.slice(0, shown) : null), [fullList, shown]);
   // Pids whose body read FAILED. They must not count as pending: a read that
   // errored is never coming back on its own — the effect below is keyed on the
@@ -1006,13 +983,10 @@ useOpenAtTop(filter);
 
   // Product-page stale-hash guard: a hash pointing at a product that no
   // longer exists (deleted in another tab, or a mistyped link) returns to the
-  // list — same treatment as AdminView's detailProduct guard, except the hash
-  // is CLEARED rather than popped. There may be nothing to pop (a tab opened
-  // straight onto the bad link), and a no-op back() would leave the page
-  // stuck on "Loading product…" with no way out.
+  // list — same treatment as AdminView's detailProduct guard.
   useEffect(() => {
     if (detailPid && products.length > 0 && !productById.get(detailPid)) {
-      window.location.hash = "";
+      leaveScreen();
     }
   }, [detailPid, products.length, productById]);
 

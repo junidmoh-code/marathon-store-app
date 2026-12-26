@@ -23,6 +23,7 @@
 // the checked-in seed (offline / rules / not seeded), everything renders
 // read-only: a write layered on the fallback could fork the live registry.
 
+import { useKept } from "../sky/wayBack.js";
 import { useMemo, useState } from "react";
 import { ref, runTransaction, update, serverTimestamp } from "firebase/database";
 import { database } from "../../firebase.js";
@@ -50,7 +51,7 @@ export default function TaxonomyTab({ registry, source }) {
   // ── The component's OWN permission gate (layer 2 — see header) ────────────
   const { hasPermission, isSuperAdmin } = usePermissions();
   const allowed = isSuperAdmin || hasPermission("product_admin");
-  const [panel, setPanel] = useState("sizes");
+  const [panel, setPanel] = useKept("TaxonomyTab.panel", "sizes");
 
   if (!allowed) {
     return (
