@@ -38,12 +38,12 @@ export function standIn(box, doc = globalThis.document) {
     return {
       up: () => !gone,
       moved() { last = Date.now(); },
-      /** The page under it stands still for long enough, and the photos on the screen are there. */
-      ready() {
+      /** The page under it stands still for long enough, and the photos on the screen are there; with a finger on it no photo is waited for. */
+      ready(hand = false) {
         const t = Date.now();
         if (gone) return true;
         if (t - last < MIN_MS) return false;
-        if (t - up > PHOTOS_MS) return true;
+        if (hand || t - up > PHOTOS_MS) return true;
         const vh = globalThis.innerHeight || 800;
         return ![...screen.querySelectorAll("[data-row-pid] img")].some((i) => { if (i.complete) return false; const r = i.getBoundingClientRect(); return r.bottom > 0 && r.top < vh; });
       },

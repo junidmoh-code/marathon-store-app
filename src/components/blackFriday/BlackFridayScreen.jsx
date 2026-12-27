@@ -1340,10 +1340,11 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
     const uncover = () => {
       const c = cover.current;
       if (!c || closed.current || !c.up()) return;
-      if (stood !== null && Math.abs(window.scrollY - stood) > 1) c.moved();
+      // (his own finger moving the page is no reason to wait: the layer stayed for 1.7 s over a page he was already scrolling)
+      if (stood !== null && !handOn.current && Math.abs(window.scrollY - stood) > 1) c.moved();
       stood = window.scrollY;
       if (!handOn.current) settleNow();
-      if (c.ready()) c.drop(); else requestAnimationFrame(uncover);
+      if (c.ready(handOn.current)) c.drop(); else requestAnimationFrame(uncover);
     };
     const settle = () => {
       if (closed.current) return;
