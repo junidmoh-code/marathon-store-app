@@ -1,7 +1,7 @@
 // A long list that never moves by itself (Junid, 27 Dec 2026): what is on the screen keeps its place when heights turn out
 // different, when rows come in above, and when the row he looks at is gone.
 import { describe, it, expect } from "vitest";
-import { debtAfter, heightGuess } from "./stillRows";
+import { debtAfter, heightLearner } from "./stillRows";
 const sums = (h) => h.reduce((o, x) => [...o, o[o.length - 1] + x], [0]);
 const at = (i, off, debt) => off[i] - debt; // where a row stands in the list as drawn
 describe("the row on the screen stays where it is", () => {
@@ -25,7 +25,8 @@ describe("the row on the screen stays where it is", () => {
   it("the list begins on the screen: it simply grows downwards", () => { expect(debtAfter({ keys, offsets, debt: 0, pin: 0 }, keys, sums([300, 1, 1, 1]))).toBe(0); });
 });
 it("a row not drawn yet is as tall as those that look like it", () => {
-  const g = heightGuess(new Map([["a", 200], ["b", 220], ["c", 300]]), (r) => r.k, [{ pid: "a", k: 1 }, { pid: "b", k: 1 }, { pid: "c", k: 2 }], 150);
-  expect([g({ k: 1 }), g({ k: 2 }), g({ k: 3 })]).toEqual([210, 300, 240]);
-  expect(heightGuess(new Map(), () => 1, [], 150)({})).toBe(150);
+  const g = heightLearner((r) => r.k, 150);
+  expect(g.guess({ k: 1 })).toBe(150);
+  g.add({ k: 1 }, 200); g.add({ k: 1 }, 220); g.add({ k: 2 }, 300);
+  expect([g.guess({ k: 1 }), g.guess({ k: 2 }), g.guess({ k: 3 })]).toEqual([210, 300, 240]);
 });

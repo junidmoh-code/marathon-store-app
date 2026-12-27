@@ -53,10 +53,10 @@ export function debtAfter(was, keys, offsets) {
 }
 
 /**
- * rows, keyOf; heights: Map key → measured height (kept by the screen); guess(row): the height of a row not drawn yet.
+ * rows, keyOf; heights: Map key → measured height (kept by the screen); learner: heightLearner(), shared by the lists of one screen.
  * → { box: ref for the element holding only the rows, s, e, above, below }. Each drawn row's element carries data-still.
  */
-export function useStillRows({ rows, keyOf, heights, guess, first = 30 }) {
+export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
   const box = useRef(null);
   const was = useRef(null);                 // the list as it was last drawn, for the place
   const move = useRef(0);                   // to be scrolled in this very frame
@@ -64,12 +64,12 @@ export function useStillRows({ rows, keyOf, heights, guess, first = 30 }) {
   const [ver, setVer] = useState(0);
   const [range, setRange] = useState(null); // null until the page can be measured
   const keys = useMemo(() => rows.map(keyOf), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
-  const offsets = useMemo(() => { const o = [0]; for (let i = 0; i < rows.length; i++) o.push(o[i] + ((heights && heights.get(keys[i])) || guess(rows[i]))); return o; }, [rows, keys, ver]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offsets = useMemo(() => { const o = [0]; for (let i = 0; i < rows.length; i++) o.push(o[i] + ((heights && heights.get(keys[i])) || learner.guess(rows[i]))); return o; }, [rows, keys, ver]); // eslint-disable-line react-hooks/exhaustive-deps
   const w = was.current;
   const debt = w && (w.offsets !== offsets || w.keys !== keys) ? debtAfter(w, keys, offsets) : w ? w.debt : 0;
   const n = rows.length;
   const now = useRef(null);
-  now.current = { keys, offsets, debt, n };
+  now.current = { rows, keys, offsets, debt, n };
 
   /** The page put right: the room above gets its true height and the page moves by the same amount. */
   const settle = useCallback(() => {
@@ -107,11 +107,11 @@ export function useStillRows({ rows, keyOf, heights, guess, first = 30 }) {
       const k = c.getAttribute("data-still");
       if (!k) continue;
       const h = c.getBoundingClientRect().height;
-      if (h > 0 && Math.abs(h - (heights.get(k) || 0)) > 0.5) { heights.set(k, h); changed = true; }
+      if (h > 0 && Math.abs(h - (heights.get(k) || 0)) > 0.5) { if (!heights.has(k)) { const row = now.current.rows[now.current.keys.indexOf(k)]; if (row) learner.add(row, h); } heights.set(k, h); changed = true; }
     }
     if (changed) setVer((v) => v + 1);
     return changed;
-  }, [heights]);
+  }, [heights, learner]);
 
   useLayoutEffect(() => {
     if (measure()) return;                   // drawn once more with the true heights, before anything is shown
@@ -141,13 +141,16 @@ export function useStillRows({ rows, keyOf, heights, guess, first = 30 }) {
   return { box, s, e, above: Math.max(0, offsets[s] - debt), below: Math.max(0, offsets[n] - offsets[e]) };
 }
 
-/** The height a row not drawn yet will have: the average of the drawn rows that look like it. */
-export function heightGuess(heights, shapeOf, rowsNow, fallback) {
-  const sum = new Map(); let all = 0, n = 0;
-  for (const r of rowsNow) {
-    const h = heights.get(r.pid); if (!h) continue;
-    const k = shapeOf(r), c = sum.get(k) || [0, 0];
-    c[0] += h; c[1] += 1; sum.set(k, c); all += h; n += 1;
-  }
-  return (r) => { const c = sum.get(shapeOf(r)); return Math.round(c ? c[0] / c[1] : n ? all / n : fallback); };
+/**
+ * The height a row not drawn yet will have: the average of the drawn rows that look like it (shapeOf), else of all.
+ * After ENOUGH rows of a kind its average stands still, so the sums below do not keep changing.
+ */
+const ENOUGH = 12;
+export function heightLearner(shapeOf, fallback) {
+  const kinds = new Map(), all = [0, 0];
+  const add = (c, h) => { if (c[1] < ENOUGH) { c[0] += h; c[1] += 1; } };
+  return {
+    add(row, h) { const k = shapeOf(row); if (!kinds.has(k)) kinds.set(k, [0, 0]); add(kinds.get(k), h); add(all, h); },
+    guess(row) { const c = kinds.get(shapeOf(row)) || all; return c[1] ? Math.round(c[0] / c[1]) : fallback; },
+  };
 }

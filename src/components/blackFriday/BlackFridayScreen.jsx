@@ -33,7 +33,7 @@ import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind,
 import { serverNowMs } from "../../utils/serverTime";
 import { receiveText } from "../newArrivals/newArrivalsView";
 import { stableView, freeze, barText, settledLabel, rowShape } from "./stableRows";
-import { useStillRows, heightGuess, pageMoves } from "../shared/stillRows";
+import { useStillRows, heightLearner, pageMoves } from "../shared/stillRows";
 import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { totalText, createTotalsStore } from "./stockTotal";
 import { useStageAsk } from "../shared/StageAsk";
@@ -47,8 +47,7 @@ import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue 
 // (EST_ROW until measured; shared/stillRows.js), the list shows 360 px thumbnails (api.thumb), the full
 // photo loads only in the viewer, the card is never reloaded onto a new deploy while open (a banner instead),
 // and its place — tab, row, Select mode, ticks, open photo or popup — is saved on the device and put back.
-const EST_ROW = 150;
-const CARD_UNIT = 215;        // a card of today, for the shapes shown before the first card is there
+const EST_ROW = 215;         // a card of today; the real heights are learned from the first ones drawn
 const FIRST_ROWS = 30;        // drawn before anything can be measured (and in tests)
 const QUIET_AFTER_HIDDEN_MS = 10 * 60 * 1000; // back after this long: the list is refreshed quietly, in place
 const TAP_REFRESH_MS = 4000;  // after taps: one quiet refresh of totals, this long after the last tap
@@ -75,7 +74,8 @@ export const IDLE_MS = 10 * 1000;
 const FRESH_LIST_MS = 10 * 60 * 1000; // ↻: the server's ready list is used as it is when no older than this
 export const ERROR_RETRY_MS = 5 * 1000; // a list that could not be loaded is asked for again by itself
 const MORE_AHEAD_PX = 12_000; // the next rows are fetched when the end of the loaded ones is this close (a few hard flicks)
-const MORE_PAGES = 4;        // pages (25 rows each) asked for at a time while he scrolls
+const MORE_PAGES = 8;        // pages (25 rows each) asked for at a time (the most the server gives)
+const WHOLE_TAB = 600;       // a tab of up to this many is read to its end at once: scrolling never waits for it
 const SOON_TRIES = 6;        // after a tap: re-check the server's list this many times while it is still being rebuilt
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
 
@@ -611,11 +611,10 @@ const pidOf = (r) => r.pid;
 const Room = ({ h, unit, end = false, ...rest }) => <div aria-hidden="true" className="nar-room" {...rest} style={{ height: h, "--nar-unit": `${unit}px`, backgroundPosition: end ? "0 100%" : "0 0" }} />;
 
 // Every product in all blocks, drawn only while it is near the screen (a virtualised list on the page's own scroll).
-function Block({ title, rows, testid, children, heights, total = null, ...rest }) {
-  const guess = useMemo(() => heightGuess(heights, looksOf, rows, EST_ROW), [rows, heights]);
-  const { box, s, e, above, below } = useStillRows({ rows, keyOf: pidOf, heights, guess, first: FIRST_ROWS });
+function Block({ title, rows, testid, children, heights, learner, total = null, ...rest }) {
+  const { box, s, e, above, below } = useStillRows({ rows, keyOf: pidOf, heights, learner, first: FIRST_ROWS });
   if (!rows.length) return null;
-  const unit = guess(rows[Math.min(s, rows.length - 1)]);
+  const unit = learner.guess(rows[Math.min(s, rows.length - 1)]);
   return (
     // overflowAnchor none: the list keeps its own place (desktop browsers' scroll anchoring would correct twice).
     <div data-testid={testid} className="nar-block" style={{ ...GLASS, padding: "8px 12px", marginBottom: 10, overflowAnchor: "none" }}>
@@ -788,6 +787,8 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const su = (openedHere.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null, viewer: null } : savedUi.current) || {};
   const heights = useRef(null);
   if (!heights.current) heights.current = new Map(Object.entries((su.heightsOf === heightsOf() && su.heights) || {}).filter(([, h]) => Number(h) > 0).map(([k, h]) => [k, Number(h)]));
+  const learner = useRef(null); // the height of a card not drawn yet, learned over all blocks
+  if (!learner.current) learner.current = heightLearner(looksOf, EST_ROW);
   // The last list, drawn at once (then refreshed quietly in the background). cached: drawn from the phone,
   // the server has not answered yet.
   const [main, setMainState] = useState(() => { const l = savedUi.current ? loadList() : null; return l ? { ...l, cached: true } : null; });
@@ -979,7 +980,14 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       const from = (d.pages && d.pages[tb]) || 0;
       const res = await api.pages(tb, from, n);
       const added = addPages(mainRef.current, { ...res, n });
-      if (added === null) { await load(); return; }
+      if (added === null) {
+        // The server's list was made again meanwhile (it is, after every approval). What has come is shown all the same,
+        // below the rows he has; then the whole is read again. Thrown away, the page ended there until the next answer.
+        const now = mainRef.current, come = (res.pages || []).flatMap((p) => p.rows || []);
+        if (now && !now.full && come.length) { const have = new Set(allRowsOf(now).map((r) => r.pid)); setMain(withPatches({ ...now, [tb]: [...rowsOf(now, tb), ...come.filter((r) => !have.has(r.pid))] }, patches.current, now.indexAt)); }
+        await load();
+        return;
+      }
       if (added !== mainRef.current) setMain(withPatches(added, patches.current, added.indexAt));
     } catch (e) { setNote(e?.message || String(e)); }
     finally { loadingMore.current[tb] = false; }
@@ -999,7 +1007,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const checkMore = useCallback(() => {
     const el = moreRef.current;
     if (!el || typeof el.getBoundingClientRect !== "function" || typeof window === "undefined") return;
-    if (el.getBoundingClientRect().top < (window.innerHeight || 800) + MORE_AHEAD_PX) loadMore(tabRef.current);
+    if (el.getBoundingClientRect().top < (window.innerHeight || 800) + MORE_AHEAD_PX || (Number(mainRef.current?.counts?.[tabRef.current]) || Infinity) <= WHOLE_TAB) loadMore(tabRef.current);
   }, [loadMore]);
   useEffect(() => {
     if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") return undefined;
@@ -1813,11 +1821,11 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const nApproved = cn ? cn.approved : (d?.approved.length || 0);
   const nPosted = cn ? (Number(cn.posted) || 0) : ((d && d.posted) || []).length;
   const nNew = t.newArrivals ?? (cn ? cn.newArrivals : (d?.newArrivals || []).length);
-  const shared = { busy, gens, on, selectMode, selected, heights: heights.current };
+  const shared = { busy, gens, on, selectMode, selected, heights: heights.current, learner: learner.current };
   // The block counts are the server's while a tab is still loading (never on a selection shown on its own).
   const tot = (k) => (cn && !(onlySel && selLabel && selected.size) ? cn[k] : null);
   const tabDone = isComplete(d, tab);
-  const toComeUnit = tabDone || !d ? CARD_UNIT : heightGuess(heights.current, looksOf, rowsOf(d, tab), CARD_UNIT)({ name: "" });
+  const toComeUnit = tabDone || !d ? EST_ROW : learner.current.guess({ name: "" });
   return (
     // Bottom padding: the selection bar and the Undo toast never cover the last row.
     // overflowAnchor none on the whole card: the browser must never anchor on the "Loading more…" line (each
@@ -1842,7 +1850,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
         </div>
         {/* Pulling: a small floating sign at the top (it takes no taps). */}
         {pull > 0 && <div data-testid="pull" style={{ position: "fixed", left: 0, right: 0, top: "calc(env(safe-area-inset-top) + 8px)", zIndex: 45, display: "flex", justifyContent: "center", pointerEvents: "none" }}><div style={{ background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 700, color: pull >= 1 ? GREEN : GRAY, opacity: Math.min(1, 0.3 + pull) }}>{pull >= 1 ? "Release to refresh" : "↓ Pull to refresh"}</div></div>}
-        {!d && !error && <><div style={{ color: GRAY, marginBottom: 10 }}>Loading…</div><Room h={1400} unit={CARD_UNIT} data-testid="shapes" /></>}
+        {!d && !error && <><div style={{ color: GRAY, marginBottom: 10 }}>Loading…</div><Room h={1400} unit={EST_ROW} data-testid="shapes" /></>}
         {d && (
           <>
             <div className="nar-tot" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
