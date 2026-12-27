@@ -43,12 +43,20 @@ export function NewRowsBar({ count, onShow, style = null, testid = "new-rows-bar
   if (count > 0 && !(was.current > 0)) shownAt.current = Date.now();
   was.current = count;
   const [here, place] = useHeaderPlace(count > 0 && style?.position !== "static");
+  const inHead = !!place && place !== "hidden";
+  // A long title is not cut to one word beside the bar: it goes on two smaller lines while the bar is there.
+  useLayoutEffect(() => {
+    if (!inHead || !(count > 0)) return undefined;
+    const t = place.querySelector(".id-head__title > span");
+    if (!t || !(t.scrollWidth > t.clientWidth + 1)) return undefined;
+    place.setAttribute("data-pill", "");
+    return () => place.removeAttribute("data-pill");
+  }, [inHead, place, count > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!(count > 0)) return null;
   const tap = (e) => {
     if (Date.now() - shownAt.current < GUARD_MS) return;
     onShow?.(e);
   };
-  const inHead = !!place && place !== "hidden";
   const bar = (
     <button type="button" data-testid={testid} onClick={tap} className={inHead ? "sky-newpill" : undefined}
       style={{
@@ -57,9 +65,9 @@ export function NewRowsBar({ count, onShow, style = null, testid = "new-rows-bar
         background: "rgba(20,32,70,.96)", color: "#cfe0ff", fontFamily: FONT, fontWeight: 700, fontSize: 13,
         boxShadow: "0 6px 20px rgba(0,0,0,.5)", cursor: "pointer", whiteSpace: "nowrap",
         ...(style || {}),
-        ...(inHead ? { position: "static", bottom: "auto", transform: "none", minHeight: 36, padding: "0 12px", boxShadow: "none" } : null),
+        ...(inHead ? { position: "static", bottom: "auto", transform: "none", minHeight: 40, padding: "0 12px", boxShadow: "none", fontSize: 12, lineHeight: 1.2 } : null),
       }}>
-      {count} new, tap to show
+      {inHead ? <>{count} new,<span style={{ display: "block" }}>tap to show</span></> : <>{count} new, tap to show</>}
     </button>
   );
   if (style?.position === "static") return bar;

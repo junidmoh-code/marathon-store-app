@@ -307,7 +307,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const refreshNow = async () => {
     if (refreshing) return;
     setRefreshing(true);
-    try { await refresh(); } finally { setRefreshing(false); setRefreshN((n) => n + 1); }
+    try { await refresh(); } finally { listRef.current.hold(); setRefreshing(false); setRefreshN((n) => n + 1); }
   };
   const withBusy = async (pids, label, fn) => {
     if (inFlight.current) return null; // one tap at a time: a second tap never lands on a half-finished first

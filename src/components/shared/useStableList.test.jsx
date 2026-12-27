@@ -166,6 +166,23 @@ describe("useStableList", () => {
     expect(shown(t)).toEqual(["c", "b"]);
   });
 
+  it.each([["started afresh (Refresh)", 900, 260], ["started afresh (Refresh)", 0, null], ["the bar tapped", 900, 260], ["the bar tapped", 0, null]])("%s at %i px: only further down is the page moved, by the height that came in above (27 Dec 2026)", async (how, y, by) => {
+    const top = { b: -50, c: 100 }, moved = [];
+    const el = (key) => ({ parentElement: null, getAttribute: () => key, getBoundingClientRect: () => ({ top: top[key], bottom: top[key] + 140 }) });
+    globalThis.window = { scrollY: y, scrollBy: (x, d) => moved.push(d) };
+    globalThis.document = { querySelectorAll: (q) => (q === "[data-stable-key]" ? Object.keys(top).map(el) : []) };
+    try {
+      let t;
+      await act(async () => { t = TestRenderer.create(<List items={L("b", "c")} resetKey="1" />); });
+      await act(async () => { t.update(<List items={L("a", "b", "c")} resetKey="1" />); });
+      expect(moved).toEqual([]);
+      if (how === "the bar tapped") await act(async () => { api.showNew(); top.b += 260; top.c += 260; });
+      else { api.hold(); top.b += 260; top.c += 260; await act(async () => { t.update(<List items={L("a", "b", "c")} resetKey="2" />); }); }
+      expect(shown(t)).toEqual(["a", "b", "c"]);
+      expect(moved).toEqual(by === null ? [] : [by]);
+    } finally { delete globalThis.window; delete globalThis.document; }
+  });
+
   it("refresh() shows the data as it is", async () => {
     let t;
     await act(async () => { t = TestRenderer.create(<List items={L("b", "c")} resetKey="x" />); });
