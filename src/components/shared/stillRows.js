@@ -29,10 +29,19 @@ function watchMotion() {
   for (const n of ["touchstart", "touchend", "touchcancel"]) window.addEventListener(n, finger, o);
 }
 
-// The page was just put somewhere else by the screen itself (the kept place, before the first picture): every list draws the
-// rows that belong there now, in the same frame, instead of after the next scroll event.
-const looks = new Set();
-export const lookNow = () => { for (const f of [...looks]) f(); };
+// The page is put somewhere else by the screen itself (the kept place): every list draws the rows that belong there now, in the same
+// frame, instead of after the next scroll event. Just after opening, an iPhone still reports the old place for some frames: until it
+// reports the new one (or TOLD_MS are over) the lists reckon with the place it was told.
+const looks = new Set(), TOLD_MS = 500;
+let told = null; // { y, at }
+const notYet = () => {
+  if (!told) return 0;
+  const by = told.y - (window.scrollY || 0);
+  if (Math.abs(by) < 2 || Date.now() - told.at > TOLD_MS) { told = null; return 0; }
+  return by;
+};
+export const goTo = (y) => { window.scrollTo(0, y); told = { y, at: Date.now() }; for (const f of [...looks]) f(); };
+export const handCame = () => { told = null; };
 
 /** Which rows to draw: those between two heights, by their offsets. Pure. → [start, end) */
 export function visibleRange(offsets, n, from, to) {
@@ -112,7 +121,7 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
   const look = useCallback((again = false) => {
     const el = box.current, c = now.current;
     if (!el || typeof el.getBoundingClientRect !== "function" || typeof window === "undefined") return;
-    const top = el.getBoundingClientRect().top, vh = window.innerHeight || 800;
+    const top = el.getBoundingClientRect().top - notYet(), vh = window.innerHeight || 800;
     const y = -top + c.debt;                 // the top of the screen, in the list's own sums
     if (y !== seenY.current) { down.current = y > seenY.current; seenY.current = y; }
     const pin = y <= 0 ? 0 : y >= c.offsets[c.n] ? c.n : visibleRange(c.offsets, c.n, y, y + 1)[0];

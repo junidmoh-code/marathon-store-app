@@ -449,20 +449,23 @@ describe("a phone whose copy is a day old", () => {
       expect(win.scrollY).toBe(1197);
     } finally { clearInterval(clock); boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
   });
-  it.each([[1197, true, 1197], [1197, false, null], [0, true, null]])("left at %i px, app opened again: %s. While the kept list is still being fetched the page already stands there, with room for it, so nothing jumps when the cards come", async (y, reloaded, to) => {
+  it.each([["kept in this tab", true], ["still being fetched from the phone", false]])("opened again far down, list %s: the page goes to his place with the cards, never before them", async (_, there) => {
     onTab("newArrivals");
     const t = today(), pid = t.rows[8].pid;
-    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: y, anchor: { pid, top: 143 } }));
-    globalThis.sessionStorage?.removeItem("bf.card.list");
-    boot.reloaded = reloaded;
-    const went = [], win = { scrollY: 0, scrollTo: (x, at) => went.push(at), scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
-    globalThis.window = win; globalThis.requestAnimationFrame = () => 0;
-    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: 1197, anchor: { pid, top: 143 } }));
+    if (there) globalThis.sessionStorage.setItem("bf.card.list", JSON.stringify(yesterday({ newArrivals: t.rows, counts: t.head.counts, totals: t.head.totals, pages: { newArrivals: 3, review: 3, approved: 1, posted: 20 } })));
+    boot.reloaded = true;
+    const went = [], win = { scrollY: 0, scrollTo: (x, y) => { went.push(y); win.scrollY = y; }, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    globalThis.window = win; globalThis.requestAnimationFrame = () => 0; // no frame is ever shown: what happens now happens before the first picture
+    // Thirty new ones came in above since: his card stands at 9040 now, not at 1340.
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [],
+      querySelector: (q) => (q.includes(pid) ? { getBoundingClientRect: () => ({ top: 9040 - win.scrollY, bottom: 9300 - win.scrollY }), closest: () => null } : null) };
     try {
-      const r = await mount({ ...fakeApi(makeServer()), head: vi.fn(() => new Promise(() => {})) }); // nothing has come yet
-      const room = r.root.findAll((x) => x.props["data-testid"] === "shapes" && x.props.h)[0];
-      expect(went.filter((v) => v > 0)[0] ?? null).toBe(to);
-      expect(room.props.h).toBe(to ? to + 2400 : 1400);
+      let give; const head = vi.fn(() => new Promise((ok) => { give = () => ok(t.head); }));
+      const r = await mount({ ...fakeApi(makeServer()), head, pages: vi.fn(() => new Promise(() => {})) });
+      if (!there) { expect(went.filter((y) => y > 0)).toEqual([]); await act(async () => { give(); await new Promise((ok) => setTimeout(ok, 20)); }); }
+      expect(went.filter((y) => y > 0)[0]).toBe(9040 - 143);
+      expect(went).not.toContain(1197);
       await act(async () => { r.unmount(); });
     } finally { boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
   });

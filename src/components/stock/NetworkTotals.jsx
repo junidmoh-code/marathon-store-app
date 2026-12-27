@@ -136,7 +136,9 @@ useOpenAtTop(direction);
 
   const pool = query.trim() ? matches.length : catalogue.length;
   const more = pageSize < pool;
-  const behind = rows.length < shown.length; // a page asked for still waits for its numbers: no further one is asked for
+  // How many pages may be on their way at once: one while he stands at the top, two while he scrolls. One after the other, a slow
+  // line kept him 3 s at the end of every 25 rows (27 Dec 2026).
+  const full = atTop ? loading || rows.length < shown.length : shown.length - rows.length >= 2 * PAGE;
   const retry = (productId) => { forgetTotals(productId, locationIds); setReload(n => n + 1); };
   const refresh = () => { forgetTotals(); setReload(n => n + 1); };
 
@@ -156,7 +158,7 @@ useOpenAtTop(direction);
   const sentinel = useRef(null);
   const hasObserver = typeof IntersectionObserver !== "undefined";
   useEffect(() => {
-    if (!hasObserver || !more || loading || behind) return;
+    if (!hasObserver || !more || full) return;
     const node = sentinel.current;
     if (!node) return;
     const io = new IntersectionObserver(
@@ -167,7 +169,7 @@ useOpenAtTop(direction);
     );
     io.observe(node);
     return () => io.disconnect();
-  }, [hasObserver, more, loading, behind, atTop, pageSize, query]);
+  }, [hasObserver, more, full, atTop, pageSize, query]);
 
   return (
     <div className="b2" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>

@@ -29,11 +29,12 @@ import "../../styles/new-arrivals.css";
 import { reloadedOn, toTop } from "../sky/openAtTop.js";
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
+import { standIn } from "./standIn";
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor, offAnchor, stepsTo } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
 import { receiveText } from "../newArrivals/newArrivalsView";
 import { stableView, freeze, barText, settledLabel, rowShape } from "./stableRows";
-import { useStillRows, heightLearner, pageMoves, lookNow } from "../shared/stillRows";
+import { useStillRows, heightLearner, pageMoves, goTo, handCame } from "../shared/stillRows";
 import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { totalText, createTotalsStore } from "./stockTotal";
 import { useStageAsk } from "../shared/StageAsk";
@@ -1306,21 +1307,21 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const closed = useRef(false);       // the screen is gone: its search for the old place never scrolls the next screen
   useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
   const orderNow = useRef(() => []);  // the rows as they are drawn, in order
-  // Already before the first picture: painted at the top first, he saw other products, then for 80 ms only shapes, then his card
-  // (27 Dec 2026). The search below still puts it exactly right.
-  // Even that jump cost an iPhone 53 to 174 ms without a card or the header (22 of 22 films): it draws a far away place only after
-  // it is there. So while the kept list is still being fetched from the phone, the page already stands at his place, with only
-  // shapes to see there as anywhere; the cards then come in under his eyes and nothing jumps.
-  const placedFirst = useRef(false);
-  const waitAt = savedUi.current && Number(su.scrollY) >= 50 ? Math.round(Number(su.scrollY)) : 0;
-  useLayoutEffect(() => { if (!main && waitAt && typeof window !== "undefined" && typeof window.scrollTo === "function") window.scrollTo(0, waitAt); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Already before the first picture of the list: painted at the top first, he saw other products, then only shapes, then his card.
+  // The copy (standIn.js) covers the moment the iPhone needs to draw the far away place; the search below puts the page exactly right.
+  const placedFirst = useRef(false), cover = useRef(null);
+  useLayoutEffect(() => () => { if (cover.current) cover.current.drop({ now: true }); }, []);
   useLayoutEffect(() => {
     if (placedFirst.current || placeBack.current || !main || !savedUi.current || (su.showUnder && !under)) return;
-    placedFirst.current = true;
     if (!(Number(su.scrollY) >= 50) || handOn.current || typeof window === "undefined" || typeof window.scrollTo !== "function") return;
     if (su.anchor && su.anchor.pid && !allRowsOf(main).concat((under && under.review) || []).some((x) => x.pid === su.anchor.pid)) return;
-    window.scrollTo(0, su.scrollY);
-    lookNow();
+    placedFirst.current = true;
+    // (new stock came in above since: his card stands further down than the height that was kept)
+    let by = offAnchor(su.anchor);
+    if (by === null) by = stepsTo(su.anchor, orderNow.current(), (x) => heights.current.get(x.pid) || learner.current.guess(x));
+    goTo(by === null ? Number(su.scrollY) : Math.max(0, Math.round((window.scrollY || 0) + by)));
+    // (the rows of that place are drawn when this drawing ends, still before anything is shown)
+    if (!su.viewer) queueMicrotask(() => { if (!closed.current && !cover.current) cover.current = standIn(su.anchor); });
   }, [main, under]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // With "Show under 13" open the page is only full height once that list is here.
@@ -1336,23 +1337,24 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
     if (su.findPid) { const r = all.find((x) => x.pid === su.findPid); const res = loadFind(su.findPid); if (r && res) setFind({ r, result: res }); }
     if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") { placeApplied.current = true; return; }
     if (handOn.current) { placeApplied.current = true; return; }
-    if (su.scrollY) window.scrollTo(0, su.scrollY);
+    if (su.scrollY && !placedFirst.current) window.scrollTo(0, su.scrollY);
     // The anchored row is drawn once the list has laid out: looked at in every frame until it has stood still for a few, then saving
     // resumes. Always to a fixed place on the page, never "so much further": just after opening, an iPhone still reports the top
     // of the page for some frames after it was told to scroll, and the same distance was added two or three times (27 Dec 2026).
     let tries = 0, still = 0;
     const settle = () => {
       if (closed.current) return;
-      if (handOn.current) { placeApplied.current = true; return; }
+      if (handOn.current) { placeApplied.current = true; if (cover.current) cover.current.drop({ hand: true }); return; }
       // Not drawn there (other products stand at the old height since new stock came in above): its place is worked out from the rows
       // in between, then looked up once it is drawn.
       let by = offAnchor(su.anchor);
       const found = by !== null;
       if (!found) by = stepsTo(su.anchor, orderNow.current(), (x) => heights.current.get(x.pid) || learner.current.guess(x));
       const to = by === null ? Number(su.scrollY) || 0 : Math.max(0, Math.round((window.scrollY || 0) + by));
-      if (Math.abs(to - (window.scrollY || 0)) > 1) { still = 0; window.scrollTo(0, to); } else if (found || !su.anchor) still++;
+      if (Math.abs(to - (window.scrollY || 0)) > 1) { still = 0; goTo(to); } else if (found || !su.anchor) still++;
       if (still < 4 && tries++ < 60) { requestAnimationFrame(settle); return; }
       placeApplied.current = true;
+      if (cover.current) cover.current.drop();
     };
     requestAnimationFrame(settle);
   }, [main, under]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1797,7 +1799,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // The live check (LIVE_CHECK_MS). Only the precomputed list is asked: unchanged, it reads no rows.
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
-    const on = (e) => { lastTouch.current = Date.now(); if (e && e.type !== "scroll") handOn.current = true; };
+    const on = (e) => { lastTouch.current = Date.now(); if (e && e.type !== "scroll") { handOn.current = true; handCame(); if (cover.current) cover.current.drop({ hand: true }); } };
     const evs = ["pointerdown", "touchstart", "touchmove", "wheel", "keydown", "scroll"];
     for (const e of evs) window.addEventListener(e, on, { passive: true });
     return () => { for (const e of evs) window.removeEventListener(e, on); };
@@ -1936,7 +1938,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
         </div>
         {/* Pulling: a small floating sign at the top (it takes no taps). */}
         {pull > 0 && <div data-testid="pull" style={{ position: "fixed", left: 0, right: 0, top: "calc(env(safe-area-inset-top) + 8px)", zIndex: 45, display: "flex", justifyContent: "center", pointerEvents: "none" }}><div style={{ background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 700, color: pull >= 1 ? GREEN : GRAY, opacity: Math.min(1, 0.3 + pull) }}>{pull >= 1 ? "Release to refresh" : "↓ Pull to refresh"}</div></div>}
-        {!d && !error && <><div style={{ color: GRAY, marginBottom: 10 }}>Loading…</div><Room h={Math.max(1400, waitAt && waitAt + 2400)} unit={EST_ROW} data-testid="shapes" /></>}
+        {!d && !error && <><div style={{ color: GRAY, marginBottom: 10 }}>Loading…</div><Room h={1400} unit={EST_ROW} data-testid="shapes" /></>}
         {d && (
           <>
             <div className="nar-tot" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
