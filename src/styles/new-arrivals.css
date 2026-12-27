@@ -2,7 +2,7 @@
    for each product, one row of choices on top, the photo tools joined in one quiet pill. Phones first; wide screens keep it. */
 html[data-sky="on"] #root .nar { padding-inline: var(--id-edge, 16px) !important; padding-top: 4px !important; }
 html[data-sky="on"] #root .nar-top { gap: 8px !important; margin-bottom: 10px !important; }
-html[data-sky="on"] #root#root#root .nar-top > :not(.b2-dup) { min-height: 40px !important; height: 40px; border-radius: 999px !important; padding: 0 16px !important; font: 500 13.5px/1 var(--sky-font) !important; }
+html[data-sky="on"] #root#root#root .nar-top > :not(.b2-dup, .sky-pinned) { min-height: 40px !important; height: 40px; border-radius: 999px !important; padding: 0 16px !important; font: 500 13.5px/1 var(--sky-font) !important; }
 html[data-sky="on"] #root#root#root .nar-top > [data-testid="refresh"] { width: 40px; padding: 0 !important; margin-left: auto; font-size: 17px !important; }
 /* What waits: in the row under the header, held up there while he scrolls, never over a card (Junid, 27 Dec 2026). */
 .nar-pills { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
