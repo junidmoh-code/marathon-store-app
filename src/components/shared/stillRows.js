@@ -29,6 +29,11 @@ function watchMotion() {
   for (const n of ["touchstart", "touchend", "touchcancel"]) window.addEventListener(n, finger, o);
 }
 
+// The page was just put somewhere else by the screen itself (the kept place, before the first picture): every list draws the
+// rows that belong there now, in the same frame, instead of after the next scroll event.
+const looks = new Set();
+export const lookNow = () => { for (const f of [...looks]) f(); };
+
 /** Which rows to draw: those between two heights, by their offsets. Pure. → [start, end) */
 export function visibleRange(offsets, n, from, to) {
   let lo = 0, hi = n;
@@ -145,6 +150,7 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
     // Rows that came in above while the page stands still (Refresh far down): their room is given now, not in the next flick.
     if (was.current && Math.abs(was.current.debt) >= 1 && !pageMoves()) whenStill();
   });
+  useLayoutEffect(() => { const f = () => look(true); looks.add(f); return () => { looks.delete(f); }; }, [look]);
   useEffect(() => {
     if (typeof window === "undefined" || !window.addEventListener) return undefined;
     watchMotion();

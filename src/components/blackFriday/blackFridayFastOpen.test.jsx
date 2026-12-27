@@ -449,6 +449,23 @@ describe("a phone whose copy is a day old", () => {
       expect(win.scrollY).toBe(1197);
     } finally { clearInterval(clock); boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
   });
+  it.each([[1197, true, 1197], [1197, false, null], [0, true, null]])("left at %i px, app opened again: %s. While the kept list is still being fetched the page already stands there, with room for it, so nothing jumps when the cards come", async (y, reloaded, to) => {
+    onTab("newArrivals");
+    const t = today(), pid = t.rows[8].pid;
+    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: y, anchor: { pid, top: 143 } }));
+    globalThis.sessionStorage?.removeItem("bf.card.list");
+    boot.reloaded = reloaded;
+    const went = [], win = { scrollY: 0, scrollTo: (x, at) => went.push(at), scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    globalThis.window = win; globalThis.requestAnimationFrame = () => 0;
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null };
+    try {
+      const r = await mount({ ...fakeApi(makeServer()), head: vi.fn(() => new Promise(() => {})) }); // nothing has come yet
+      const room = r.root.findAll((x) => x.props["data-testid"] === "shapes" && x.props.h)[0];
+      expect(went.filter((v) => v > 0)[0] ?? null).toBe(to);
+      expect(room.props.h).toBe(to ? to + 2400 : 1400);
+      await act(async () => { r.unmount(); });
+    } finally { boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
+  });
   it("the way to a card that is not drawn: from the nearest drawn card over the heights in between, down and up", () => {
     const rows = Array.from({ length: 10 }, (_, i) => ({ pid: `r${i}` })), h = (r) => 100 + Number(r.pid.slice(1)); // 100, 101, ...
     const doc = (drawn) => ({ querySelectorAll: () => drawn.map(([pid, top]) => ({ getAttribute: () => pid, getBoundingClientRect: () => ({ top }) })) });
