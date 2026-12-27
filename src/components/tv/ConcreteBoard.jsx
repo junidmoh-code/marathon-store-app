@@ -128,7 +128,7 @@ function Pillar({ pillar: p, column, scale, speed }) {
   const onWall = planeMatrix(p, wall0, vTop, RECESS_DEPTH, scale);
   const put = (at, u0, v0) => `translate3d(${((at.u - u0) * k - (at.scale * wide) / 2).toFixed(2)}px,${((v0 - at.v) * k - (at.scale * high) / 2).toFixed(2)}px,0) scale(${at.scale.toFixed(4)})`;
   // A new order comes from below the floor: nothing of it shows before it is clear of it.
-  const late = (slot) => (0.24 + (0.36 * (slot + 1)) / (max + 1)).toFixed(2);
+  const late = (slot) => (0.31 + (0.36 * (slot + 1)) / (max + 1)).toFixed(2);
   const items = reel.items.map((it) => {
     const text = names.current.get(it.id) || "";
     return { it, text, at: pose(p, it.slot, text) };
@@ -139,12 +139,17 @@ function Pillar({ pillar: p, column, scale, speed }) {
              style={reel.rise ? { "--cb-turn": `${RISE_MS / speed}ms` } : undefined}>
       <Picture className="cb-light" name={`pillars-${p.id}`} at={LIT_BOX[p.id]} scale={scale} on={lit} />
       <div data-testid={`cb-${p.id}-window`}>
+        {!p.slab && lit && [1, 2].filter((slot) => !reel.items.some((it) => it.slot === slot)).map((slot) => ( // a block without a number is still a block
+          <div className="cb-joint" key={`joint${slot}`} style={{ width: wide, height: high, transform: `${onWall} translate3d(0,${(slot * high).toFixed(2)}px,0)` }}>
+            <i className="cb-seam" style={{ left: 0, width: wide }} />
+          </div>
+        ))}
         {items.map(({ it, text, at }) => (
-          <div className={`cb-item ${!it.on ? "cb-off" : it.slot < min ? "cb-leave" : reel.rise && reel.phase === "turn" ? "cb-rise" : it.slot === max ? "cb-enter" : ""}`}
+          <div className={`cb-item ${it.below ? "cb-below" : ""} ${!it.on ? "cb-off" : it.gone || it.slot < min ? "cb-leave" : reel.rise && reel.phase === "turn" ? "cb-rise" : it.slot === max ? "cb-enter" : ""}`}
                key={it.k} data-slot={it.slot} data-id={it.id}
-               style={{ width: wide, height: high, transform: `${onWall} ${put(at.dim, wall0, vTop)}`, opacity: it.on ? DIM[p.id][it.slot] ?? 0 : 0,
+               style={{ width: wide, height: high, transform: `${onWall} ${put(at.dim, wall0, vTop)}`, opacity: it.on && !it.gone ? DIM[p.id][it.slot] ?? 0 : 0,
                         "--cb-late": late(it.slot) }}>
-            {it.slot > (p.slab ? 0 : min) && <i className="cb-seam" style={{ left: (p.slab ? 0.1 * wide : 0) - p.shift * k, width: p.slab ? 0.88 * wide : wide }} />}
+            <i className="cb-seam" style={{ left: (p.slab ? 0.1 * wide : 0) - p.shift * k, width: p.slab ? 0.88 * wide : wide, opacity: it.slot > 0 ? 1 : 0 }} />
             {number(text, at.size, "cb-dim")}
             {!p.slab && <i className="cb-strike" style={{ width: (0.92 * high) / Math.sin(STRIKE), transform: `translate(-50%,-50%) rotate(${-STRIKE}rad)` }} />}
           </div>
@@ -237,7 +242,7 @@ export default function ConcreteBoard({ orders, onExit, feed = null }) {
            style={{ "--cb-turn": `${TURN_MS / speed}ms`, "--cb-fade": `${FADE_MS / speed}ms` }}>
         <main className="cb-stage" style={{ width: STAGE_W * scale, height: STAGE_H * scale, marginLeft: (-STAGE_W * scale) / 2, marginTop: (-STAGE_H * scale) / 2 }}>
           <Picture className="cb-scene" name="pillars-dark" at={[0, 0, STAGE_W, STAGE_H]} scale={scale} />
-          <h1 className="cb-title" style={{ top: 72 * scale, fontSize: 45 * scale }}>CONCRETE</h1>
+          <h1 className="cb-title" style={{ top: 67 * scale, fontSize: 45 * scale }}>CONCRETE</h1>
           {PILLARS.map((p) => <Pillar key={p.id} pillar={p} column={board[p.id]} scale={scale} speed={speed} />)}
         </main>
         {onExit && (
@@ -264,9 +269,12 @@ const CONCRETE_CSS = `
 /* The turn: slow to start, long to settle — stone, not paper. A number leaving
    the window is gone before it reaches the top edge; one coming in shows only
    once it is clear of the floor. */
+.cb-joint { position: absolute; left: 0; top: 0; transform-origin: 0 0; animation: cb-in var(--cb-fade) ease; }
 .cb-item { position: absolute; left: 0; top: 0; box-sizing: border-box; transform-origin: 0 0; display: flex; align-items: center; justify-content: center;
   will-change: transform, opacity; animation: cb-in var(--cb-fade) ease;
   transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity var(--cb-turn) ease; }
+/* It started below the floor, out of sight: the fade-in every other number gets would show it there. */
+.cb-below { animation: none; }
 .cb-leave { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .4) ease; }
 .cb-enter { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .5) ease calc(var(--cb-turn) * .45); }
 .cb-rise { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .25) ease calc(var(--cb-turn) * var(--cb-late)); }
@@ -280,7 +288,7 @@ const CONCRETE_CSS = `
 .cb-ready .cb-dim { color: #857566; }
 .cb-oos .cb-dim { color: #77695d; }
 /* The joint between two blocks: a dark gap, and the light on the edge of the lower one. */
-.cb-seam { position: absolute; top: -3px; height: 7px; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.88) 16%, rgba(0,0,0,.88) 58%, rgba(255,226,198,.34) 62%, rgba(255,226,198,.10) 80%, rgba(255,226,198,0)); }
+.cb-seam { position: absolute; top: -3px; height: 7px; transition: opacity var(--cb-turn) ease; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.88) 16%, rgba(0,0,0,.88) 58%, rgba(255,226,198,.34) 62%, rgba(255,226,198,.10) 80%, rgba(255,226,198,0)); }
 .cb-strike { position: absolute; left: 50%; top: 50%; height: 2px;
   background: linear-gradient(90deg, rgba(222,198,174,0), rgba(240,216,192,.62) 22%, rgba(245,224,202,.92) 60%, rgba(222,198,174,0)); box-shadow: 0 1.5px 1px rgba(0,0,0,.4); }
 .cb-incoming .cb-lit { color: #fad6a0; text-shadow: 0 .022em .018em rgba(48,26,8,.85), 0 .05em .10em rgba(30,15,4,.55), 0 0 .28em rgba(255,176,84,.28); }

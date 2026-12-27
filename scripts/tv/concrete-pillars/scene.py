@@ -117,9 +117,9 @@ for p in G["pillars"]:
         RD=.0085; RO=rounded(s0,s1,v0,v1,RD)
         so=prism("slab_"+p["id"],[q[:2] for q in RO],p,-.020,.045,SLAB_A if A else SLAB_W); bevel(so,.0085,6)
         # its edges in the light behind it, measured from the mock-up: (distance out, (r,g,b,alpha)) — wide on the left where the gap is seen, a thin line along top and bottom, hardly any on the right
-        if A: LE=[(-.0080,(.40,.19,.055,0)),(-.0045,(.50,.25,.075,.45)),(-.0015,(.82,.46,.16,.95)),(.0006,(1,.68,.27,1)),(.0026,(.80,.37,.075,1)),(.0055,(.50,.175,.014,1)),(.0100,(.36,.10,.005,.95)),(.0150,(.22,.055,.002,.9))]
+        if A: LE=[(-.0080,(.40,.19,.055,0)),(-.0045,(.52,.22,.055,.45)),(-.0015,(.88,.43,.125,.95)),(.0006,(1,.64,.235,1)),(.0026,(.84,.36,.065,1)),(.0055,(.50,.175,.014,1)),(.0100,(.36,.10,.005,.95)),(.0150,(.22,.055,.002,.9))]
         else: LE=[(-.0080,(.62,.50,.38,0)),(-.0045,(.62,.51,.39,.4)),(-.0015,(.80,.67,.53,.9)),(.0004,(1,.90,.76,1)),(.0020,(.70,.55,.40,1)),(.0050,(.42,.31,.21,1)),(.0095,(.36,.25,.165,.95)),(.0136,(.25,.17,.11,.9))]
-        TB=[(-.0032,(*LE[2][1][:3],0)),(-.0010,(*LE[2][1][:3],.55)),(.0004,(*LE[3][1][:3],1)),(.0015,(*LE[4][1][:3],.9)),(.0040,(*LE[5][1][:3],.42)),(.0090,(*LE[6][1][:3],.14)),(.0170,(*LE[7][1][:3],0))]
+        TB=[(-.0032,(*LE[2][1][:3],0)),(-.0010,(*LE[2][1][:3],.55)),(.0004,(*LE[3][1][:3],1)),(.0019,(*LE[3][1][:3],.95)),(.0032,(*LE[4][1][:3],.75)),(.0056,(*LE[5][1][:3],.42)),(.0100,(*LE[6][1][:3],.16)),(.0170,(*LE[7][1][:3],0))]
         RI=[(-.0040,(*LE[1][1][:3],0)),(-.0008,(*LE[1][1][:3],.16)),(.0006,(*LE[4][1][:3],.26)),(.0030,(*LE[5][1][:3],.34)),(.0148,(*LE[6][1][:3],.34))]
         def edge_(q,o_):
             wl,wr,wt=max(0,-q[2])**2,max(0,q[2])**2,q[3]**2; cs=[(w_,ramp(R_,o_)) for w_,R_ in ((wl,LE),(wr,RI),(wt,TB))]; al=sum(w_*c[3] for w_,c in cs); 
@@ -147,8 +147,8 @@ def plane(vs,mat):
     me=bpy.data.meshes.new("pl"); me.from_pydata(vs,[],[(0,1,2,3)]); me.materials.append(mat); link(bpy.data.objects.new("pl",me))
 plane([(-4,.3,0),(4,.3,0),(4,8,0),(-4,8,0)],FLOOR); plane([(-4,5.6,-.1),(4,5.6,-.1),(4,5.6,4),(-4,5.6,4)],WALL)
 for p in G["pillars"]:
-    c=P(p,0,.70,0) # each side face is lit near its front edge and falls away to the back
-    l_=area(c-U*.30+N*.03+Vector((0,0,.06)),c+N*.05,.13,{"incoming":5.2,"ready":3.4,"oos":2.5}[p["id"]],(1,.87,.76),.62); q=bpy.data.collections.new("sd"+p["id"]); q.objects.link(BODY[p["id"]]); l_.light_linking.receiver_collection=q
+    c=P(p,0,.76,0) # each side face is lit near its front edge and falls away to the back
+    l_=area(c-U*.30+N*.03+Vector((0,0,.06)),c+N*.05,.13,{"incoming":5.2,"ready":3.4,"oos":2.5}[p["id"]],(1,.87,.76),.40); q=bpy.data.collections.new("sd"+p["id"]); q.objects.link(BODY[p["id"]]); l_.light_linking.receiver_collection=q
 area((-1.0,.6,2.6),(-.5,4,.5),1.2,33,(1,.855,.73)); area((1.5,.8,2.7),(1.0,4.2,.5),1.2,46,(1,.855,.73))      # soft front fill
 area((.5,5.2,2.6),(.2,4.0,1.0),1.2,16,(1,.86,.74))    # from behind: the bright top edges
 W=bpy.data.worlds.new("w"); S.world=W; W.use_nodes=True; W.node_tree.nodes["Background"].inputs[0].default_value=(.010,.009,.008,1)

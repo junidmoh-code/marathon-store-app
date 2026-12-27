@@ -75,9 +75,9 @@ const light = (s, ids, id) => ({
   ...s, next: null, queue: s.queue.filter((x) => x !== id), resume: s.resume === id ? null : s.resume, busy: s.busy && id !== ids.at(-1),
 });
 
-function place(state, slots) {
+function place(state, slots, more) {
   let n = state.n;
-  const items = [...state.items, ...slots.map(([id, slot]) => ({ id, slot, k: ++n, on: true }))];
+  const items = [...state.items, ...slots.map(([id, slot]) => ({ id, slot, k: ++n, on: true, ...more }))];
   return { ...state, items, n };
 }
 
@@ -112,7 +112,7 @@ export function advance(prev, ids, seats, { timer = true } = {}) {
 
   const fresh = ids.filter((id) => !prev.ids.includes(id));
   let s = {
-    ...prev, ids, items: timer ? prev.items.filter((it) => it.on && it.slot >= min) : prev.items,
+    ...prev, ids, items: timer ? prev.items.filter((it) => it.on && !it.gone && it.slot >= min) : prev.items,
     queue: prev.queue.filter((id) => ids.includes(id)),
     resume: prev.resume && !ids.includes(prev.resume) ? heir(prev.resume, prev.ids, ids) : prev.resume,
     next: ids.includes(prev.next) ? prev.next : null,
@@ -159,18 +159,19 @@ export function advance(prev, ids, seats, { timer = true } = {}) {
   if (due && due !== s.cur) {
     const then = light(s, ids, due);
     if (isNew && s.cur) {
-      // A new order comes up from below the floor with those that follow it; who was lit
-      // goes out at the top. The ones waiting below make way first.
+      // A new order comes up from below the floor with those that follow it. Who was lit goes
+      // ahead of it, one slot, so that the light is never empty, and is gone at the top
+      // (`gone`). The ones waiting below make way first.
       const from = max + 1; // the first slot out of sight
       const wanted = until(upcoming(then, ids, due), s.cur).slice(0, max);
       const up = [due, ...wanted];
       if (prev.phase !== "ready") {
         const inWay = s.items.filter((it) => it.slot > 0 || (it.slot < 0 && up.includes(it.id)));
         if (inWay.some((it) => it.on)) return { state: { ...s, next: null, phase: "seat", items: s.items.map((it) => (inWay.includes(it) ? { ...it, on: false } : it)) }, ms: FADE_MS };
-        return { state: { ...place(s, up.map((id, i) => [id, from + i])), phase: "ready" }, ms: READY_MS };
+        return { state: { ...place(s, up.map((id, i) => [id, from + i]), { below: true }), phase: "ready" }, ms: READY_MS };
       }
       if (up.every((id, i) => s.items.some((it) => it.id === id && it.slot === from + i))) return {
-        state: { ...then, cur: due, phase: "turn", rise: true, items: s.items.map((it) => ({ ...it, slot: it.slot >= from ? it.slot - from : min - 1 })) },
+        state: { ...then, cur: due, phase: "turn", rise: true, items: s.items.map((it) => (it.slot >= from ? { ...it, slot: it.slot - from } : { ...it, slot: it.slot - 1, gone: true })) },
         ms: RISE_MS,
       };
       return { state: { ...s, phase: "seat", items: s.items.map((it) => (it.slot > 0 ? { ...it, on: false } : it)) }, ms: FADE_MS }; // the list changed in that moment: again
