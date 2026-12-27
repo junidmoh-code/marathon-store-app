@@ -13,12 +13,15 @@ const save = async (img, name) => { await img.webp({ quality: 86, alphaQuality: 
 for (const [tag, s] of [["4k", 2], ["hd", 1]]) {
   const size = [1920 * s, 1080 * s];
   // The depth of the windows: darker at the top and down both sides.
-  const shade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size[0]}" height="${size[1]}" viewBox="0 0 1920 1080"><defs>
+  // Not over the light around the lit slabs: that is brighter than any shade.
+  const shadeFor = (lit) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size[0]}" height="${size[1]}" viewBox="0 0 1920 1080"><defs>
     <linearGradient id="v" x2="0" y2="1"><stop offset="0" stop-color="#080605" stop-opacity=".82"/><stop offset=".12" stop-color="#080605" stop-opacity=".5"/><stop offset=".32" stop-color="#080605" stop-opacity=".12"/><stop offset=".6" stop-color="#080605" stop-opacity="0"/></linearGradient>
-    <linearGradient id="h"><stop offset="0" stop-color="#080605" stop-opacity=".5"/><stop offset=".16" stop-color="#080605" stop-opacity="0"/><stop offset=".84" stop-color="#080605" stop-opacity="0"/><stop offset=".93" stop-color="#080605" stop-opacity=".45"/><stop offset="1" stop-color="#080605" stop-opacity=".1"/></linearGradient></defs>
-    ${PILLARS.map((p) => { const pts = windowOutline(p).map((q) => q.join(",")).join(" "); return `<polygon points="${pts}" fill="url(#v)"/><polygon points="${pts}" fill="url(#h)"/>`; }).join("")}</svg>`);
-  const load = async (f, shaded) => { const b = await sharp(f).toColourspace("srgb").resize(...size).png().toBuffer(); return shaded ? sharp(b).composite([{ input: shade }]).png().toBuffer() : b; };
-  const offBuf = await load(off, true), onBuf = await load(on, true), bareBuf = await load(on, false); // the slab stands in front of the shade
+    <linearGradient id="h"><stop offset="0" stop-color="#080605" stop-opacity=".5"/><stop offset=".16" stop-color="#080605" stop-opacity="0"/><stop offset=".84" stop-color="#080605" stop-opacity="0"/><stop offset=".93" stop-color="#080605" stop-opacity=".45"/><stop offset="1" stop-color="#080605" stop-opacity=".1"/></linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+    <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><rect width="1920" height="1080" fill="#fff"/>${lit ? PILLARS.filter((p) => p.slab).map((p) => `<polygon points="${slabOutline(p).map((q) => q.join(",")).join(" ")}" fill="#000" stroke="#000" stroke-width="26" stroke-linejoin="round" filter="url(#soft)"/>`).join("") : ""}</mask></defs><g mask="url(#m)">
+    ${PILLARS.map((p) => { const pts = windowOutline(p).map((q) => q.join(",")).join(" "); return `<polygon points="${pts}" fill="url(#v)"/><polygon points="${pts}" fill="url(#h)"/>`; }).join("")}</g></svg>`);
+  const load = async (f, shade) => { const b = await sharp(f).toColourspace("srgb").resize(...size).png().toBuffer(); return shade ? sharp(b).composite([{ input: shade }]).png().toBuffer() : b; };
+  const offBuf = await load(off, shadeFor(false)), onBuf = await load(on, shadeFor(true)), bareBuf = await load(on, null); // the slab stands in front of the shade
   await save(sharp(offBuf).removeAlpha(), `pillars-dark-${tag}.webp`);
   const cut = async (box, svg, name, from = onBuf) => {
     const [l, t, r, b] = box.map((v) => v * s), w = r - l, h = b - t;
