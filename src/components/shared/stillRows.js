@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 const NEAR = 1000;            // drawn behind the way he scrolls
-const FAR = 5000;             // and ahead of it: about a second of an ordinary flick
+const FAR = 2400;             // and ahead of it (5000 was filmed on 27 Dec 2026: no fewer bare moments, more long frames)
 const SEEN = 200;             // the screen and this much around it is drawn at once, whatever it takes
 const TRICKLE = 4;            // everything else: this many rows a frame, never a burst (a phone then paints late, seen on film)
 const STILL_MS = 180;         // no scroll and no finger for this long: the page stands still
