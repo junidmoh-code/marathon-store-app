@@ -161,11 +161,13 @@ useOpenAtTop(direction);
     if (!node) return;
     const io = new IntersectionObserver(
       (entries) => { if (entries.some(e => e.isIntersecting)) setPageSize(n => n + PAGE); },
-      { rootMargin: "600px 0px" },
+      // Once he is on his way down, a page further ahead: on a slow line he stood 3.5 s at the end of every 25 (27 Dec 2026).
+      // Not at the top: opening the screen reads one page, as before.
+      { rootMargin: atTop ? "600px 0px" : "2200px 0px" },
     );
     io.observe(node);
     return () => io.disconnect();
-  }, [hasObserver, more, loading, behind, pageSize, query]);
+  }, [hasObserver, more, loading, behind, atTop, pageSize, query]);
 
   return (
     <div className="b2" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
