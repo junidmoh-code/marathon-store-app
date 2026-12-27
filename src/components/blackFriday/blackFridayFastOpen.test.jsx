@@ -8,7 +8,7 @@ vi.mock("../sky/openAtTop.js", async (real) => { const m = await real(); return 
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import BlackFridayScreen, { ERROR_RETRY_MS, addPages, fromHead, isComplete, moveCounts, countKeys, withPatches } from "./BlackFridayScreen";
-import { saveListIdb, loadListIdb } from "./cardState";
+import { saveListIdb, loadListIdb, stepsTo } from "./cardState";
 
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M-XL", kind: "clothing", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
   use: "current", genId: null, generatedUrl: null, generations: 0, generating: false, styleApproved: true, tab: "review", changedSinceApproval: false, posted: null, ...over });
@@ -411,6 +411,28 @@ describe("a phone whose copy is a day old", () => {
       await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
       expect(looked.some((q) => q.includes(pid))).toBe(held);
     } finally { boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
+  });
+  it("the way to a card that is not drawn: from the nearest drawn card over the heights in between, down and up", () => {
+    const rows = Array.from({ length: 10 }, (_, i) => ({ pid: `r${i}` })), h = (r) => 100 + Number(r.pid.slice(1)); // 100, 101, ...
+    const doc = (drawn) => ({ querySelectorAll: () => drawn.map(([pid, top]) => ({ getAttribute: () => pid, getBoundingClientRect: () => ({ top }) })) });
+    expect(stepsTo({ pid: "r6", top: 50 }, rows, h, doc([["r2", 10], ["r3", 112]]))).toBe(112 + 103 + 104 + 105 - 50);
+    expect(stepsTo({ pid: "r0", top: 0 }, rows, h, doc([["r2", 10], ["r3", 112]]))).toBe(10 - 101 - 100);
+    expect(stepsTo({ pid: "gone", top: 0 }, rows, h, doc([["r2", 10]]))).toBe(null);
+  });
+  it.each([[0, false], [900, true]])("Refresh with new stock at %i px: only further down is the page moved to hold the card he sees", async (y, held) => {
+    onTab("newArrivals");
+    const t = today(), older = { ...t.head, at: 4000, first: { ...t.head.first, newArrivals: t.rows.slice(1, PAGE + 1) } };
+    let cur = older; const looked = [];
+    globalThis.window = { scrollY: y, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelector: (q) => { looked.push(q); return null; },
+      querySelectorAll: (q) => (q === "[data-row-pid]" ? [{ getAttribute: () => t.rows[1].pid, getBoundingClientRect: () => ({ top: 100, bottom: 300 }) }] : []) };
+    try {
+      const r = await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => cur), list: vi.fn(() => new Promise(() => {})), pages: vi.fn(() => new Promise(() => {})) });
+      looked.length = 0; cur = t.head;
+      await act(async () => { byId(r, "refresh").props.onClick(); }); await flush();
+      expect(has(r, `row-${t.rows[0].pid}`)).toBe(true);
+      expect(looked.some((q) => q.includes(t.rows[1].pid))).toBe(held);
+    } finally { delete globalThis.window; delete globalThis.document; }
   });
   it("older rows whose re-read failed are asked for again by themselves", async () => {
     onTab("posted");

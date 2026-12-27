@@ -29,7 +29,7 @@ import "../../styles/new-arrivals.css";
 import { reloadedOn, toTop } from "../sky/openAtTop.js";
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
-import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
+import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor, stepsTo } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
 import { receiveText } from "../newArrivals/newArrivalsView";
 import { stableView, freeze, barText, settledLabel, rowShape } from "./stableRows";
@@ -905,6 +905,9 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const ticket = useRef(0);
   // Every re-read is QUIET: the rows are replaced in place and the screen stays on the same row.
   const keepAnchor = useRef(null);
+  // Standing at the very top he stays at the very top: held to the card that stood there, a refresh moved the page down by the height
+  // of the new stock and hid it above the screen (27 Dec 2026). Further down the card he looks at is held.
+  const anchorNow = () => (typeof window !== "undefined" && (window.scrollY || 0) < 50 ? null : visibleAnchor());
   const patches = useRef(new Map()); // taps the server's list may not hold yet (withPatches)
   // BACK AFTER A LONG TIME AWAY (13 Dec 2026): the held order is hours old — 63 New Arrivals sat behind the
   // "N new" bar and the tab looked like 4. Away QUIET_AFTER_HIDDEN_MS or more: the read made on coming back
@@ -922,7 +925,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // The first paint was the phone's own copy and he has done nothing on it yet: the server's answer may take the order.
   const untouchedAtTop = () => !settledRef.current.size && !touched.current.size && !selectedRef.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50) && !(Number(su.scrollY) >= 50 && !placeApplied.current);
   // (the data first, then the order let go: the other way round, a render in between would freeze the old rows again)
-  const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(wantRetake); keepAnchor.current = retake ? null : visibleAnchor(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
+  const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(wantRetake); keepAnchor.current = retake ? null : anchorNow(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
   // The whole main view computed now (bfCampaignList, no view): after an action whose answer carries no row
   // (bulk, Approve all 30+, Undo, a new photo), on ↻, and when the precomputed list cannot be read.
   const reading = useRef(0); // reads on their way: the live check never overtakes (and so drops) one on a slow line
@@ -1296,6 +1299,8 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   }, [savePlace, load]); // eslint-disable-line react-hooks/exhaustive-deps
   // Put him back on the same row, with the photo or popup he had open (once, on the first list).
   const placeBack = useRef(false);
+  const handOn = useRef(false);       // a finger, wheel or key since the screen opened: no jump to the old place any more
+  const orderNow = useRef(() => []);  // the rows as they are drawn, in order
   useEffect(() => {
     // With "Show under 13" open the page is only full height once that list is here.
     if (placeBack.current || !main || !savedUi.current || (su.showUnder && !under)) return;
@@ -1309,12 +1314,19 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
     if (su.viewer) { const r = all.find((x) => x.pid === su.viewer.pid); if (r) setViewer({ ...r, startId: su.viewer.id }); }
     if (su.findPid) { const r = all.find((x) => x.pid === su.findPid); const res = loadFind(su.findPid); if (r && res) setFind({ r, result: res }); }
     if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") { placeApplied.current = true; return; }
+    if (handOn.current) { placeApplied.current = true; return; }
     if (su.scrollY) window.scrollTo(0, su.scrollY);
     // The anchored row is drawn once the list has laid out: try for a few frames, then saving resumes.
     let tries = 0;
     const settle = () => {
+      if (handOn.current) { placeApplied.current = true; return; }
       const found = scrollToAnchor(su.anchor);
-      if ((!found || tries < 2) && tries++ < 20) { if (!found && su.scrollY) window.scrollTo(0, su.scrollY); requestAnimationFrame(settle); return; }
+      if ((!found || tries < 2) && tries++ < 20) {
+        // Not drawn there: other products stand at the old height since new stock came in above. Its place is worked out from the
+        // rows in between, then looked up once it is drawn.
+        if (!found) { const by = stepsTo(su.anchor, orderNow.current(), (x) => heights.current.get(x.pid) || learner.current.guess(x)); if (by !== null) window.scrollBy(0, by); else if (su.scrollY) window.scrollTo(0, su.scrollY); }
+        requestAnimationFrame(settle); return;
+      }
       placeApplied.current = true;
     };
     requestAnimationFrame(settle);
@@ -1760,7 +1772,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // The live check (LIVE_CHECK_MS). Only the precomputed list is asked: unchanged, it reads no rows.
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
-    const on = () => { lastTouch.current = Date.now(); };
+    const on = (e) => { lastTouch.current = Date.now(); if (e && e.type !== "scroll") handOn.current = true; };
     const evs = ["pointerdown", "touchstart", "touchmove", "wheel", "keydown", "scroll"];
     for (const e of evs) window.addEventListener(e, on, { passive: true });
     return () => { for (const e of evs) window.removeEventListener(e, on); };
@@ -1826,6 +1838,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       : [mainRows.filter((r) => r.big), mainRows.filter((r) => !r.big), underRows];
     return blocks.flat().filter((r) => !r._gone && !seen.has(r.pid) && seen.add(r.pid));
   };
+  orderNow.current = tabOrder;
   const viewerList = !viewer ? [] : viewer.review ? viewer.review.pids.map((pid) => viewer.review.rows.get(pid)) : tabOrder();
   const viewerIx = viewer ? viewerList.findIndex((r) => r.pid === viewer.pid) : -1;
   walk.current = { list: viewerList, ix: viewerIx };
@@ -1850,7 +1863,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   if (bar && !barAt.current) barAt.current = Date.now();
   if (!bar) barAt.current = 0;
   const pills = !!(toast || bar || updateReady || queue.review.length > 0 || queue.queued.length > 0);
-  const showHeld = () => { if (Date.now() - barAt.current < BAR_ARM_MS) return; keepAnchor.current = visibleAnchor(); resync([tab, "under"]); };
+  const showHeld = () => { if (Date.now() - barAt.current < BAR_ARM_MS) return; keepAnchor.current = anchorNow(); resync([tab, "under"]); };
   const big = tab === "review" ? mainRows.filter((r) => r.big) : [], mid = tab === "review" ? mainRows.filter((r) => !r.big) : [];
   const naRows = tab === "newArrivals" ? mainRows : [];
   // Approved with no price: held back from posting, listed on their own (Junid, 20 Nov).
