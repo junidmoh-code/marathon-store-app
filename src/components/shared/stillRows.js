@@ -6,8 +6,10 @@
 // The page itself is put right only when it stands still, by the same amount in the same frame: nothing is seen to move.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-const NEAR = 1400;            // at least this much is always drawn beyond the screen
-const FAR = 2800;             // and this much when the drawn part is renewed
+const NEAR = 1000;            // drawn behind the way he scrolls
+const FAR = 2400;             // and ahead of it
+const SEEN = 200;             // the screen and this much around it is drawn at once, whatever it takes
+const TRICKLE = 4;            // everything else: this many rows a frame, never a burst (a phone then paints late, seen on film)
 const STILL_MS = 180;         // no scroll and no finger for this long: the page stands still
 
 // ── does the page move? one set of listeners for all lists ──
@@ -34,6 +36,16 @@ export function visibleRange(offsets, n, from, to) {
   let e = lo;
   while (e < n && offsets[e] < to) e++;
   return [lo, Math.max(e, Math.min(n, lo + 1))];
+}
+
+/**
+ * The next rows to draw: towards `want`, at most `step` new rows at each end, but always all of `seen`. Pure.
+ * p: drawn now, or null. → [start, end, more to come]
+ */
+export function trickle(p, want, seen, step) {
+  if (!p || p[1] <= want[0] || p[0] >= want[1]) return [seen[0], seen[1], seen[0] > want[0] || seen[1] < want[1]];
+  const s = Math.min(seen[0], Math.max(want[0], p[0] - step)), e = Math.max(seen[1], Math.min(want[1], p[1] + step));
+  return [s, e, s > want[0] || e < want[1]];
 }
 
 /**
@@ -71,6 +83,7 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
   const debt = w && (w.offsets !== offsets || w.keys !== keys) ? debtAfter(w, keys, offsets) : w ? w.debt : 0;
   const n = rows.length;
   const now = useRef(null);
+  const later = useRef(() => {});           // look again in the next frame
   now.current = { rows, keys, offsets, debt, n };
 
   /** The page put right: the room above gets its true height and the page moves by the same amount. */
@@ -82,7 +95,7 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
     setVer((v) => v + 1);
   }, []);
 
-  const look = useCallback(() => {
+  const look = useCallback((again = false) => {
     const el = box.current, c = now.current;
     if (!el || typeof el.getBoundingClientRect !== "function" || typeof window === "undefined") return;
     const top = el.getBoundingClientRect().top, vh = window.innerHeight || 800;
@@ -90,11 +103,13 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
     if (y !== seenY.current) { down.current = y > seenY.current; seenY.current = y; }
     const pin = y <= 0 ? 0 : y >= c.offsets[c.n] ? c.n : visibleRange(c.offsets, c.n, y, y + 1)[0];
     was.current = { keys: c.keys, offsets: c.offsets, debt: c.debt, pin };
-    const p = range.current, need = visibleRange(c.offsets, c.n, y - NEAR, y + vh + NEAR);
-    if (!(p && p[0] <= need[0] && p[1] >= need[1] && p[1] <= c.n && p[1] - p[0] <= (need[1] - need[0]) * 3)) {
-      const next = visibleRange(c.offsets, c.n, y - (down.current ? NEAR : FAR), y + vh + (down.current ? FAR : NEAR));
-      if (!p || p[0] !== next[0] || p[1] !== next[1]) { range.current = next; setVer((v) => v + 1); }
-    }
+    const p = range.current, ahead = down.current;
+    const want = visibleRange(c.offsets, c.n, y - (ahead ? NEAR : FAR), y + vh + (ahead ? FAR : NEAR));
+    const seen = visibleRange(c.offsets, c.n, y - SEEN, y + vh + SEEN);
+    // Right after a drawing only what is on the screen may be added; the rest waits for the next frame.
+    const next = trickle(p, want, seen, again ? 0 : TRICKLE);
+    if (!p || p[0] !== next[0] || p[1] !== next[1]) { range.current = [next[0], next[1]]; setVer((v) => v + 1); }
+    if (next[2]) later.current();
     // At the very start of the list the room above cannot take the difference any more (too little of it, or a gap to be seen).
     if (Math.abs(c.debt) >= 1 && ((c.debt > 0 && y - NEAR < c.debt && top > -NEAR / 2) || (c.debt < 0 && top - c.debt > 0))) settle();
   }, [settle]);
@@ -117,23 +132,24 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
   useLayoutEffect(() => {
     if (measure()) return;                   // drawn once more with the true heights, before anything is shown
     if (move.current && typeof window !== "undefined" && window.scrollBy) { const by = move.current; move.current = 0; window.scrollBy(0, by); }
-    look();
+    look(true);
   });
   useEffect(() => {
     if (typeof window === "undefined" || !window.addEventListener) return undefined;
     watchMotion();
     motion.waiting.add(settle);
     let raf = 0;
-    const on = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; look(); }); };
+    const on = () => { if (!raf && typeof requestAnimationFrame === "function") raf = requestAnimationFrame(() => { raf = 0; look(); }); };
+    later.current = on; on();
     window.addEventListener("scroll", on, { passive: true });
     window.addEventListener("resize", on);
-    return () => { motion.waiting.delete(settle); window.removeEventListener("scroll", on); window.removeEventListener("resize", on); if (raf) cancelAnimationFrame(raf); };
+    return () => { later.current = () => {}; motion.waiting.delete(settle); window.removeEventListener("scroll", on); window.removeEventListener("resize", on); if (raf) cancelAnimationFrame(raf); };
   }, [look, settle]);
   // A list above this one grew or shrank, a row opened: looked at again without waiting for the next scroll.
   useEffect(() => {
     const el = box.current;
     if (typeof ResizeObserver === "undefined" || !el) return undefined;
-    const ro = new ResizeObserver(() => { if (!measure()) look(); });
+    const ro = new ResizeObserver(() => { if (!measure()) look(true); });
     ro.observe(el); if (document.body) ro.observe(document.body);
     return () => ro.disconnect();
   }, [measure, look, n > 0]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,7 +1,7 @@
 // A long list that never moves by itself (Junid, 27 Dec 2026): what is on the screen keeps its place when heights turn out
 // different, when rows come in above, and when the row he looks at is gone.
 import { describe, it, expect } from "vitest";
-import { debtAfter, heightLearner } from "./stillRows";
+import { debtAfter, heightLearner, trickle } from "./stillRows";
 const sums = (h) => h.reduce((o, x) => [...o, o[o.length - 1] + x], [0]);
 const at = (i, off, debt) => off[i] - debt; // where a row stands in the list as drawn
 describe("the row on the screen stays where it is", () => {
@@ -29,4 +29,14 @@ it("a row not drawn yet is as tall as those that look like it", () => {
   expect(g.guess({ k: 1 })).toBe(150);
   g.add({ k: 1 }, 200); g.add({ k: 1 }, 220); g.add({ k: 2 }, 300);
   expect([g.guess({ k: 1 }), g.guess({ k: 2 }), g.guess({ k: 3 })]).toEqual([210, 300, 240]);
+});
+
+// A phone that has to draw many cards at once paints them too late: on film the photo stood alone (27 Dec 2026).
+it("rows are added a few at a time, those on the screen at once", () => {
+  expect(trickle(null, [0, 20], [3, 8], 4)).toEqual([3, 8, true]);              // first the screen
+  expect(trickle([3, 8], [0, 20], [3, 8], 4)).toEqual([0, 12, true]);           // then four at each end
+  expect(trickle([0, 12], [0, 20], [3, 8], 0)).toEqual([0, 12, true]);          // none in the same frame again
+  expect(trickle([0, 20], [0, 20], [3, 8], 4)).toEqual([0, 20, false]);         // done: nothing more to come
+  expect(trickle([0, 12], [6, 30], [10, 18], 0)).toEqual([6, 18, true]);        // the screen is never short of a row
+  expect(trickle([0, 12], [90, 120], [95, 101], 4)).toEqual([95, 101, true]);   // far away: from there on
 });
