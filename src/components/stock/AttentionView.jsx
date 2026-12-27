@@ -82,7 +82,7 @@ const CSS = `
   /* A product that left this list while it is being looked at keeps its place, greyed, until the next refresh. */
   .atn-gone{position:relative;pointer-events:none}
   .atn-gone>*:not(.atn-left){opacity:.35;filter:grayscale(1)}
-  .atn-left{position:absolute;top:8px;left:8px;z-index:2;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;
+  .atn-left{position:absolute;top:64px;left:0;right:0;width:max-content;margin:0 auto;z-index:2;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;
     background:var(--r3-box, rgba(10,14,24,.92));border:1px solid rgba(255,255,255,.2);color:#fff}
   .atn-body{padding:8px 9px 10px}
   .atn-name{font-size:11px}
