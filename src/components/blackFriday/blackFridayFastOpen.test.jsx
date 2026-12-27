@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import "fake-indexeddb/auto";
 const boot = vi.hoisted(() => ({ reloaded: false }));
 const layer = vi.hoisted(() => ({ make: () => null }));
-vi.mock("./standIn", () => ({ standIn: (...a) => layer.make(...a) }));
+vi.mock("./standIn", () => ({ SHAPES: "", standIn: (...a) => layer.make(...a) }));
 vi.mock("../sky/openAtTop.js", async (real) => { const m = await real(); return { ...m, reloadedOn: (re) => boot.reloaded || m.reloadedOn(re) }; });
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";

@@ -29,7 +29,7 @@ import "../../styles/new-arrivals.css";
 import { reloadedOn, toTop } from "../sky/openAtTop.js";
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
-import { standIn } from "./standIn";
+import { standIn, SHAPES } from "./standIn";
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor, offAnchor, stepsTo } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
 import { receiveText } from "../newArrivals/newArrivalsView";
@@ -1315,7 +1315,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   useLayoutEffect(() => {
     if (covered.current || !main || !savedUi.current) return;
     covered.current = true;
-    if (Number(su.scrollY) >= 50 && !su.viewer && !handOn.current) cover.current = standIn(shownBox.current, EST_ROW);
+    if (Number(su.scrollY) >= 50 && !su.viewer && !handOn.current) cover.current = standIn(shownBox.current);
   }, [main]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // With "Show under 13" open the page is only full height once that list is here.
@@ -1942,7 +1942,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
         </div>
         {/* Pulling: a small floating sign at the top (it takes no taps). */}
         {pull > 0 && <div data-testid="pull" style={{ position: "fixed", left: 0, right: 0, top: "calc(env(safe-area-inset-top) + 8px)", zIndex: 45, display: "flex", justifyContent: "center", pointerEvents: "none" }}><div style={{ background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 700, color: pull >= 1 ? GREEN : GRAY, opacity: Math.min(1, 0.3 + pull) }}>{pull >= 1 ? "Release to refresh" : "↓ Pull to refresh"}</div></div>}
-        {!d && !error && <><div style={{ color: GRAY, marginBottom: 10 }}>Loading…</div><Room h={1400} unit={EST_ROW} data-testid="shapes" /></>}
+        {!d && !error && <><div style={{ color: GRAY, marginBottom: 10 }}>Loading…</div><div data-testid="shapes" aria-hidden="true" style={{ height: 1400, overflow: "hidden", overflowAnchor: "none" }} dangerouslySetInnerHTML={{ __html: SHAPES }} /></>}
         {d && (
           <>
             <div className="nar-tot" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
