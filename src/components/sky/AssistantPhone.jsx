@@ -196,7 +196,7 @@ function ApCard({ p, h, selected, priority, n }) {
   const priced = price !== null;
   const dead = isDead ? isDead(p) : false;
   return (
-    <article className="sky-card ap-card" data-n={n} tabIndex={0}
+    <article className="sky-card ap-card" data-n={n} data-place-key={p.id} tabIndex={0}
              aria-current={selected ? "true" : undefined}
              onClick={() => onOpen(p)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(p); }}>
       {/* The photo (or its 👟 stand-in) is a picture, not text. The first cards are the first screen: theirs are asked for first. */}

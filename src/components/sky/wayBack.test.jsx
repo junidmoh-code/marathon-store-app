@@ -119,7 +119,7 @@ describe("opened fresh, opened by a link, reloaded", () => {
     } finally { vi.useRealTimers(); }
   });
   // A list of rows of 100 px under a header of 200: what is drawn is worked out from where the page stands.
-  const rows = (keys) => { const el = (k, i) => ({ getAttribute: () => k, getBoundingClientRect: () => ({ top: 200 + i * 100 - b.window.scrollY, bottom: 300 + i * 100 - b.window.scrollY, width: 300 }) });
+  const rows = (keys) => { const el = (k, i) => ({ getAttribute: (n) => (n === "data-stable-key" ? k : null), getBoundingClientRect: () => ({ top: 200 + i * 100 - b.window.scrollY, bottom: 300 + i * 100 - b.window.scrollY, width: 300 }) });
     b.document.querySelectorAll = (q) => (q.includes("stable-key") ? keys.map(el) : []);
     b.document.querySelector = (q) => { const i = keys.findIndex((k) => q.includes(`"${k}"`)); return i < 0 ? null : el(keys[i], i); }; };
   const list = Array.from({ length: 40 }, (_, i) => `r${i}`);
@@ -134,6 +134,18 @@ describe("opened fresh, opened by a link, reloaded", () => {
       rows(list); way.go({ role: "source" }); b.scroll(2000); way.go({ role: "stock" }); b.window.scrollTo(0, 0);
       way.back(); await vi.advanceTimersByTimeAsync(20); rows(now);
       await vi.advanceTimersByTimeAsync(600); expect(b.window.scrollY).toBe(want);
+    } finally { vi.useRealTimers(); }
+  });
+  it("the same in a list that scrolls in a pane of its own (Order wall)", async () => {
+    vi.useFakeTimers();
+    try {
+      const pane = (keys, y) => { const p = { tagName: "DIV", className: "ap-scroll", scrollTop: y, clientHeight: 600, closest: () => null, getBoundingClientRect: () => ({ top: 150, bottom: 800, width: 400 }) };
+        const el = (k, i) => ({ getAttribute: (n) => (n === "data-place-key" ? k : null), getBoundingClientRect: () => ({ top: 150 + i * 100 - p.scrollTop, bottom: 250 + i * 100 - p.scrollTop, width: 200 }) });
+        p.querySelectorAll = () => keys.map(el); p.querySelector = (q) => { const i = keys.findIndex((k) => q.includes(`"${k}"`)); return i < 0 ? null : el(keys[i], i); };
+        b.document.querySelectorAll = (q) => (q === "#root *" || q === "#root DIV" ? [p] : []); return p; };
+      pane(list, 1500); way.go({ role: "stock" });
+      way.back(); await vi.advanceTimersByTimeAsync(20); const now = pane(["n1", "n2", ...list], 0);
+      await vi.advanceTimersByTimeAsync(600); expect(now.scrollTop).toBe(1700);
     } finally { vi.useRealTimers(); }
   });
   it("a screen that finds its own place (New Arrivals): nobody else moves it, and it is not put at the top", async () => {

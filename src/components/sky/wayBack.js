@@ -59,19 +59,21 @@ function panesNow() {
     if (!(el.scrollTop > 0) || el.closest?.("[data-photo-viewer]")) continue;
     const k = paneKey(el);
     if (!seen.has(k)) seen.set(k, [...document.querySelectorAll(`#root ${el.tagName}`)].filter((e) => paneKey(e) === k));
-    out.push({ k, tag: el.tagName, n: seen.get(k).indexOf(el), y: el.scrollTop });
+    out.push({ k, tag: el.tagName, n: seen.get(k).indexOf(el), y: el.scrollTop, rows: rowsNow(el) });
   }
   return out;
 }
-/** The rows on view and where each stands (StableRow.jsx names them). New ones on top move every row on: the rows are the place, not the pixel. */
-function rowsNow() {
-  const out = [], vh = win()?.innerHeight || 0;
-  if (!((win()?.scrollY || 0) >= 50) || typeof document === "undefined" || !document.querySelectorAll) return out;
-  for (const el of document.querySelectorAll("#root [data-stable-key]")) {
+/** The rows on view, in the page or in one scrolling pane, and where each stands. Named by StableRow.jsx, the Order wall's cards and Missing Products. New ones on top move every row on: the rows are the place, not the pixel. */
+const NAMES = ["data-stable-key", "data-place-key", "data-slot"];
+function rowsNow(pane = null) {
+  const out = [], b = pane?.getBoundingClientRect?.(), from = b ? b.top : 0, to = b ? b.bottom : win()?.innerHeight || 0;
+  if (!((pane ? pane.scrollTop : win()?.scrollY || 0) >= 50) || typeof document === "undefined" || !document.querySelectorAll) return out;
+  for (const el of (pane || document).querySelectorAll?.(NAMES.map((n) => `${pane ? "" : "#root "}[${n}]`).join(",")) || []) {
     const r = el.getBoundingClientRect?.();
-    if (!r || !(r.width > 0) || r.bottom <= 0) continue;
-    if (r.top >= vh || out.length >= 8) break;
-    out.push({ k: el.getAttribute("data-stable-key"), top: r.top });
+    if (!r || !(r.width > 0) || r.bottom <= from) continue;
+    if (r.top >= to || out.length >= 8) break;
+    const n = NAMES.find((x) => el.getAttribute(x) !== null);
+    out.push({ q: `[${n}="${el.getAttribute(n).replace(/["\\]/g, "\\$&")}"]`, top: r.top });
   }
   return out;
 }
@@ -117,11 +119,11 @@ export const keptValue = (name) => cur?.kept?.get(name);
 const PLACE_MS = 10000, ASKS = ["touchstart", "pointerdown", "wheel", "keydown"];
 let placing = null;
 /** Where the kept rows stand now: how far the page has to move for most of them to stand as they stood. null: none of them is drawn (yet). */
-function offRows(rows) {
+function offRows(rows, pane = null) {
   if (!rows?.length) return null;
   const by = [];
-  for (const { k, top } of rows) {
-    const r = document.querySelector(`#root [data-stable-key="${String(k).replace(/["\\]/g, "\\$&")}"]`)?.getBoundingClientRect?.();
+  for (const { q, top } of rows) {
+    const r = (pane ? pane.querySelector(q) : document.querySelector(`#root ${q}`))?.getBoundingClientRect?.();
     if (r && r.width > 0) by.push(r.top - top);
   }
   return by.length ? by.sort((a, b) => a - b)[by.length >> 1] : null;   // the middle one: a single row that went elsewhere does not take the page along
@@ -133,7 +135,9 @@ function putNow(place) {
   if (Math.abs((w.scrollY || 0) - y) > 1) { try { w.scrollTo(0, y); } catch { /* no layout (tests) */ } }
   for (const p of place.panes) {
     const el = [...document.querySelectorAll(`#root ${p.tag}`)].filter((e) => paneKey(e) === p.k)[p.n];
-    if (el && Math.abs(el.scrollTop - p.y) > 1) el.scrollTop = p.y;
+    if (!el) continue;
+    const by = offRows(p.rows, el), to = by === null ? p.y : Math.max(0, Math.round(el.scrollTop + by));
+    if (Math.abs(el.scrollTop - to) > 1) el.scrollTop = to;
   }
 }
 /** A big pane that stays when the page in it changes (Hub count) and was at its top then: to its top again. */
