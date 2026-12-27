@@ -360,6 +360,16 @@ describe("a phone whose copy is a day old", () => {
     expect(has(r2, "row-n00")).toBe(true);
     expect(has(r2, "new-bar")).toBe(false);
     expect(api.list).not.toHaveBeenCalled(); // a list this fresh needs no 4 MB read
+    // Closed now: the phone keeps every card of the list, not the first page alone, and the next opening reads the older ones again
+    // even when the server's list is still the same one (27 Dec 2026).
+    await act(async () => { await new Promise((ok) => setTimeout(ok, 1700)); });
+    const kept = await loadListIdb();
+    expect(kept.partial).toBe("newArrivals");
+    expect(kept.newArrivals.length).toBe(PAGE + 9); // (the 25 of the old list, 9 new ones on top)
+    await act(async () => { r2.unmount(); });
+    hang = false; api.pages.mockClear();
+    globalThis.window = { scrollY: 900, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    try { await mount(api); expect(api.pages).toHaveBeenCalledWith("newArrivals", 1, expect.any(Number)); } finally { delete globalThis.window; }
   });
   it("new stock pushes the last loaded rows down a page: that page is read too, no loaded card counts as gone", async () => {
     onTab("newArrivals");
@@ -407,10 +417,37 @@ describe("a phone whose copy is a day old", () => {
     globalThis.window = win; globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
     globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [], querySelector: (q) => { looked.push(q); return null; } };
     try {
-      await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => t.head), pages: vi.fn(() => new Promise(() => {})) });
-      await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
+      const r = await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => t.head), pages: vi.fn(() => new Promise(() => {})) });
+      await act(async () => { await new Promise((ok) => setTimeout(ok, 40)); });
       expect(looked.some((q) => q.includes(pid))).toBe(held);
+      // The screen closed while it still looks for the card: the page is left alone from then on.
+      await act(async () => { r.unmount(); });
+      const to = vi.fn(); win.scrollTo = to; win.scrollBy = to; win.scrollY = 300; // (the next screen, at its own place)
+      await new Promise((ok) => setTimeout(ok, 40));
+      expect(to).not.toHaveBeenCalled();
     } finally { boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
+  });
+  it("an iPhone that still reports the top of the page for some frames after it was told to scroll: the list ends on the card he left, not twice as far down", async () => {
+    onTab("newArrivals");
+    const t = today(), pid = t.rows[8].pid; // its place on the page: 1340 px, so with the page at 1197 it stands at 143
+    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: 1197, anchor: { pid, top: 143 } }));
+    boot.reloaded = true;
+    const late = [], win = { scrollY: 0, addEventListener: () => {}, removeEventListener: () => {} };
+    let frame = 0;
+    const arrives = (f) => late.push({ at: frame + 4, f });
+    win.scrollTo = (x, y) => arrives(() => { win.scrollY = y; }); win.scrollBy = (x, d) => arrives(() => { win.scrollY += d; });
+    globalThis.window = win;
+    let asked = []; // one clock for every frame asked for
+    globalThis.requestAnimationFrame = (f) => asked.push(f);
+    const clock = setInterval(() => { frame++; while (late.length && late[0].at <= frame) late.shift().f(); const now = asked; asked = []; now.forEach((f) => f()); }, 4);
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [],
+      querySelector: (q) => (q.includes(pid) ? { getBoundingClientRect: () => ({ top: 1340 - win.scrollY, bottom: 1600 - win.scrollY }) } : null) };
+    try {
+      await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => t.head), pages: vi.fn(() => new Promise(() => {})) });
+      await act(async () => { await new Promise((ok) => setTimeout(ok, 400)); });
+      while (late.length) late.shift().f(); // whatever is still on its way
+      expect(win.scrollY).toBe(1197);
+    } finally { clearInterval(clock); boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
   });
   it("the way to a card that is not drawn: from the nearest drawn card over the heights in between, down and up", () => {
     const rows = Array.from({ length: 10 }, (_, i) => ({ pid: `r${i}` })), h = (r) => 100 + Number(r.pid.slice(1)); // 100, 101, ...

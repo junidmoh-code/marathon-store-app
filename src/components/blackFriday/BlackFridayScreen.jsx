@@ -29,7 +29,7 @@ import "../../styles/new-arrivals.css";
 import { reloadedOn, toTop } from "../sky/openAtTop.js";
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
-import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor, stepsTo } from "./cardState";
+import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor, offAnchor, stepsTo } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
 import { receiveText } from "../newArrivals/newArrivalsView";
 import { stableView, freeze, barText, settledLabel, rowShape } from "./stableRows";
@@ -1274,7 +1274,10 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   useEffect(() => { if (find && find.result) saveFind(find.r.pid, find.result); }, [find]);
   // The list the server last sent, for an instant first paint after a reload (saved a moment after it changes).
   // Also kept in IndexedDB, so reopening the app draws it at once.
-  const listToKeep = (d) => { const { cached, headRows, ...rest } = d; const p = rest.partial; return p ? { ...rest, partial: null, [p]: rowsOf(rest, p).slice(0, headRows) } : rest; }; // eslint-disable-line no-unused-vars
+  // Closed while the older rows were being read again: they are kept too, still marked as such (partial), so the first answer after
+  // opening reads them once more. Cut to the first page, a list left further down stood at its top until those pages had come, and
+  // then jumped (27 Dec 2026).
+  const listToKeep = (d) => { const { cached, ...rest } = d; return rest; }; // eslint-disable-line no-unused-vars
   useEffect(() => { if (!main || main.cached) return undefined; const t = setTimeout(() => { const k = listToKeep(main); saveList(k); saveListIdb(k); }, 1500); return () => clearTimeout(t); }, [main]);
   const hiddenAt = useRef(null);
   useEffect(() => {
@@ -1300,6 +1303,8 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // Put him back on the same row, with the photo or popup he had open (once, on the first list).
   const placeBack = useRef(false);
   const handOn = useRef(false);       // a finger, wheel or key since the screen opened: no jump to the old place any more
+  const closed = useRef(false);       // the screen is gone: its search for the old place never scrolls the next screen
+  useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
   const orderNow = useRef(() => []);  // the rows as they are drawn, in order
   useEffect(() => {
     // With "Show under 13" open the page is only full height once that list is here.
@@ -1316,17 +1321,21 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
     if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") { placeApplied.current = true; return; }
     if (handOn.current) { placeApplied.current = true; return; }
     if (su.scrollY) window.scrollTo(0, su.scrollY);
-    // The anchored row is drawn once the list has laid out: try for a few frames, then saving resumes.
-    let tries = 0;
+    // The anchored row is drawn once the list has laid out: looked at in every frame until it has stood still for a few, then saving
+    // resumes. Always to a fixed place on the page, never "so much further": just after opening, an iPhone still reports the top
+    // of the page for some frames after it was told to scroll, and the same distance was added two or three times (27 Dec 2026).
+    let tries = 0, still = 0;
     const settle = () => {
+      if (closed.current) return;
       if (handOn.current) { placeApplied.current = true; return; }
-      const found = scrollToAnchor(su.anchor);
-      if ((!found || tries < 2) && tries++ < 20) {
-        // Not drawn there: other products stand at the old height since new stock came in above. Its place is worked out from the
-        // rows in between, then looked up once it is drawn.
-        if (!found) { const by = stepsTo(su.anchor, orderNow.current(), (x) => heights.current.get(x.pid) || learner.current.guess(x)); if (by !== null) window.scrollBy(0, by); else if (su.scrollY) window.scrollTo(0, su.scrollY); }
-        requestAnimationFrame(settle); return;
-      }
+      // Not drawn there (other products stand at the old height since new stock came in above): its place is worked out from the rows
+      // in between, then looked up once it is drawn.
+      let by = offAnchor(su.anchor);
+      const found = by !== null;
+      if (!found) by = stepsTo(su.anchor, orderNow.current(), (x) => heights.current.get(x.pid) || learner.current.guess(x));
+      const to = by === null ? Number(su.scrollY) || 0 : Math.max(0, Math.round((window.scrollY || 0) + by));
+      if (Math.abs(to - (window.scrollY || 0)) > 1) { still = 0; window.scrollTo(0, to); } else if (found || !su.anchor) still++;
+      if (still < 4 && tries++ < 60) { requestAnimationFrame(settle); return; }
       placeApplied.current = true;
     };
     requestAnimationFrame(settle);

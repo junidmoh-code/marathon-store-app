@@ -70,6 +70,12 @@ export function scrollToAnchor(anchor, win = globalThis.window, doc = globalThis
   return true;
 }
 
+/** How far the anchored row stands from where it was. → px, or null when it is not drawn. */
+export function offAnchor(anchor, doc = globalThis.document) {
+  const el = anchor && doc && doc.querySelector ? doc.querySelector(`[data-row-pid="${String(anchor.pid).replace(/"/g, "")}"]`) : null;
+  return el ? el.getBoundingClientRect().top - Number(anchor.top || 0) : null;
+}
+
 /** How far to scroll to an anchored row that is not drawn: from a drawn row, over the rows in between. rows: in drawn order. → px, or null */
 export function stepsTo(anchor, rows, heightOf, doc = globalThis.document) {
   if (!anchor || !doc || !doc.querySelectorAll) return null;

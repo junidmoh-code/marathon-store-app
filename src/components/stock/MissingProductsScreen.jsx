@@ -682,7 +682,8 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     if (!onScreen) return;
     const keys = listed.map((r) => r.key);
     const held = (k) => !!busy[k] || !!done[k]?.restoring;
-    anchor.current = topCardOnScreen(stickyRef.current, (k) => listedBy.has(k) || held(k));
+    // (none at the very top: there the newest rows are what he should see, as on New Arrivals and Candidates)
+    anchor.current = typeof window !== "undefined" && window.scrollY < 50 ? null : topCardOnScreen(stickyRef.current, (k) => listedBy.has(k) || held(k));
     mergePending(fz, keys, held);
     setDone((d) => Object.fromEntries(Object.entries(d).filter(([, v]) => v.restoring)));
     chipOrder.current.clear();
