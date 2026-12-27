@@ -49,12 +49,12 @@ def prism(name,pts,p,d0,d1,mat):
 def rect(a,b,c,d): return [(a,c),(b,c),(b,d),(a,d)]
 def bevel(o,w,seg=3):
     m=o.modifiers.new("b","BEVEL"); m.width=w; m.segments=seg; m.limit_method="ANGLE"; m.angle_limit=math.radians(40); m.harden_normals=False
-CON=concrete("con",(.134,.1125,.0985),bump=1.9); RECESS=concrete("recess",(.062,.053,.047),contrast=.8)
-SLAB_A=concrete("slabA",(.235,.185,.145),bump=.9,contrast=.62); SLAB_W=concrete("slabW",(.70,.62,.54),bump=.6,contrast=.55)
+CON=concrete("con",(.134,.1125,.0985),bump=1.9); RECESS=concrete("recess",(.044,.038,.034),contrast=.8)
+SLAB_A=concrete("slabA",(.208,.147,.103),bump=.9,contrast=.62); SLAB_W=concrete("slabW",(.70,.62,.54),bump=.6,contrast=.55)
 FLOOR=concrete("floor",(.085,.073,.063),rough=.30,bump=2.2,spec=1.0,contrast=2.4,flat=.07); WALL=concrete("wall",(.041,.035,.032),bump=.6)
 def area(loc,target,size,power,col,tall=None):
     l=bpy.data.lights.new("a","AREA"); l.size=size; l.shape="RECTANGLE"; l.size_y=tall or size; l.energy=power; l.color=col; o=link(bpy.data.objects.new("a",l)); o.location=loc; o.rotation_euler=(Vector(target)-Vector(loc)).to_track_quat("-Z","Y").to_euler(); o.visible_camera=False; o.visible_glossy=False; return o
-AMB=(1,.37,.055); WHT=(1,.73,.47)
+AMB=(1,.36,.045); WHT=(1,.73,.47)
 BODY={}
 font=bpy.data.fonts.load(D+"/inter/extras/ttf/Inter-SemiBold.ttf")
 LAB=emit("label",(1,.90,.78),.80)
@@ -73,7 +73,7 @@ for p in G["pillars"]:
     ul=prism("ul",rect(mid-ulw,mid+ulw,top+.054,top+.0605),p,-.0012,.002,emit("ul",(1,.50,.19) if p["id"]=="incoming" else (1,.72,.47),1.18))
     # the thin light on the floor under the window
     lit=ON; col=AMB if p["id"]=="incoming" else WHT
-    s={"incoming":15,"ready":13,"oos":8}[p["id"]] if lit else 1.2
+    s={"incoming":7,"ready":8,"oos":6}[p["id"]] if lit else 1.2
     prism("fl",rect(a+.002,b-.002,.0,.0036),p,.002,.005,emit("fl",(1,.43,.09) if p["id"]=="incoming" else (1,.74,.46),(1.9 if ON else .28)*(1 if p["id"]!="oos" else .8)))
     h_=prism("fh",rect(a+.0,b-.0,.004,.010),p,-.030,-.026,emit("fh",col,s*3.0)); h_.visible_camera=False; h_.visible_glossy=False
     prism("fl2",rect(.0,p["w"],.0,.0014),p,-.006,-.004,emit("fl2",col,(.55 if ON else .12)))
@@ -85,11 +85,23 @@ for p in G["pillars"]:
     if ON and p["slab"]:
         A=p["id"]=="incoming"; v0,v1=p["slab"]; s0,s1=p["su"]
         so=prism("slab_"+p["id"],rect(s0,s1,v0,v1),p,-.020,.045,SLAB_A if A else SLAB_W); bevel(so,.0095,5)
-        gm=emit("glow",(1,.36,.07) if A else (1,.78,.55),2.0 if A else 1.9); g=.0034
-        # a bright line all round the slab, just in front of the pillar's face, so its light runs over the stone beside it
-        for q_ in (rect(s0-g,s0,v0-g,v1+g),rect(s1,s1+g*.8,v0-g,v1+g),rect(s0,s1,v0-g,v0),rect(s0,s1,v1,v1+g)): prism("glow",q_,p,-.013,-.009,gm)
+        # the slab's lit edge: a soft fall of light measured from the mock-up, from inside the edge (below 0) outwards; (distance, colour)
+        fall=[(-.0052,(.20,.088,.030)),(-.0030,(.42,.18,.048)),(-.0008,(.80,.40,.115)),(.0010,(1.0,.64,.22)),(.0028,(.86,.40,.075)),(.0050,(.52,.19,.018)),(.0080,(.33,.085,.004))] if A else [(-.0052,(.50,.39,.29)),(-.0030,(.66,.53,.41)),(-.0008,(.86,.72,.56)),(.0010,(1.0,.89,.74)),(.0028,(.82,.66,.49)),(.0050,(.50,.36,.24)),(.0080,(.27,.18,.11))]
+        def at(x):
+            x=min(max(x,fall[0][0]),fall[-1][0])
+            for (x0,c0),(x1,c1) in zip(fall,fall[1:]):
+                if x<=x1: f=(x-x0)/(x1-x0); return tuple(a+(b-a)*f for a,b in zip(c0,c1))
+        def ring(o0,o1,d,m,sides):
+            if "l" in sides: prism("glow",rect(s0-o1,s0-o0,v0-min(o1,.0030),v1+min(o1,.0030)),p,d,d+.0004,m)
+            if "r" in sides: prism("glow",rect(s1+o0,s1+o1,v0-o1,v1+o1),p,d,d+.0004,m)
+            if "t" in sides: prism("glow",rect(s0-o0,s1+o0,v1+o0,v1+o1),p,d,d+.0004,m)
+            if "b" in sides: prism("glow",rect(s0-o0,s1+o0,v0-o1,v0-o0),p,d,d+.0004,m)
+        st_=.0006; x=-.0052
+        while x<.0080:
+            sides="ltrb" if x<.0030 else "l" if x<.0080 else ""
+            ring(x,x+st_,-.0212,emit("glow",at(x+st_/2),1.0),sides); x+=st_
         # the light itself: strips the camera does not see, beside, above and below the slab
-        hm=emit("hid",AMB if A else WHT,(70 if A else 34)); vm=emit("hid2",AMB if A else WHT,(9 if A else 13))
+        hm=emit("hid",AMB if A else WHT,(105 if A else 44)); vm=emit("hid2",AMB if A else WHT,(7 if A else 10))
         for q_,d_,m_ in ((rect(s0-.012,s0-.006,v0+.0,v1-.0),-.042,hm),(rect(s1+.006,s1+.012,v0+.0,v1-.0),-.042,hm),(rect(s0+.01,s1-.01,v1+.006,v1+.011),.034,vm),(rect(s0+.01,s1-.01,v0-.011,v0-.006),.034,vm)):
             h_=prism("hid",q_,p,d_-.004,d_,m_); h_.visible_camera=False; h_.visible_glossy=False; q9=bpy.data.collections.new("h9"); q9.objects.link(BODY[p["id"]]); h_.light_linking.receiver_collection=q9
         # the window's own edges catch the light, from a little above the slab down to the floor

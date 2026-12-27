@@ -42,7 +42,7 @@ const ART = "/tv/concrete/";
 // How visible a number is in each slot of its window (0 = the lit slot, where
 // the slab covers it; out of sight elsewhere).
 const DIM = {
-  incoming: { "-1": 0.42, 0: 0.9, 1: 0.92, 2: 0.4 },
+  incoming: { "-1": 0.34, 0: 0.9, 1: 0.9, 2: 0.36 },
   ready: { "-1": 0.62, 0: 0.8, 1: 0.72 },
   oos: { 0: 0.8, 1: 0.8, 2: 0.62 },
 };
@@ -78,7 +78,7 @@ export function useReel(rows, seats, speed = 1) {
 }
 
 // The line through an out-of-stock number runs the height of its block, steep as in the mock-up.
-const STRIKE = (47 * Math.PI) / 180;
+const STRIKE = (43 * Math.PI) / 180;
 
 // Numbers stand a little right of the middle, as in the mock-up; a long one has no
 // room for that and goes to the middle.
@@ -87,10 +87,19 @@ const inset = (shift, width, text = "", size, room) =>
 
 const box = ([l, t, r, b], s) => ({ left: l * s, top: t * s, width: (r - l) * s, height: (b - t) * s });
 
+// A picture the shop's line dropped is asked for again, later each time (5 s … 5 min):
+// the page stays up all day and nothing else would notice the hole.
 function Picture({ name, at, scale, className, on = true }) {
+  const [tries, setTries] = useState(0);
+  const again = useRef(null);
+  useEffect(() => () => clearTimeout(again.current), []);
+  const onError = () => {
+    clearTimeout(again.current);
+    again.current = setTimeout(() => setTries((n) => n + 1), Math.min(300_000, 5000 * 2 ** Math.min(tries, 6)));
+  };
   return (
-    <img className={className} alt="" aria-hidden="true" draggable="false" style={{ ...box(at, scale), opacity: on ? 1 : 0 }}
-         src={`${ART}${name}-${scale * (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1) > 1.05 ? "4k" : "hd"}.webp`} />
+    <img className={className} alt="" aria-hidden="true" draggable="false" style={{ ...box(at, scale), opacity: on ? 1 : 0 }} onError={onError}
+         src={`${ART}${name}-${scale * (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1) > 1.05 ? "4k" : "hd"}.webp${tries ? `?again=${tries}` : ""}`} />
   );
 }
 
@@ -185,21 +194,24 @@ export default function ConcreteBoard({ orders, onExit, feed = null }) {
     enabled: !!feed && !demo,
   });
 
+  // The parent may hand over a new function at any render; the listeners below must not restart for that.
+  const exit = useRef(onExit);
+  exit.current = onExit;
+  const canExit = !!onExit;
   const exitTv = () => {
-    if (!onExit) return;
+    if (!exit.current) return;
     try { if (document.fullscreenElement) document.exitFullscreen?.(); } catch { /* ignore */ }
-    onExit();
+    exit.current();
   };
   useEffect(() => {
-    if (!onExit) return undefined;
+    if (!canExit) return undefined;
     const onKey = (e) => { if (e.key === "Escape") exitTv(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onExit]);
+  }, [canExit]);
   const [exitVisible, setExitVisible] = useState(false);
   useEffect(() => {
-    if (!onExit) return undefined;
+    if (!canExit) return undefined;
     let timer;
     const onMove = () => {
       setExitVisible(true);
@@ -208,7 +220,7 @@ export default function ConcreteBoard({ orders, onExit, feed = null }) {
     };
     window.addEventListener("mousemove", onMove);
     return () => { clearTimeout(timer); window.removeEventListener("mousemove", onMove); };
-  }, [onExit]);
+  }, [canExit]);
 
   return (
     <>

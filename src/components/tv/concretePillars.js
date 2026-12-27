@@ -4,11 +4,12 @@
 // camera, so they sit in the stone. These numbers are the scene's geom.json:
 // change one and the pictures have to be rendered again.
 const STAGE_W = 1920, STAGE_H = 1080;
-const F = 3221, CX = 960, HORIZON = 986, CAM_H = 0.03;
-const YAW = (32.2 * Math.PI) / 180;
+export const CAMERA = { f: 3221, cx: 960, horizon: 986, hc: 0.03, yaw: 32.2, recess: 0.07 };
+const { f: F, cx: CX, horizon: HORIZON, hc: CAM_H, recess: RECESS } = CAMERA;
+const YAW = (CAMERA.yaw * Math.PI) / 180;
 const U = [Math.cos(YAW), Math.sin(YAW)];   // along a pillar's front
 const N = [-Math.sin(YAW), Math.cos(YAW)];  // into the pillar
-const RECESS = 0.07, SLAB_OUT = -0.02, RADIUS = 0.036;
+const SLAB_OUT = -0.02, RADIUS = 0.036;
 
 export const PILLARS = [
   { id: "incoming", title: "INCOMING", x: -0.8255, z: 3.603, win: [0.0727, 0.561], top: 0.792,

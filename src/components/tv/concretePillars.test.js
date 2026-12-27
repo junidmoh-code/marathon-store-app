@@ -1,11 +1,12 @@
 // The live numbers lie in the pictures only while the code and the 3D scene agree.
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { PILLARS, project, planeMatrix, slabBox, unitPx } from "./concretePillars";
+import { CAMERA, PILLARS, project, planeMatrix, slabBox, unitPx } from "./concretePillars";
 
 const geom = JSON.parse(readFileSync(new URL("../../../scripts/tv/concrete-pillars/geom.json", import.meta.url), "utf8"));
 
-test("the code's pillars are the scene's pillars", () => {
+test("the code's camera and pillars are the scene's", () => {
+  expect(CAMERA).toEqual({ f: geom.f, cx: geom.cx, horizon: geom.horizon, hc: geom.hc, yaw: geom.yaw, recess: geom.recess });
   expect(PILLARS.map((p) => p.id)).toEqual(geom.pillars.map((p) => p.id));
   for (const [i, g] of geom.pillars.entries()) {
     const p = PILLARS[i];

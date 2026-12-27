@@ -8,17 +8,25 @@
 // more number waits out of sight at max + 1 so it can rise into view.
 //
 // The order of the reel (Junid, 27 Dec 2026): a new order takes the light
-// first, then the next newest, and so on round. The rules that make that hold:
+// first, then the next newest, and so on round all of them. What makes that hold:
 //   • an order's identity is its number + created stamp, never its position —
 //     the board is rebuilt every 30 s and every position moves when one arrives;
-//   • the same order is never in the window twice. When there are too few
-//     numbers to fill it, one that has left the top is gone before it comes back
-//     in below, and a slot stays empty rather than repeat a number;
+//   • the same number is never in the window twice. When there are too few to
+//     fill it, one that has left the top is gone before it comes back in below,
+//     and a slot stays empty rather than repeat a number;
+//   • "round all of them" also on a busy day: a round that a new order started
+//     and another new order interrupts is taken up again where it stopped.
+//     Otherwise the oldest orders would never be lit while orders keep coming;
 //   • an order that leaves fades out where it is, then the next moves in.
+//
+// state: cur = who is lit; queue = new ones not lit yet, newest first; resume =
+// where the interrupted round goes on; busy = a new order began this round and
+// the oldest has not been lit since; next = who follows one that left.
 
 export const FADE_MS = 600;
 export const TURN_MS = 2200;
 export const REST_MS = 4000;
+export const GLANCE_MS = 1600; // the least a number stays that landed while a new order was already waiting
 
 export const LIT_LONG  = { min: -1, max: 2, turnFrom: 2 };  // INCOMING: one above, two below
 export const LIT_SHORT = { min: -1, max: 1, turnFrom: 2 };  // READY: one above, one below
@@ -29,34 +37,41 @@ export function rowIdentity(row) {
   return String(row?.key ?? row?.number ?? "").replace(/:\d+$/, "");
 }
 
-// The column as the reel needs it: newest first, each order once.
+// The column as the reel needs it: newest first, each order and each number once.
 export function reelRows(column) {
   const seen = new Set();
   const out = [];
   for (const row of column?.rows || []) {
-    const id = rowIdentity(row);
-    if (!row.number || seen.has(id)) continue;
-    seen.add(id);
-    out.push({ id, number: String(row.number) });
+    const number = String(row.number || "");
+    if (!number || seen.has(number)) continue;
+    seen.add(number);
+    out.push({ id: rowIdentity(row), number });
   }
   return out;
 }
 
-export const emptyReel = () => ({ cur: null, items: [], ids: null, next: null, phase: "idle", n: 0 });
+export const emptyReel = () => ({ cur: null, items: [], ids: null, next: null, queue: [], resume: null, busy: false, phase: "idle", n: 0 });
 
-const after = (ids, id, k = 1) => ids[(ids.indexOf(id) + k) % ids.length];
+const after = (ids, id) => ids[(ids.indexOf(id) + 1) % ids.length];
+const until = (list, ...stops) => { const at = list.findIndex((id) => stops.includes(id)); return at < 0 ? list : list.slice(0, at); };
+// The next one down the old list that is still there, for an order that left.
+const heir = (id, old, ids) => { const at = old.indexOf(id); return old.slice(at + 1).concat(old.slice(0, Math.max(at, 0))).find((x) => ids.includes(x)) ?? null; };
 
-// Who belongs below the lit slot: the next ones round, never one that is already
-// lit or above, and never past the end of the list.
-function below(ids, lit, aboveId, max) {
-  const out = [];
-  for (let k = 1; k <= max + 1 && k < ids.length; k++) {
-    const id = after(ids, lit, k);
-    if (id === aboveId) break;
-    out.push(id);
+// Everyone else, in the order their turn comes once `lit` is in the light.
+function upcoming(s, ids, lit) {
+  const out = s.queue.filter((id) => id !== lit);
+  const from = ids.indexOf(s.resume ?? after(ids, out.at(-1) ?? lit));
+  for (let k = 0; k < ids.length; k++) {
+    const id = ids[(from + k) % ids.length];
+    if (id !== lit && !out.includes(id)) out.push(id);
   }
   return out;
 }
+
+// `id` gets its turn: what is still to come after that.
+const light = (s, ids, id) => ({
+  ...s, next: null, queue: s.queue.filter((x) => x !== id), resume: s.resume === id ? null : s.resume, busy: s.busy && id !== ids.at(-1),
+});
 
 function place(state, slots) {
   let n = state.n;
@@ -87,51 +102,64 @@ export function advance(prev, ids, seats, { timer = true } = {}) {
   if (prev.ids === null || (prev.cur === null && prev.items.length === 0 && prev.ids.length === 0)) {
     if (!ids.length) return { state: { ...emptyReel(), ids, n: prev.n }, ms: null };
     const cur = ids[0];
-    const above = min < 0 && ids.length >= 3 ? after(ids, cur, ids.length - 1) : null;
+    const above = min < 0 && ids.length >= 3 ? ids.at(-1) : null;
     const state = place({ ...emptyReel(), n: prev.n, cur, ids, phase: "rest" },
-      [...(above ? [[above, -1]] : []), [cur, 0], ...below(ids, cur, above, max).map((id, i) => [id, i + 1])]);
+      [...(above ? [[above, -1]] : []), [cur, 0], ...until(upcoming(emptyReel(), ids, cur), above).slice(0, max + 1).map((id, i) => [id, i + 1])]);
     return { state, ms: ids.length >= turnFrom ? REST_MS : null };
   }
 
   const fresh = ids.filter((id) => !prev.ids.includes(id));
-  let s = { ...prev, ids, items: timer ? prev.items.filter((it) => it.on && it.slot >= min) : prev.items };
-  // A new order goes into the light next; several together: the newest, the rest follow it round.
-  if (fresh.length) s.next = fresh[0];
-  if (s.next && !ids.includes(s.next)) s.next = null;
+  let s = {
+    ...prev, ids, items: timer ? prev.items.filter((it) => it.on && it.slot >= min) : prev.items,
+    queue: prev.queue.filter((id) => ids.includes(id)),
+    resume: prev.resume && !ids.includes(prev.resume) ? heir(prev.resume, prev.ids, ids) : prev.resume,
+    next: ids.includes(prev.next) ? prev.next : null,
+  };
+  if (fresh.length) {
+    // Where the round stands goes into `resume` when it has to be taken up again: it was
+    // itself begun by a new order, or it is only at its first number (which was just lit).
+    if (s.resume === null && !s.queue.length && s.cur) {
+      const old = prev.ids.filter((id) => ids.includes(id));
+      const then = heir(s.cur, prev.ids, ids);
+      if (then && then !== s.cur && (s.busy || s.cur === old[0])) s.resume = then;
+    }
+    s.queue = ids.filter((id) => fresh.includes(id) || s.queue.includes(id));
+    s.busy = true;
+  }
 
   // Orders that have left: out quietly, wherever they are.
-  if (s.cur && !ids.includes(s.cur)) {
-    const old = prev.ids; const at = old.indexOf(s.cur);
-    const heir = old.slice(at + 1).concat(old.slice(0, Math.max(at, 0))).find((id) => ids.includes(id)) || ids[0] || null;
-    s = { ...s, cur: null, next: s.next || heir };
-  }
+  if (s.cur && !ids.includes(s.cur)) s = { ...s, cur: null, next: s.queue[0] ?? s.resume ?? heir(s.cur, prev.ids, ids) };
   if (s.items.some((it) => it.on && !ids.includes(it.id))) {
     s.items = s.items.map((it) => (ids.includes(it.id) ? it : { ...it, on: false }));
     return { state: { ...s, phase: "clear" }, ms: FADE_MS };
   }
-  if (!ids.length) return { state: { ...s, cur: null, next: null, phase: "idle" }, ms: s.items.length ? FADE_MS : null };
-
-  if (s.cur === null && !s.next) s.next = ids[0]; // nobody in the light and orders waiting: the newest
+  if (!ids.length) return { state: { ...s, cur: null, next: null, queue: [], resume: null, busy: false, phase: "idle" }, ms: s.items.length ? FADE_MS : null };
 
   // OUT OF STOCK with room for all: no turning, just the list in its blocks.
   const still = ids.length < turnFrom && min === 0;
-  if (still && (s.next || s.cur !== ids[0] || !s.items.some((it) => it.slot === 0 && it.on && it.id === ids[0]))) {
-    const want = [ids[0], ...below(ids, ids[0], null, max)];
+  if (still) s = { ...s, queue: [], resume: null, busy: false };
+  if (still && (s.cur !== ids[0] || !s.items.some((it) => it.slot === 0 && it.on && it.id === ids[0]))) {
+    const want = ids.slice(0, max + 1);
     const wrong = s.items.filter((it) => want[it.slot] !== it.id);
     if (wrong.length) return { state: { ...s, phase: "clear", items: s.items.map((it) => (wrong.includes(it) ? { ...it, on: false } : it)) }, ms: FADE_MS };
     s = place(s, want.map((id, slot) => [id, slot]).filter(([id]) => !s.items.some((it) => it.id === id)));
     return { state: { ...s, cur: ids[0], next: null, phase: "rest" }, ms: null };
   }
 
-  // Time for the next one: what was asked for, else the next round.
-  const due = s.next || (timer && prev.phase === "rest" && ids.length >= turnFrom ? after(ids, s.cur) : null);
+  // Someone landed in the light while a new order was already waiting: let it be read first.
+  if (timer && prev.phase === "turn" && s.queue.length && s.cur) return { state: { ...s, phase: "rest" }, ms: GLANCE_MS };
+
+  // Time for the next one: a new order, who follows one that left, else the next round.
+  const aboveId = s.items.find((it) => it.slot < 0 && it.on)?.id ?? null;
+  const turnNow = timer && prev.phase === "rest" && ids.length >= turnFrom;
+  const due = s.queue[0] ?? s.next ?? (s.cur === null ? ids[0] : turnNow ? upcoming(s, ids, s.cur)[0] : null);
   if (due && due !== s.cur) {
-    const aboveId = s.items.find((it) => it.slot < 0 && it.on)?.id ?? null;
-    const wanted = [due, ...below(ids, due, null, max).filter((id) => id !== s.cur && id !== aboveId)].slice(0, max + 1);
+    const then = light(s, ids, due);
+    const wanted = [due, ...until(upcoming(then, ids, due), s.cur, aboveId)].slice(0, max + 1);
     const seated = seat(s, wanted, max);
     if (seated) return { state: { ...seated, next: due, phase: "seat" }, ms: FADE_MS };
     return {
-      state: { ...s, cur: due, next: null, phase: "turn", items: s.items.map((it) => ({ ...it, slot: it.slot - 1 })) },
+      state: { ...then, cur: due, phase: "turn", items: s.items.map((it) => ({ ...it, slot: it.slot - 1 })) },
       ms: TURN_MS,
     };
   }
@@ -139,8 +167,8 @@ export function advance(prev, ids, seats, { timer = true } = {}) {
 
   // At rest: fill the slots below for the turn to come. Someone still above is
   // only taken away when it is the very next one due.
-  const aboveId = s.items.find((it) => it.slot < 0 && it.on)?.id ?? null;
-  const wanted = below(ids, s.cur, aboveId === after(ids, s.cur) ? null : aboveId, max);
+  const coming = upcoming(s, ids, s.cur);
+  const wanted = (coming[0] === aboveId ? coming : until(coming, aboveId)).slice(0, max + 1);
   const seated = seat(s, wanted, max);
   if (seated) return { state: { ...seated, phase: "settle" }, ms: FADE_MS };
   // The rest is counted from when it came to rest; what was spent filling below is part of it.

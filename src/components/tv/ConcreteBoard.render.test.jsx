@@ -22,7 +22,7 @@ vi.mock("../../utils/serverTime", () => ({ serverNowMs: () => NOW }));
 
 import TvDisplayMockup from "../TvDisplayMockup.jsx";
 import ConcreteBoard from "./ConcreteBoard.jsx";
-import { PILLARS, backLeft, numberSize, textEm } from "./concretePillars";
+import { textEm } from "./concretePillars";
 import { demoScene, demoSpeed } from "./concreteDemo";
 import { tvBoardOrders } from "../../utils/tvBoardOrders";
 
@@ -129,12 +129,67 @@ test("the 30-second rebuild neither restarts nor jumps the reel; the reel turns 
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("the longest numbers fit the window and the slab", () => {
-  for (const p of PILLARS) for (const n of ["071", "1234", "C041", "L-361", "L-1234", "WM-12345"]) {
-    const dimRoom = p.win[1] - backLeft(p), dim = numberSize(n, p.size, (dimRoom - 2 * p.shift) * 0.84) * textEm(n);
-    expect(dim / 2 + p.shift).toBeLessThan(dimRoom / 2);
-    if (p.slab) expect(numberSize(n, p.litSize, (p.su[1] - p.su[0]) * 0.78) * textEm(n)).toBeLessThanOrEqual((p.su[1] - p.su[0]) * 0.78 + 1e-9);
+test("the longest numbers fit: measured on what the board draws", () => {
+  const px = (v) => parseFloat(v);
+  for (const n of ["071", "1234", "C041", "L-361", "L-1234", "WM-12345"]) {
+    let tree;
+    const orders = [["incoming", {}], ["ready", { readyAt: iso(1) }], ["out_of_stock", { outOfStockAt: iso(1) }]].map(([status, more]) => ({ id: n, status, createdAt: iso(2), ...more }));
+    act(() => { tree = create(<ConcreteBoard orders={orders} />); });
+    const drawn = byClass(tree, "cb-item");
+    expect(drawn, n).toHaveLength(5); // three dim ones and the two on the slabs
+    for (const item of drawn) {
+      const num = item.findAll((x) => typeof x.type === "string" && String(x.props.className).includes("cb-num"))[0];
+      expect(text(num)).toBe(n);
+      const { width, paddingLeft } = item.props.style, wide = num.props.style.fontSize * textEm(n);
+      expect(wide, `${n} is drawn`).toBeGreaterThan(width * 0.3);
+      expect(px(paddingLeft) + (px(width) - px(paddingLeft) + wide) / 2, `${n} inside its right edge`).toBeLessThan(width * 0.97);
+    }
+    act(() => { tree.unmount(); });
   }
+});
+
+test("a new order takes the light on the real board, also with the timers running", () => {
+  vi.useFakeTimers();
+  const order = (id, m) => ({ id, status: "incoming", createdAt: iso(m) });
+  const orders = ["C3", "C2", "C1", "C0"].map((id, i) => order(id, i + 2));
+  let tree;
+  act(() => { tree = create(<ConcreteBoard orders={orders} />); });
+  act(() => { vi.advanceTimersByTime(5000); }); // C2 is on its way in
+  act(() => { tree.update(<ConcreteBoard orders={[order("NEW", 1), ...orders]} />); });
+  const lit = [];
+  for (let i = 0; i < 60; i++) { act(() => { vi.advanceTimersByTime(200); }); const [n] = litNumber(tree, "incoming"); if (n && lit.at(-1) !== n) lit.push(n); }
+  expect(lit.slice(0, 3)).toEqual(["C2", "NEW", "C3"]);
+  act(() => { tree.unmount(); });
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test("a picture that did not arrive is asked for again", () => {
+  vi.useFakeTimers();
+  let tree;
+  act(() => { tree = create(<ConcreteBoard orders={[]} />); });
+  const scene = () => byClass(tree, "cb-scene")[0].props;
+  expect(scene().src).toMatch(/pillars-dark-4k\.webp$/);
+  act(() => { scene().onError(); vi.advanceTimersByTime(5000); });
+  expect(scene().src).toMatch(/pillars-dark-4k\.webp\?again=1$/);
+  act(() => { scene().onError(); vi.advanceTimersByTime(9000); });
+  expect(scene().src).toMatch(/again=1$/); // waits longer each time
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(scene().src).toMatch(/again=2$/);
+  act(() => { scene().onError(); tree.unmount(); });
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test("only transform and opacity move, and with less motion asked for the numbers still change places", () => {
+  let tree;
+  act(() => { tree = create(<ConcreteBoard orders={[]} />); });
+  const css = text(tree.root.findByType("style"));
+  const moving = [...css.matchAll(/(?:^|[;{\s])transition:([^;}]+)/g)].flatMap((m) => m[1].replace(/\([^()]*(?:\([^()]*\)[^()]*)*\)/g, "").split(",").map((x) => x.trim().split(/\s+/)[0]));
+  expect([...new Set(moving)].sort()).toEqual(["opacity", "transform"]);
+  expect(css).not.toMatch(/backdrop-filter|[^-]filter:|infinite/);
+  const reduced = css.slice(css.indexOf("prefers-reduced-motion"));
+  expect(reduced).toMatch(/\.cb-item, \.cb-leave, \.cb-enter \{ transition: opacity/);
+  expect(reduced).not.toMatch(/transform|display|visibility/);
+  act(() => { tree.unmount(); });
 });
 
 test("a lost connection shows nothing to customers but is kept for the watchdog", () => {
