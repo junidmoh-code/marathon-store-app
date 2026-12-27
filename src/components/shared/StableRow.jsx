@@ -67,7 +67,7 @@ export function NewRowsBar({ count, onShow, style = null, testid = "new-rows-bar
         ...(style || {}),
         ...(inHead ? { position: "static", bottom: "auto", transform: "none", minHeight: 40, padding: "0 12px", boxShadow: "none", fontSize: 12, lineHeight: 1.2 } : null),
       }}>
-      {inHead ? <>{count} new,<span style={{ display: "block" }}>tap to show</span></> : <>{count} new, tap to show</>}
+      {inHead ? <>{count} new,<span style={{ display: "block" }}>tap to show</span></> : `${count} new, tap to show`}
     </button>
   );
   if (style?.position === "static") return bar;
