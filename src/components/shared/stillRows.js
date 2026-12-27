@@ -124,6 +124,9 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
   const look = useCallback((again = false) => {
     const el = box.current, c = now.current;
     if (!el || typeof el.getBoundingClientRect !== "function" || typeof window === "undefined") return;
+    // The page is about to be put right with the next drawing: looked at now, the old sums came back and it was put right again and
+    // again (27 Dec 2026: 53 px in every frame for a second).
+    if (move.current) { later.current(); return; }
     const top = el.getBoundingClientRect().top - notYet(), vh = window.innerHeight || 800;
     const y = -top + c.debt;                 // the top of the screen, in the list's own sums
     if (y !== seenY.current) { down.current = y > seenY.current; seenY.current = y; }
