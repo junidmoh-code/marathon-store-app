@@ -115,7 +115,7 @@ test("after a new order has landed, no waiting number that is showing blinks out
     r.set(["NEW", ...ids]);
     while (r.state.phase !== "turn") r.tick();
     for (let i = 0; i < 3; i++) {
-      const was = r.state.items.filter((it) => it.on && !it.gone && it.slot >= seats.min && it.slot <= seats.max).map((it) => it.k);
+      const was = r.state.items.filter((it) => it.on && it.slot >= seats.min && it.slot <= seats.max).map((it) => it.k);
       r.tick();
       if (r.state.phase === "turn") break;
       const gone = was.filter((k) => !r.state.items.some((it) => it.k === k && it.on));
@@ -124,15 +124,19 @@ test("after a new order has landed, no waiting number that is showing blinks out
   }
 });
 
-test("a new order comes up from below the floor in one movement, and the window is full again at once", () => {
+test("a new order appears right under the light and takes one ordinary turn: the light and the slot above are never empty", () => {
   for (const [seats, sizes] of [[LIT_LONG, [5, 6, 12]], [LIT_SHORT, [4, 6, 12]], [PLAIN, [4, 6, 12]]]) for (const n of sizes) {
     const ids = many(n), r = run(seats, ids);
-    r.untilRest().set(["NEW", ...ids]);
-    while (r.state.phase !== "ready") r.tick();
-    expect(r.state.items.find((it) => it.id === "NEW").slot).toBe(seats.max + 1); // not in sight yet
-    r.tick();
-    expect([r.state.phase, r.state.items.find((it) => it.id === "NEW").slot]).toEqual(["turn", 0]);
-    expect(r.state.items.filter((it) => it.gone).map((it) => it.slot), "who was lit goes just ahead of it").toEqual([-1]);
+    r.untilRest().untilRest().set(["NEW", ...ids]);
+    const was = r.state.cur, above = r.state.items.find((it) => it.slot < 0 && it.on)?.id;
+    for (let i = 0; r.state.phase !== "turn"; i++) {
+      expect(i).toBeLessThan(6);
+      const at = (slot) => r.state.items.find((it) => it.slot === slot && it.on)?.id;
+      expect([at(0), at(-1)], `${n} orders`).toEqual([was, above]);
+      r.tick();
+    }
+    const slot = (id) => r.state.items.find((it) => it.id === id)?.slot;
+    expect([slot("NEW"), slot(was), r.ms]).toEqual([0, -1, TURN_MS]);
     r.untilRest();
     const seen = r.state.items.filter((it) => it.on && it.slot >= seats.min && it.slot <= seats.max).map((it) => it.slot).sort((a, b) => a - b);
     expect(seen, `${n} orders`).toEqual(Array.from({ length: seats.max - seats.min + 1 }, (_, i) => seats.min + i));

@@ -17,6 +17,8 @@
 //   • "round all of them" also on a busy day: a round that a new order started
 //     and another new order interrupts is taken up again where it stopped.
 //     Otherwise the oldest orders would never be lit while orders keep coming;
+//   • a new order takes the place right under the light, out of which whoever waited
+//     there has faded, and then rises in an ordinary turn: the light is never empty;
 //   • an order that leaves fades out where it is, then the next moves in.
 //
 // state: cur = who is lit; queue = new ones not lit yet, newest first; resume =
@@ -25,9 +27,7 @@
 
 export const FADE_MS = 600;
 export const TURN_MS = 2200;
-export const RISE_MS = 3000; // a new order comes up from the floor: further than one turn, so it takes longer
 export const REST_MS = 4000;
-const READY_MS = 200; // one moment below the floor, so that the browser has drawn it there
 export const GLANCE_MS = 1600; // the least a number stays that landed while a new order was already waiting
 
 export const LIT_LONG  = { min: -1, max: 2, turnFrom: 2 };  // INCOMING: one above, two below
@@ -75,9 +75,9 @@ const light = (s, ids, id) => ({
   ...s, next: null, queue: s.queue.filter((x) => x !== id), resume: s.resume === id ? null : s.resume, busy: s.busy && id !== ids.at(-1),
 });
 
-function place(state, slots, more) {
+function place(state, slots) {
   let n = state.n;
-  const items = [...state.items, ...slots.map(([id, slot]) => ({ id, slot, k: ++n, on: true, ...more }))];
+  const items = [...state.items, ...slots.map(([id, slot]) => ({ id, slot, k: ++n, on: true }))];
   return { ...state, items, n };
 }
 
@@ -114,7 +114,7 @@ export function advance(prev, ids, seats, { timer = true, at = 0 } = {}) {
 
   const fresh = ids.filter((id) => !prev.ids.includes(id));
   let s = {
-    ...prev, ids, items: timer ? prev.items.filter((it) => it.on && !it.gone && it.slot >= min) : prev.items,
+    ...prev, ids, items: timer ? prev.items.filter((it) => it.on && it.slot >= min) : prev.items,
     queue: prev.queue.filter((id) => ids.includes(id)),
     resume: prev.resume && !ids.includes(prev.resume) ? heir(prev.resume, prev.ids, ids) : prev.resume,
     next: ids.includes(prev.next) ? prev.next : null,
@@ -156,41 +156,22 @@ export function advance(prev, ids, seats, { timer = true, at = 0 } = {}) {
   // Time for the next one: a new order, who follows one that left, else the next round.
   const aboveId = s.items.find((it) => it.slot < 0 && it.on)?.id ?? null;
   const turnNow = timer && prev.phase === "rest" && ids.length >= turnFrom;
-  const isNew = s.queue.length > 0;
   const due = s.queue[0] ?? s.next ?? (s.cur === null ? ids[0] : turnNow ? upcoming(s, ids, s.cur)[0] : null);
   if (due && due !== s.cur) {
     const then = light(s, ids, due);
-    if (isNew && s.cur) {
-      // A new order comes up from below the floor with those that follow it. Who was lit goes
-      // ahead of it, one slot, so that the light is never empty, and is gone at the top
-      // (`gone`). The ones waiting below make way first.
-      const from = max + 1; // the first slot out of sight
-      const wanted = until(upcoming(then, ids, due), s.cur).slice(0, max);
-      const up = [due, ...wanted];
-      if (prev.phase !== "ready") {
-        const inWay = s.items.filter((it) => it.slot > 0 || (it.slot < 0 && up.includes(it.id)));
-        if (inWay.some((it) => it.on)) return { state: { ...s, next: null, phase: "seat", items: s.items.map((it) => (inWay.includes(it) ? { ...it, on: false } : it)) }, ms: FADE_MS };
-        return { state: { ...place(s, up.map((id, i) => [id, from + i]), { below: true }), phase: "ready" }, ms: READY_MS };
-      }
-      if (up.every((id, i) => s.items.some((it) => it.id === id && it.slot === from + i))) return {
-        state: { ...then, cur: due, phase: "turn", rise: true, landed: at + RISE_MS, items: s.items.map((it) => (it.slot >= from ? { ...it, slot: it.slot - from } : { ...it, slot: it.slot - 1, gone: true })) },
-        ms: RISE_MS,
-      };
-      return { state: { ...s, phase: "seat", items: s.items.map((it) => (it.slot > 0 ? { ...it, on: false } : it)) }, ms: FADE_MS }; // the list changed in that moment: again
-    }
     const wanted = [due, ...until(upcoming(then, ids, due), s.cur, aboveId)].slice(0, max + 1);
     const seated = seat(s, wanted, max);
     if (seated) return { state: { ...seated, next: due, phase: "seat" }, ms: FADE_MS };
     return {
-      state: { ...then, cur: due, phase: "turn", rise: false, landed: at + TURN_MS, items: s.items.map((it) => ({ ...it, slot: it.slot - 1 })) },
+      state: { ...then, cur: due, phase: "turn", landed: at + TURN_MS, items: s.items.map((it) => ({ ...it, slot: it.slot - 1 })) },
       ms: TURN_MS,
     };
   }
   s.next = null;
 
   // At rest: fill the slots below for the turn to come. Someone still above is
-  // only taken away when it is the very next one due. After a new order nobody is
-  // above: the one whose turn comes last goes there, as if the reel had always turned.
+  // only taken away when it is the very next one due. When nobody is above (that one has
+  // left), the one whose turn comes last goes there, as if the reel had always turned.
   const coming = upcoming(s, ids, s.cur);
   if (aboveId === null && min < 0 && coming.length > 1 && !s.items.some((it) => it.id === coming.at(-1))) {
     s = place(s, [[coming.at(-1), -1]]);
