@@ -63,7 +63,19 @@ function panesNow() {
   }
   return out;
 }
-const scrollNow = () => placing ? placing.place : { y: win()?.scrollY || 0, panes: panesNow() };   // on its way to a place: that is the true one
+/** The rows on view and where each stands (StableRow.jsx names them). New ones on top move every row on: the rows are the place, not the pixel. */
+function rowsNow() {
+  const out = [], vh = win()?.innerHeight || 0;
+  if (!((win()?.scrollY || 0) >= 50) || typeof document === "undefined" || !document.querySelectorAll) return out;
+  for (const el of document.querySelectorAll("#root [data-stable-key]")) {
+    const r = el.getBoundingClientRect?.();
+    if (!r || !(r.width > 0) || r.bottom <= 0) continue;
+    if (r.top >= vh || out.length >= 8) break;
+    out.push({ k: el.getAttribute("data-stable-key"), top: r.top });
+  }
+  return out;
+}
+const scrollNow = () => placing ? placing.place : { y: win()?.scrollY || 0, panes: panesNow(), rows: rowsNow() };   // on its way to a place: that is the true one
 const keptNow = () => [...live].map(([k, r]) => [k, r.current]);
 /** Remember how the screen on view stands, on the step it belongs to. Called before anything of it changes. */
 function leave() {
@@ -104,9 +116,20 @@ export const keptValue = (name) => cur?.kept?.get(name);
 // further down each time there is more page, until it is right and quiet, or the person touches the screen.
 const PLACE_MS = 10000, ASKS = ["touchstart", "pointerdown", "wheel", "keydown"];
 let placing = null;
+/** Where the kept rows stand now: how far the page has to move for most of them to stand as they stood. null: none of them is drawn (yet). */
+function offRows(rows) {
+  if (!rows?.length) return null;
+  const by = [];
+  for (const { k, top } of rows) {
+    const r = document.querySelector(`#root [data-stable-key="${String(k).replace(/["\\]/g, "\\$&")}"]`)?.getBoundingClientRect?.();
+    if (r && r.width > 0) by.push(r.top - top);
+  }
+  return by.length ? by.sort((a, b) => a - b)[by.length >> 1] : null;   // the middle one: a single row that went elsewhere does not take the page along
+}
 function putNow(place) {
+  if (placing?.own) return;
   const w = win(); if (!w || typeof document === "undefined") return;
-  const room = Math.max(0, (document.documentElement?.scrollHeight || 0) - (w.innerHeight || 0)), y = Math.min(place.y, room);
+  const room = Math.max(0, (document.documentElement?.scrollHeight || 0) - (w.innerHeight || 0)), off = offRows(place.rows), y = Math.min(off === null ? place.y : Math.max(0, Math.round((w.scrollY || 0) + off)), room);
   if (Math.abs((w.scrollY || 0) - y) > 1) { try { w.scrollTo(0, y); } catch { /* no layout (tests) */ } }
   for (const p of place.panes) {
     const el = [...document.querySelectorAll(`#root ${p.tag}`)].filter((e) => paneKey(e) === p.k)[p.n];
@@ -133,6 +156,8 @@ function startPlacing(place) {
 }
 /** openAtTop.js asks this before it goes to the top: → true when the screen is being come back to, and is put there. */
 export function backInPlace() { if (!placing) return false; putNow(placing.place); return true; }
+/** A screen that finds its own place again (New Arrivals, by its card): nobody else moves it, and it is not put at the top either. */
+export const placeMyself = () => { if (placing) placing.own = true; };
 /** Something in the app wants to scroll the screen itself: it may. */
 export const letGoOfPlace = () => stopPlacing();
 

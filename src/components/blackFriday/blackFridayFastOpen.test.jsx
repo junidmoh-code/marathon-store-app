@@ -6,6 +6,8 @@ import "fake-indexeddb/auto";
 const boot = vi.hoisted(() => ({ reloaded: false }));
 const layer = vi.hoisted(() => ({ make: () => null }));
 vi.mock("./standIn", () => ({ SHAPES: "", standIn: (...a) => layer.make(...a) }));
+const way = vi.hoisted(() => ({ kept: undefined, own: 0, held: null }));
+vi.mock("../sky/wayBack.js", async (real) => ({ ...(await real()), keptValue: (n) => (n === "NewArrivals.place" ? way.kept : undefined), holdKept: (n, ref) => { if (n === "NewArrivals.place") way.held = ref; return () => {}; }, placeMyself: () => { way.own++; } }));
 vi.mock("../sky/openAtTop.js", async (real) => { const m = await real(); return { ...m, reloadedOn: (re) => boot.reloaded || m.reloadedOn(re) }; });
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -451,12 +453,13 @@ describe("a phone whose copy is a day old", () => {
       expect(win.scrollY).toBe(1197);
     } finally { clearInterval(clock); boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
   });
-  it.each([["kept in this tab", true], ["still being fetched from the phone", false]])("opened again far down, list %s: what he sees stays up from before the first card until his card stands there", async (_, there) => {
+  it.each([["kept in this tab", true, false], ["still being fetched from the phone", false, false], ["kept, come back to with Back", true, true]])("opened again far down, list %s: what he sees stays up from before the first card until his card stands there", async (_, there, back) => {
     onTab("newArrivals");
     const t = today(), pid = t.rows[8].pid;
-    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: 1197, anchor: { pid, top: 143 } }));
+    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: back ? 0 : 1197, anchor: back ? null : { pid, top: 143 } }));
+    if (back) way.kept = { scrollY: 1197, anchor: { pid, top: 143 }, tab: "newArrivals", showUnder: false };
     if (there) globalThis.sessionStorage.setItem("bf.card.list", JSON.stringify(yesterday({ newArrivals: t.rows, counts: t.head.counts, totals: t.head.totals, pages: { newArrivals: 3, review: 3, approved: 1, posted: 20 } })));
-    boot.reloaded = true;
+    boot.reloaded = !back; way.own = 0;
     const log = [], win = { scrollY: 0, scrollTo: (x, y) => { if (y > 0) log.push(y); win.scrollY = y; }, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
     layer.make = () => { log.push("up"); let on = true; return { up: () => on, moved: () => {}, ready: () => true, drop: () => { if (on) log.push("gone"); on = false; } }; };
     globalThis.window = win; globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
@@ -469,8 +472,10 @@ describe("a phone whose copy is a day old", () => {
       if (!there) { expect(log).toEqual([]); await act(async () => { give(); }); }
       await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
       expect(log).toEqual(["up", 1197, 9040 - 143, "gone"]);
+      expect(way.own).toBe(back ? 1 : 0); // with Back nobody else moves the page to the old pixel meanwhile
+      expect(way.held.current).toMatchObject({ scrollY: 9040 - 143, tab: "newArrivals" });
       await act(async () => { r.unmount(); });
-    } finally { layer.make = () => null; boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
+    } finally { way.kept = undefined; layer.make = () => null; boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
   });
   it("opened from inside the app, or left at the top: no layer at all", async () => {
     for (const [y, reloaded] of [[1197, false], [0, true]]) {

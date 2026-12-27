@@ -118,6 +118,32 @@ describe("opened fresh, opened by a link, reloaded", () => {
       b.window.dispatchEvent({ type: "touchstart" }); b.scroll(10); await vi.advanceTimersByTimeAsync(500); expect(b.window.scrollY).toBe(10);
     } finally { vi.useRealTimers(); }
   });
+  // A list of rows of 100 px under a header of 200: what is drawn is worked out from where the page stands.
+  const rows = (keys) => { const el = (k, i) => ({ getAttribute: () => k, getBoundingClientRect: () => ({ top: 200 + i * 100 - b.window.scrollY, bottom: 300 + i * 100 - b.window.scrollY, width: 300 }) });
+    b.document.querySelectorAll = (q) => (q.includes("stable-key") ? keys.map(el) : []);
+    b.document.querySelector = (q) => { const i = keys.findIndex((k) => q.includes(`"${k}"`)); return i < 0 ? null : el(keys[i], i); }; };
+  const list = Array.from({ length: 40 }, (_, i) => `r${i}`);
+  it.each([
+    ["three new ones on top", ["n1", "n2", "n3", ...list], 2300],
+    ["nothing changed", list, 2000],
+    ["the first row on view went to the top", ["r18", ...list.filter((k) => k !== "r18")], 2000],
+    ["none of the rows is there any more", ["x1", "x2"], 2000],
+  ])("coming back to a list: the same rows on view, not the same pixel (%s)", async (_n, now, want) => {
+    vi.useFakeTimers();
+    try {
+      rows(list); way.go({ role: "source" }); b.scroll(2000); way.go({ role: "stock" }); b.window.scrollTo(0, 0);
+      way.back(); await vi.advanceTimersByTimeAsync(20); rows(now);
+      await vi.advanceTimersByTimeAsync(600); expect(b.window.scrollY).toBe(want);
+    } finally { vi.useRealTimers(); }
+  });
+  it("a screen that finds its own place (New Arrivals): nobody else moves it, and it is not put at the top", async () => {
+    vi.useFakeTimers();
+    try {
+      way.go({ role: "source" }); b.scroll(2000); way.go({ role: "stock" }); b.window.scrollTo(0, 0);
+      way.back(); await vi.advanceTimersByTimeAsync(20); way.placeMyself(); b.scroll(2813);
+      expect(way.backInPlace()).toBe(true); await vi.advanceTimersByTimeAsync(600); expect(b.window.scrollY).toBe(2813);
+    } finally { vi.useRealTimers(); }
+  });
   it.each(Object.entries(WAYS))("straight on a screen: the parent, then its parent (%s)", async (_n, goBack) => {
     stop(); await load("#admin/users/u1");
     expect(at()).toBe("#admin/users/u1");

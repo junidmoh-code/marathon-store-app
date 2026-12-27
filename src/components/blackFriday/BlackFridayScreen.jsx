@@ -27,6 +27,7 @@ import PhotoPair, { ViewImg, ZOOM_MAX, ZOOM_DOUBLE, DOUBLE_TAP_MS, TAP_PX, clamp
 import { shownName } from "./shownName.js";
 import "../../styles/new-arrivals.css";
 import { reloadedOn, toTop } from "../sky/openAtTop.js";
+import { keptValue, holdKept, placeMyself } from "../sky/wayBack.js";
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
 import { standIn, SHAPES } from "./standIn";
@@ -803,10 +804,14 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // Where Junid was, if iOS closed the card (cardState.js): put back before the first paint.
   const savedUi = useRef(undefined);
   if (savedUi.current === undefined) savedUi.current = loadUi();
+  // Come back to with Back: put back on his card, by the same road as after a reload, not to the same pixel (new stock on top had moved
+  // the list on by a card for each: 27 Dec 2026).
+  const backTo = useRef(undefined);
+  if (backTo.current === undefined) { backTo.current = keptValue("NewArrivals.place") || null; if (backTo.current) savedUi.current = { ...(savedUi.current || {}), ...backTo.current, viewer: null }; }
   // Opened from inside the app it starts at the top, like every screen (openAtTop.js). Only when the app itself was
   // reloaded on this screen (he had switched apps) is he put back on the row, or the photo, he was on.
   const openedHere = useRef(!reloadedOn(/^#(black-friday|new-arrivals)/));
-  const kept = (openedHere.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null, viewer: null } : savedUi.current) || {};
+  const kept = (openedHere.current && !backTo.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null, viewer: null } : savedUi.current) || {};
   // Left at the very top: back at the very top. Held to the card that stood there, new stock on top of it opened the list further down
   // with the newest out of sight (27 Dec 2026).
   const su = kept.anchor && !(Number(kept.scrollY) >= 50) ? { ...kept, anchor: null } : kept;
@@ -1271,6 +1276,12 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       heights: hs, heightsOf: heightsOf(),
     });
   }, []);
+  // What Back brings him to: asked for at the moment the screen is left. Left again before he was back in his place: still that place.
+  useEffect(() => holdKept("NewArrivals.place", { get current() {
+    const at = placeApplied.current ? { scrollY: Math.round(window.scrollY || 0), anchor: visibleAnchor() } : { scrollY: Number(su.scrollY) || 0, anchor: su.anchor || null };
+    return { ...at, tab: place.current.tab, showUnder: !!place.current.showUnder };
+  } }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (backTo.current && Number(su.scrollY) >= 50) placeMyself(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { savePlace(); }, [tab, selectMode, showUnder, onlySel, selLabel, viewer, find, selected, savePlace]);
   useEffect(() => { if (find && find.result) saveFind(find.r.pid, find.result); }, [find]);
   // The list the server last sent, for an instant first paint after a reload (saved a moment after it changes).
@@ -1929,7 +1940,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
             <div className="nar-said">{toast.text}</div>
             <button data-testid="toast-undo" onClick={toast.undo} style={{ ...bGray, padding: "6px 12px", fontSize: 13, color: BLUE_L, fontWeight: 700 }}>Undo</button>
             {/* beside the message there is room for the first words only; the whole line is back when the message goes */}
-            {bar && <button data-testid="new-bar" aria-label={bar} onClick={showHeld} style={{ ...bBlue }}>↑ {bar.split(",")[0]}</button>}
+            {bar && <button data-testid="new-bar" onClick={showHeld} style={{ ...bBlue }}>↑ {bar.split(",")[0]}<span className="nar-tail">, tap to show</span></button>}
           </div> : pills && <div className="nar-pills" data-testid="pills">
             {queue.review.length > 0 && <button data-testid="review-new" onClick={openReview} style={{ ...bGreen, color: "#000" }}>Review new photos ({queue.review.length})</button>}
             {bar && <button data-testid="new-bar" onClick={showHeld} style={{ ...bBlue }}>↑ {bar}</button>}
