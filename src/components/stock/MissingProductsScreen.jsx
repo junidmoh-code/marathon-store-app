@@ -1120,7 +1120,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
           {/* ONE THIN SEARCH FIELD. Fixed 32 px whatever is typed; 16 px text so
               iOS does not zoom the page on focus; the clear control is laid
               over the field's right end, so it appears without moving anything. */}
-          {view !== "hidden" && <div data-search style={{ position: "relative", height: 32, marginTop: 4 }}>
+          {view !== "hidden" && <div style={{ display: "flex", alignItems: "center", gap: 6 }}><div data-search style={{ position: "relative", height: 32, marginTop: 4, flex: "1 1 auto", minWidth: 0 }}>
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="2.5" strokeLinecap="round"
               style={{ position: "absolute", left: 10, top: 9, pointerEvents: "none" }}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             <input ref={searchRef} data-search-input type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
@@ -1137,20 +1137,19 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
                 <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: 9, background: "rgba(255,255,255,.22)", color: "#000", fontSize: 13, fontWeight: 800, lineHeight: "18px", textAlign: "center" }}>×</span>
               </button>
             )}
-          </div>}
-          {/* "N NEW, TAP TO SHOW" (Junid, 6 Dec 2026): hangs just below the
-              sticky header, laid OVER the top of the list — it never pushes a
-              card. Rows that arrived live wait here; the tap merges them (and
-              drops the cards that left), keeping the card on screen in place. */}
+          </div>
+          {/* "N NEW, TAP TO SHOW" (Junid, 6 Dec 2026): beside the search field, which makes room for it: it pushes no card
+              and lies over none (over the list it covered the top card's buttons: 27 Dec 2026). Rows that arrived live wait
+              here; the tap merges them (and drops the cards that left), keeping the card on screen in place. */}
           {barShown && (
             <button type="button" data-action="show-new" data-new-count={queuedN} onClick={() => act.current.barTap()}
-              style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 6,
-                height: 34, padding: "0 16px", borderRadius: 17, whiteSpace: "nowrap", fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer",
-                background: "#1d3a8a", border: "1px solid rgba(120,160,255,.7)", color: "#fff", boxShadow: "0 10px 24px -6px rgba(0,0,0,.9)",
+              style={{ flex: "0 0 auto", height: 34, padding: "0 14px", borderRadius: 17, whiteSpace: "nowrap", fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer",
+                background: "#1d3a8a", border: "1px solid rgba(120,160,255,.7)", color: "#fff",
                 WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>
               {queuedN > 0 ? `${queuedN} new, tap to show` : "List changed, tap to update"}
             </button>
           )}
+          </div>}
         </div>
 
         {!divisions.length && <div style={{ padding: 18, color: GRAY, fontSize: 14 }}>No division is open to this account.</div>}

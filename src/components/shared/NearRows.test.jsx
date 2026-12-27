@@ -31,6 +31,11 @@ describe("NearRows", () => {
     const m = mount(); m.move(6, true); expect(m.ids()).toContain("p48"); expect(m.ids()).toHaveLength(24);
     m.move(6, false, 512); expect(m.ids()).not.toContain("p48"); expect(m.boxes()[6].props.style.height).toBe(512);
   });
+  it("rows read again, or moved along by a new one, keep the height the box really had: no card below it moves (27 Dec 2026)", () => {
+    const items = list(100), m = mount({ items }); m.move(6, true); m.move(6, false, 512);
+    m.set({ items: items.map((x) => ({ ...x })) }); expect(m.boxes()[6].props.style.height).toBe(512);
+    m.set({ items: [{ id: "new" }, ...items] }); expect(m.boxes()[6].props.style.height).toBe(512);
+  });
   it("learns the real height of a row from the first full group", () => { const m = mount(); m.move(0, true, 800); expect(m.boxes()[5].props.style.height).toBe(800); });
   it("a hidden pane keeps its rows", () => { const m = mount(); m.move(0, false, 0, 0); expect(m.ids()).toContain("p0"); });
   it("the group holding the keyboard focus stays", () => { const m = mount(); const n = m.nodes()[0]; focus = { box: null }; n.contains = (x) => x === focus; m.move(0, false); expect(m.ids()).toContain("p0"); });

@@ -70,7 +70,9 @@ export default function NearRows({ items, keyOf, estimate, render, scroller = nu
 const Group = memo(function Group({ items, start, unit, rows, full, early, must, render, keyOf, watch, learn, className, style }) {
   const [near, setNear] = useState(early || !watch);
   const box = useRef(null), height = useRef(0), shown = useRef(near), what = useRef(items), inView = useRef(true);
-  if (what.current !== items) { what.current = items; height.current = 0; }     // other rows: the height known is not theirs
+  // Rows read again, or moved along by a new one, keep the height this box really had: an estimate put back in its place
+  // would move every card below it, under the finger (27 Dec 2026). Another number of rows: the known height is not theirs.
+  if (what.current !== items) { if (what.current.length !== items.length) height.current = 0; what.current = items; }
   const on = near || must; shown.current = on;
   useLayoutEffect(() => {
     const el = box.current; if (!watch || !el) return undefined;

@@ -457,10 +457,24 @@ describe("BF Candidates card", () => {
     expect(keys()).toEqual(["a", "b*"]);
     const bar = r.root.findByProps({ "data-testid": "new-rows-bar" });
     expect(text(bar)).toBe("1 new, tap to show");
-    expect(bar.props.style.position).toBe("fixed");      // floats at the bottom, over the list, never over the header
-    expect(bar.props.style.bottom).toBe(110);
+    expect(bar.props.style.position).toBe("static");     // in the header's own row, never over a card's buttons (Junid, 27 Dec 2026)
     await press(bar);
     expect(keys()).toEqual(["c", "a"]);
+  });
+
+  it("the read after a tap brings back every page that was on the card: no row past the first page counts as gone (27 Dec 2026)", async () => {
+    let all = Array.from({ length: 5 }, (_, i) => row({ pid: `p${i}`, name: `Tee ${i}` }));
+    const api = fakeApi(all);
+    api.list.mockImplementation(async (t, w, from = 0) => ({ ...answer(all.slice(from, from + 2)), more: from + 2 < all.length }));
+    const r = await mount(api);
+    const keys = () => r.root.findAll((n) => n.props && n.props["data-stable-key"] !== undefined).map((n) => n.props["data-stable-key"] + (n.props["data-stable-gone"] ? "-" : ""));
+    await press(r.root.findAll((n) => n.type === "button" && /^Show more/.test(text(n)))[0]); await flush();
+    expect(keys()).toEqual(["p0", "p1", "p2", "p3"]);
+    all = [row({ pid: "new", name: "Tee new" }), ...all];       // one more on top: p3 stands on the third page now
+    api.list.mockClear();
+    await press(buttons(r.root, "Refresh")[0]); await flush();
+    expect(api.list.mock.calls.filter((c) => c[2] > 0).map((c) => c[2])).toEqual([2, 4]);
+    expect(keys()).toEqual(["new", "p0", "p1", "p2", "p3", "p4"]);
   });
 
   it("small pure parts", () => {

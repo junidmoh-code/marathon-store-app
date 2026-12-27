@@ -560,7 +560,7 @@ describe("no shake: the order is frozen and NOTHING leaves under his finger (Jun
     expect(doneLabel(tree, SHOE_C)).toBe("Off the list");
     expect(cardUndo(tree, SHOE_C)).toBeUndefined();
     expect(flat(newBar(tree).children)).toBe("1 new, tap to show");
-    expect(newBar(tree).props.style.position).toBe("absolute"); // laid over the list — it pushes nothing
+    expect(newBar(tree).props.style.position).toBeUndefined(); // beside the search field: over no card, pushing none (Junid, 27 Dec 2026)
     // the bar is not a slot and sits outside the list
     expect(host(tree, "data-list")[0].findAll((n) => n.props && n.props["data-action"] === "show-new").length).toBe(0);
     await tapBar(tree);

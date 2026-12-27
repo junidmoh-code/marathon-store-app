@@ -234,6 +234,8 @@ export default function BfCandidatesScreen({ api, onExit }) {
   // (rowsFor moves on in the same render the rows are emptied for a new tab, so the old tab's rows never linger greyed.)
   const [refreshN, setRefreshN] = useState(0);
   const [rowsFor, setRowsFor] = useState(`${tab}|${cutoff}`);
+  const loaded = useRef({ rows: [], of: "" }); // the rows on the card now, and whose (tab and cut-off)
+  loaded.current = { rows, of: rowsFor };
   const list = useStableList(rows, { getKey: (r) => r.pid, resetKey: `${rowsFor}|${refreshN}` });
   const listRef = useRef(list);
   listRef.current = list;
@@ -252,7 +254,23 @@ export default function BfCandidatesScreen({ api, onExit }) {
       const v = await api.list(t, w, 0);
       keep(key, v, asked);
       if (mine !== seq.current) return;
-      setView(v); setRows(v.rows || []); setStale(false);
+      // Read again after a tap: also the pages "Show more" had brought. With the first page alone every card after it
+      // counted as gone (greyed "Off this list"). A page that does not come: those cards stay as they are.
+      let all = v.rows || [], last = v;
+      const had = quiet && loaded.current.of === `${t}|${w}` ? loaded.current.rows : [];
+      try {
+        for (let more = v.more; more && all.length < had.length + (v.rows || []).length;) {
+          const got = new Set(all.map((r) => r.pid));
+          if (had.every((r) => got.has(r.pid))) break;
+          last = await api.list(t, w, all.length);
+          if (mine !== seq.current) return;
+          const add = (last.rows || []).filter((r) => !got.has(r.pid));
+          if (!add.length) break;
+          all = [...all, ...add]; more = last.more;
+        }
+      } catch { const got = new Set(all.map((r) => r.pid)); all = [...all, ...loaded.current.rows.filter((r) => !got.has(r.pid))]; }
+      if (mine !== seq.current) return;
+      setView(last === v ? v : { ...v, more: last.more }); setRows(all); setStale(false);
     } catch (e) { if (mine === seq.current) setError(errText(e)); }
     finally { if (mine === seq.current) setLoading(false); }
   }, [api, tab, cutoff, who]);
@@ -569,6 +587,10 @@ export default function BfCandidatesScreen({ api, onExit }) {
               </select>
             </label>
           )}
+          {/* In the header's own row: over the list it lay on a card's buttons (Junid, 27 Dec 2026). */}
+          <span style={{ marginLeft: "auto", minHeight: 34, display: "inline-flex", alignItems: "center" }}>
+            <NewRowsBar count={list.newCount} onShow={list.showNew} style={{ position: "static", transform: "none", minHeight: 34, padding: "0 12px", boxShadow: "none" }} />
+          </span>
         </div>
         {view && view.posting && view.posting.banner && (
           <div role="status" style={{ color: "#dfe7ff", fontSize: "0.8rem", marginTop: 8 }}>{view.posting.banner}</div>
@@ -654,7 +676,6 @@ export default function BfCandidatesScreen({ api, onExit }) {
         </Sheet>
       )}
       {/* Floats at the bottom, above the toast and the Select bar: over the list, never pushing it, never over the header. */}
-      <NewRowsBar count={list.newCount} onShow={list.showNew} style={{ bottom: selecting ? 220 : 110 }} />
       {toast && <div role="status" style={{ position: "fixed", left: 14, right: 14, bottom: selecting ? 130 : 20, zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "12px 14px", fontSize: "0.86rem", color: "#fff" }}>{toast}</div>}
       {lookSheet}
     </div>
