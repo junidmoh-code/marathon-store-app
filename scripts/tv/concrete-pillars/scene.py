@@ -8,12 +8,12 @@ bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene
 yaw=math.radians(G["yaw"]); U=Vector((math.cos(yaw),math.sin(yaw),0)); N=Vector((-math.sin(yaw),math.cos(yaw),0)) # U along the front, N into the pillar
 def P(p,u,v,d=0): return Vector((p["x"],p["z"],0))+U*u+N*d+Vector((0,0,v))
 def link(o): S.collection.objects.link(o); return o
-def concrete(name,base,rough=.82,bump=1.0,spec=.25,contrast=1.0):
+def concrete(name,base,rough=.82,bump=1.0,spec=.25,contrast=1.0,flat=1.0):
     m=bpy.data.materials.new(name); m.use_nodes=True; t=m.node_tree; n=t.nodes; L=t.links
     b=n["Principled BSDF"]; b.inputs["Roughness"].default_value=rough; b.inputs["Specular IOR Level"].default_value=spec
-    geo=n.new("ShaderNodeNewGeometry")
+    geo0=n.new("ShaderNodeNewGeometry"); geo=n.new("ShaderNodeVectorMath"); geo.operation="MULTIPLY"; geo.inputs[1].default_value=(1,flat,1); L.new(geo0.outputs["Position"],geo.inputs[0]) # flat: a floor seen almost edge-on needs its grain drawn out, or it blurs to nothing
     def noise(s,det=6,r=.6):
-        q=n.new("ShaderNodeTexNoise"); q.inputs["Scale"].default_value=s; q.inputs["Detail"].default_value=det; q.inputs["Roughness"].default_value=r; L.new(geo.outputs["Position"],q.inputs["Vector"]); return q.outputs["Fac"]
+        q=n.new("ShaderNodeTexNoise"); q.inputs["Scale"].default_value=s; q.inputs["Detail"].default_value=det; q.inputs["Roughness"].default_value=r; L.new(geo.outputs[0],q.inputs["Vector"]); return q.outputs["Fac"]
     def math_(op,a,c=None,clamp=False):
         q=n.new("ShaderNodeMath"); q.operation=op; q.use_clamp=clamp
         for i,x in enumerate((a,c)):
@@ -24,7 +24,7 @@ def concrete(name,base,rough=.82,bump=1.0,spec=.25,contrast=1.0):
     def rng(x,a,b_,c,d):
         q=n.new("ShaderNodeMapRange"); q.inputs[1].default_value=a;q.inputs[2].default_value=b_;q.inputs[3].default_value=c;q.inputs[4].default_value=d; L.new(x,q.inputs[0]); return q.outputs[0]
     big=noise(5,8,.62); mid=noise(38,6,.65); fine=noise(150,7,.74)
-    vor=n.new("ShaderNodeTexVoronoi"); vor.inputs["Scale"].default_value=95; L.new(geo.outputs["Position"],vor.inputs["Vector"])
+    vor=n.new("ShaderNodeTexVoronoi"); vor.inputs["Scale"].default_value=95; L.new(geo.outputs[0],vor.inputs["Vector"])
     sel=noise(30,2,.5)
     pore=math_("MULTIPLY",rng(vor.outputs["Distance"],.10,.19,1,0),rng(sel,.52,.60,0,1))
     c=contrast
@@ -51,7 +51,7 @@ def bevel(o,w,seg=3):
     m=o.modifiers.new("b","BEVEL"); m.width=w; m.segments=seg; m.limit_method="ANGLE"; m.angle_limit=math.radians(40); m.harden_normals=False
 CON=concrete("con",(.134,.1125,.0985),bump=1.9); RECESS=concrete("recess",(.062,.053,.047),contrast=.8)
 SLAB_A=concrete("slabA",(.235,.185,.145),bump=.9,contrast=.62); SLAB_W=concrete("slabW",(.70,.62,.54),bump=.6,contrast=.55)
-FLOOR=concrete("floor",(.050,.044,.038),rough=.16,bump=1.1,spec=1.0); WALL=concrete("wall",(.041,.035,.032),bump=.6)
+FLOOR=concrete("floor",(.085,.073,.063),rough=.30,bump=2.2,spec=1.0,contrast=2.4,flat=.07); WALL=concrete("wall",(.041,.035,.032),bump=.6)
 def area(loc,target,size,power,col,tall=None):
     l=bpy.data.lights.new("a","AREA"); l.size=size; l.shape="RECTANGLE"; l.size_y=tall or size; l.energy=power; l.color=col; o=link(bpy.data.objects.new("a",l)); o.location=loc; o.rotation_euler=(Vector(target)-Vector(loc)).to_track_quat("-Z","Y").to_euler(); o.visible_camera=False; o.visible_glossy=False; return o
 AMB=(1,.37,.055); WHT=(1,.73,.47)

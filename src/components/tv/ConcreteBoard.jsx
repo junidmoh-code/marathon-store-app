@@ -33,7 +33,7 @@ import { DEMO_SCENES, demoScene, demoSpeed } from "./concreteDemo";
 import { PILLAR_FONT } from "./concreteFont";
 import { advance, emptyReel, reelRows, FADE_MS, TURN_MS, LIT_LONG, LIT_SHORT, PLAIN } from "./concreteReel";
 import {
-  PILLARS, LIT_BOX, RECESS_DEPTH, SLAB_DEPTH, backLeft, numberSize, pillarsStageScale, planeMatrix, slabBox, unitPx,
+  PILLARS, LIT_BOX, RECESS_DEPTH, SLAB_DEPTH, backLeft, numberSize, pillarsStageScale, planeMatrix, slabBox, textEm, unitPx,
 } from "./concretePillars";
 
 const SEATS = { incoming: LIT_LONG, ready: LIT_SHORT, oos: PLAIN };
@@ -80,6 +80,11 @@ export function useReel(rows, seats, speed = 1) {
 // The line through an out-of-stock number runs the height of its block, steep as in the mock-up.
 const STRIKE = (47 * Math.PI) / 180;
 
+// Numbers stand a little right of the middle, as in the mock-up; a long one has no
+// room for that and goes to the middle.
+const inset = (shift, width, text = "", size, room) =>
+  shift * Math.max(0, Math.min(1, (width - textEm(text) * numberSize(text, size, width * room)) / width / 0.36));
+
 const box = ([l, t, r, b], s) => ({ left: l * s, top: t * s, width: (r - l) * s, height: (b - t) * s });
 
 function Picture({ name, at, scale, className, on = true }) {
@@ -101,14 +106,13 @@ function Pillar({ pillar: p, column, scale, speed }) {
   const k = unitPx(p, scale);
   const u1 = p.win[1];
   const lit = rows.length > 0;
-  // The back of the window sits a little to the right of its opening. Every number
-  // carries its own tilt, so nothing has to be clipped: fewer passes for a weak TV.
+  // The back of the window sits a little to the right of its opening. Every dim
+  // number carries its own tilt, so only the two small slabs have to clip.
   const wall = useMemo(() => [backLeft(p), u1 - 0.002], [p, u1]);
   const rowAt = planeMatrix(p, wall[0], p.centre + p.pitch / 2, RECESS_DEPTH, scale);
-  // On the slab a number rises only as far as the slab reaches: it takes the light
-  // there while its dim self passes behind.
+  // The light stands still and the numbers pass through it: the slab shows the same
+  // reel in its lit colours, cut off at the slab's edges.
   const slabH = p.slab ? p.slab[1] - p.slab[0] : 0;
-  const slabAt = p.slab ? planeMatrix(p, p.su[0], p.slab[1], SLAB_DEPTH, scale) : "";
 
   const number = (it, size, room, className) => (
     <span className={`cb-num ${className}`} style={{ fontSize: numberSize(names.current.get(it.id) || "", size, room) * k }}>{names.current.get(it.id)}</span>
@@ -131,12 +135,13 @@ function Pillar({ pillar: p, column, scale, speed }) {
       {p.slab && (
         <>
           <Picture className="cb-light" name={`slab-${p.id}`} at={slabBox(p)} scale={scale} on={lit} />
-          <div data-testid={`cb-${p.id}-lit`}>
+          <div className="cb-slab" data-testid={`cb-${p.id}-lit`}
+               style={{ transform: planeMatrix(p, p.su[0], p.slab[1], SLAB_DEPTH, scale), width: (p.su[1] - p.su[0]) * k, height: slabH * k }}>
             {reel.items.filter((it) => Math.abs(it.slot) <= 1).map((it) => (
-              <div className={`cb-item ${it.on ? "" : "cb-off"} ${it.slot === 0 ? "cb-kindle" : "cb-dies"}`} key={it.k} data-slot={it.slot}
-                   style={{ width: (p.su[1] - p.su[0]) * k, height: slabH * k, paddingLeft: 2 * p.litShift * k,
-                            transform: `${slabAt} translate3d(0,${(it.slot * p.rise * k).toFixed(2)}px,0)`, opacity: it.on && it.slot === 0 ? 1 : 0 }}>
-                {number(it, p.litSize, (p.su[1] - p.su[0]) * 0.8, "cb-lit")}
+              <div className={`cb-item ${it.on ? "" : "cb-off"}`} key={it.k} data-slot={it.slot}
+                   style={{ width: (p.su[1] - p.su[0]) * k, height: slabH * k, paddingLeft: 2 * inset(p.litShift, p.su[1] - p.su[0], names.current.get(it.id), p.litSize, 0.78) * k,
+                            transform: `translate3d(0,${(it.slot * p.pitch * k).toFixed(2)}px,0)`, opacity: it.on ? 1 : 0 }}>
+                {number(it, p.litSize, (p.su[1] - p.su[0]) * 0.78, "cb-lit")}
               </div>
             ))}
           </div>
@@ -233,8 +238,9 @@ const CONCRETE_CSS = `
 .cb-stage { position: absolute; left: 50%; top: 50%; overflow: hidden; }
 .cb-scene, .cb-light { position: absolute; display: block; max-width: none; pointer-events: none; user-select: none; }
 .cb-light { transition: opacity 1.4s ease; }
-.cb-title { position: absolute; left: 0; right: 0; margin: 0; text-align: center; font: inherit; line-height: 1;
+.cb-title { position: absolute; z-index: 1; left: 0; right: 0; margin: 0; text-align: center; font: inherit; line-height: 1;
   letter-spacing: 1.06em; text-indent: 1.06em; color: #ded3ca; white-space: nowrap; }
+.cb-slab { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
 /* The turn: slow to start, long to settle — stone, not paper. A number leaving
    the window is gone before it reaches the top edge; one coming in shows only
    once it is clear of the floor. */
@@ -243,8 +249,6 @@ const CONCRETE_CSS = `
   transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity var(--cb-turn) ease; }
 .cb-leave { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .4) ease; }
 .cb-enter { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .5) ease calc(var(--cb-turn) * .45); }
-.cb-dies { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .34) ease calc(var(--cb-turn) * .10); }
-.cb-kindle { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .40) ease calc(var(--cb-turn) * .32); }
 .cb-off { transition: opacity var(--cb-fade) ease; }
 @keyframes cb-in { from { opacity: 0; } }
 .cb-num { position: relative; line-height: 1; white-space: nowrap; font-kerning: normal; }
@@ -269,6 +273,6 @@ const CONCRETE_CSS = `
 /* No movement asked for: the numbers still change places, so everyone's turn in
    the light comes; they just appear there instead of rising. */
 @media (prefers-reduced-motion: reduce) {
-  .cb-item, .cb-leave, .cb-enter, .cb-dies, .cb-kindle { transition: opacity var(--cb-fade) ease; }
+  .cb-item, .cb-leave, .cb-enter { transition: opacity var(--cb-fade) ease; }
 }
 `;

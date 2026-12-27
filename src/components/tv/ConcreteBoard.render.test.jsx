@@ -133,7 +133,7 @@ test("the longest numbers fit the window and the slab", () => {
   for (const p of PILLARS) for (const n of ["071", "1234", "C041", "L-361", "L-1234", "WM-12345"]) {
     const dimRoom = p.win[1] - backLeft(p), dim = numberSize(n, p.size, (dimRoom - 2 * p.shift) * 0.84) * textEm(n);
     expect(dim / 2 + p.shift).toBeLessThan(dimRoom / 2);
-    if (p.slab) expect(numberSize(n, p.litSize, (p.su[1] - p.su[0]) * 0.8) * textEm(n)).toBeLessThanOrEqual((p.su[1] - p.su[0]) * 0.8 + 1e-9);
+    if (p.slab) expect(numberSize(n, p.litSize, (p.su[1] - p.su[0]) * 0.78) * textEm(n)).toBeLessThanOrEqual((p.su[1] - p.su[0]) * 0.78 + 1e-9);
   }
 });
 

@@ -12,9 +12,9 @@ const RECESS = 0.07, SLAB_OUT = -0.02, RADIUS = 0.036;
 
 export const PILLARS = [
   { id: "incoming", title: "INCOMING", x: -0.8255, z: 3.603, win: [0.0727, 0.561], top: 0.792,
-    slab: [0.352, 0.585], su: [0.088, 0.557], centre: 0.4685, pitch: 0.2, size: 0.129, litSize: 0.153, shift: 0.030, litShift: 0.009, rise: 0.062 },
+    slab: [0.352, 0.585], su: [0.088, 0.557], centre: 0.4685, pitch: 0.2, size: 0.129, litSize: 0.153, shift: 0.030, litShift: 0.009 },
   { id: "ready", title: "READY", x: -0.1566, z: 3.776, win: [0.085, 0.611], top: 0.808,
-    slab: [0.308, 0.563], su: [0.099, 0.594], centre: 0.4355, pitch: 0.24, size: 0.136, litSize: 0.163, shift: 0.016, litShift: 0, rise: 0.070 },
+    slab: [0.308, 0.563], su: [0.099, 0.594], centre: 0.4355, pitch: 0.24, size: 0.136, litSize: 0.163, shift: 0.016, litShift: 0 },
   { id: "oos", title: "OUT OF STOCK", x: 0.5522, z: 3.97, win: [0.09, 0.728], top: 0.813,
     slab: null, centre: 0.655, pitch: 0.245, size: 0.149, shift: 0.016 },
 ];
