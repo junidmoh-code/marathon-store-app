@@ -128,7 +128,7 @@ function Pillar({ pillar: p, column, scale, speed }) {
   const onWall = planeMatrix(p, wall0, vTop, RECESS_DEPTH, scale);
   const put = (at, u0, v0) => `translate3d(${((at.u - u0) * k - (at.scale * wide) / 2).toFixed(2)}px,${((v0 - at.v) * k - (at.scale * high) / 2).toFixed(2)}px,0) scale(${at.scale.toFixed(4)})`;
   // A new order comes from below the floor: nothing of it shows before it is clear of it.
-  const late = (slot) => (0.31 + (0.36 * (slot + 1)) / (max + 1)).toFixed(2);
+  const late = (slot) => (0.21 + (0.36 * (slot + 1)) / (max + 1)).toFixed(2);
   const items = reel.items.map((it) => {
     const text = names.current.get(it.id) || "";
     return { it, text, at: pose(p, it.slot, text) };
@@ -277,7 +277,7 @@ const CONCRETE_CSS = `
 .cb-below { animation: none; }
 .cb-leave { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .4) ease; }
 .cb-enter { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .5) ease calc(var(--cb-turn) * .45); }
-.cb-rise { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .25) ease calc(var(--cb-turn) * var(--cb-late)); }
+.cb-rise { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .12) ease calc(var(--cb-turn) * var(--cb-late)); }
 .cb-off { transition: opacity var(--cb-fade) ease; }
 @keyframes cb-in { from { opacity: 0; } }
 .cb-num { position: relative; line-height: 1; white-space: nowrap; font-kerning: normal; }
