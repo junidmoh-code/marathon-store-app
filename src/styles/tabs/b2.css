@@ -106,7 +106,7 @@ html[data-sky="on"] #root [data-search] { height: 44px !important; margin-top: 0
 html[data-sky="on"] #root [data-search] > input { height: 44px !important; padding-left: 40px !important; }
 html[data-sky="on"] #root [data-search] > svg { left: 15px !important; top: 15px !important; stroke: var(--id-quiet); z-index: 1; }
 html[data-sky="on"] #root [data-not-listed-row] { height: 72px !important; border-bottom-color: var(--id-line) !important; }
-html[data-sky="on"] #root [data-not-listed-row] > div:nth-child(2) > div:last-child { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+html[data-sky="on"] #root [data-not-listed-row] > div[style*="flex: 1"] > div[style*="font-size: 12px"] { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
 html[data-sky="on"] #root [data-not-listed-row] [data-central-free] { color: var(--sky-ink-deep) !important; }
 html[data-sky="on"] #root [data-not-listed-line] { color: var(--sky-ink-deep) !important; }
 
