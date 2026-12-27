@@ -168,7 +168,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
           <div className="bf-under bf-under--tools" data-shut={!tools && !making && !failed ? "" : undefined} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center", minHeight: 32 }}>
             {making ? <span role="status" style={{ color: BLUE_L, fontSize: "0.78rem" }}>{making}</span> : failed ? (
               <>
-                <span role="alert" style={{ color: RED, fontSize: "0.78rem", fontWeight: 600, overflowWrap: "anywhere" }}>Failed: {failed.reason}</span>
+                <span role="alert" style={{ color: RED, fontSize: "0.78rem", fontWeight: 600, overflowWrap: "anywhere" }}>Failed: {shownName(failed.reason)}</span>
                 <button type="button" style={{ ...bBlue, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onGenerate(r)}>Retry</button>
                 <button type="button" style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onReplace(r)}>Replace photo</button>
               </>

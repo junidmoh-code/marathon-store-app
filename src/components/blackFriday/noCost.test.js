@@ -13,3 +13,7 @@ test("neither the page nor Candidates draws a photo's cost", () => {
     const s = src(p); expect(s, p).not.toMatch(/AI spend|spentZar|costEstimated|Cost: |costText|spentText/); for (const m of s.matchAll(/costZar.{0,40}/g)) expect(m[0], p).toMatch(/> 0/);   // only asked "was it paid", never drawn
   }
 });
+test("a failed photo's reason is never drawn as the server sent it", () => {
+  const s = src("../bfCandidates/BfCandidatesScreen.jsx");
+  expect(s).toContain("Failed: {shownName(failed.reason)}"); expect(s).not.toMatch(/\{failed\.reason\}/);
+});
