@@ -805,7 +805,10 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // Opened from inside the app it starts at the top, like every screen (openAtTop.js). Only when the app itself was
   // reloaded on this screen (he had switched apps) is he put back on the row, or the photo, he was on.
   const openedHere = useRef(!reloadedOn(/^#(black-friday|new-arrivals)/));
-  const su = (openedHere.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null, viewer: null } : savedUi.current) || {};
+  const kept = (openedHere.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null, viewer: null } : savedUi.current) || {};
+  // Left at the very top: back at the very top. Held to the card that stood there, new stock on top of it opened the list further down
+  // with the newest out of sight (27 Dec 2026).
+  const su = kept.anchor && !(Number(kept.scrollY) >= 50) ? { ...kept, anchor: null } : kept;
   const heights = useRef(null);
   if (!heights.current) heights.current = new Map(Object.entries((su.heightsOf === heightsOf() && su.heights) || {}).filter(([, h]) => Number(h) > 0).map(([k, h]) => [k, Number(h)]));
   const learner = useRef(null); // the height of a card not drawn yet, learned over all blocks

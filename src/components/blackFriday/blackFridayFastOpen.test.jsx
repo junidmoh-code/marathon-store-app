@@ -3,6 +3,8 @@
 // re-reads no rows when nothing changed, and never loses a tick.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import "fake-indexeddb/auto";
+const boot = vi.hoisted(() => ({ reloaded: false }));
+vi.mock("../sky/openAtTop.js", async (real) => { const m = await real(); return { ...m, reloadedOn: (re) => boot.reloaded || m.reloadedOn(re) }; });
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import BlackFridayScreen, { ERROR_RETRY_MS, addPages, fromHead, isComplete, moveCounts, countKeys, withPatches } from "./BlackFridayScreen";
@@ -395,6 +397,20 @@ describe("a phone whose copy is a day old", () => {
       expect(has(r, `row-${rows[0].pid}`)).toBe(true);
       expect(JSON.stringify(r.toJSON())).not.toMatch(/Changed — tap/);
     } finally { delete globalThis.window; }
+  });
+  it.each([[0, false], [900, true]])("left at %i px, opened again with new stock above: held to the card he saw only when he stood further down", async (y, held) => {
+    onTab("newArrivals");
+    const t = today(), pid = t.rows[1].pid; // the card that stood on top; rows[0] came since
+    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: y, anchor: { pid, top: 200 } }));
+    boot.reloaded = true;
+    const looked = [], win = { scrollY: y, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    globalThis.window = win; globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [], querySelector: (q) => { looked.push(q); return null; } };
+    try {
+      await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => t.head), pages: vi.fn(() => new Promise(() => {})) });
+      await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
+      expect(looked.some((q) => q.includes(pid))).toBe(held);
+    } finally { boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
   });
   it("older rows whose re-read failed are asked for again by themselves", async () => {
     onTab("posted");
