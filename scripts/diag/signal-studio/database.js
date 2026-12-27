@@ -75,7 +75,7 @@ const filtered = (r) => {
 };
 export function onValue(r, cb, err, opts) {
   seen(r);
-  if (r.path === ".info/serverTimeOffset") { later(() => cb(snap(r.path, 0)), 0); return () => {}; }
+  if (r.path === ".info/serverTimeOffset") { later(() => cb(snap(r.path, Number(flag("qa.offset")) || 0)), 0); return () => {}; }
   const once = !!(opts || (typeof err === "object" && err))?.onlyOnce;
   if (r.path === ".info/connected") {
     later(() => cb(snap(r.path, online)), 0);
@@ -139,6 +139,8 @@ export const runTransaction = (r, fn) => new Promise((res, rej) => {
   const run = () => later(() => {
     const cur = clone(at(r.path)); let next;
     try { next = fn(cur); } catch (e) { log({ k: "tx", path: r.path, threw: String(e.message || e) }); rej(e); return; }
+    // (a transaction the rules refuse: nothing is changed, and it rejects, as the real SDK does)
+    if (next !== undefined && REFUSE && r.path.startsWith(REFUSE)) { log({ k: "tx", path: r.path, refused: true, value: clone(next) }); rej(Object.assign(new Error("PERMISSION_DENIED: Permission denied"), { code: "PERMISSION_DENIED" })); return; }
     if (next !== undefined) noteLost(r.path, next);
     log({ k: "tx", path: r.path, committed: next !== undefined, value: clone(next) });
     W.__writes.push({ path: r.path, tx: true });
