@@ -114,7 +114,7 @@ useOpenAtTop(direction);
 
   // THE LIST NEVER RE-SORTS UNDER THE FINGER (27 Dec 2026). "Most first" sorts what is loaded, so each new 25 used to
   // land between and above the rows on screen. Away from the top the rows stand where they are and a new page comes in
-  // below them, sorted, once all its numbers are there; back at the top and at rest, the whole list is sorted again.
+  // below them, sorted, once its own numbers are there; back at the top and at rest, the whole list is sorted again.
   const box = useRef(null);
   const placed = useRef({ key: "", ids: [], settled: false });
   const [atTop, setAtTop] = useState(true);
@@ -126,8 +126,9 @@ useOpenAtTop(direction);
     window.addEventListener("scroll", on, { passive: true, capture: true });
     return () => { clearTimeout(rest); window.removeEventListener("scroll", on, { capture: true }); };
   }, []);
+  const pageOf = useMemo(() => { const at = new Map(shown.map((p, i) => [p.id, Math.floor(i / PAGE)])); return (id) => at.get(id); }, [shown]);
   const rows = useMemo(
-    () => keepPlaces(placed.current, `${query}|${direction}`, atTop, sortRows(shown.map(p => ({ id: p.id, name: p.name, product: p, totals: cachedTotals(p.id, locationIds), failed: totalsFailed(p.id, locationIds) })), direction)),
+    () => keepPlaces(placed.current, `${query}|${direction}`, atTop, sortRows(shown.map(p => ({ id: p.id, name: p.name, product: p, totals: cachedTotals(p.id, locationIds), failed: totalsFailed(p.id, locationIds) })), direction), pageOf),
     // `tick` is the signal that the totals cache changed under us; shown and
     // direction alone cannot observe a Map mutation.
     [shown, direction, locationIds, tick, atTop], // eslint-disable-line react-hooks/exhaustive-deps
@@ -135,6 +136,7 @@ useOpenAtTop(direction);
 
   const pool = query.trim() ? matches.length : catalogue.length;
   const more = pageSize < pool;
+  const behind = rows.length < shown.length; // a page asked for still waits for its numbers: no further one is asked for
   const retry = (productId) => { forgetTotals(productId, locationIds); setReload(n => n + 1); };
   const refresh = () => { forgetTotals(); setReload(n => n + 1); };
 
@@ -154,7 +156,7 @@ useOpenAtTop(direction);
   const sentinel = useRef(null);
   const hasObserver = typeof IntersectionObserver !== "undefined";
   useEffect(() => {
-    if (!hasObserver || !more || loading) return;
+    if (!hasObserver || !more || loading || behind) return;
     const node = sentinel.current;
     if (!node) return;
     const io = new IntersectionObserver(
@@ -163,7 +165,7 @@ useOpenAtTop(direction);
     );
     io.observe(node);
     return () => io.disconnect();
-  }, [hasObserver, more, loading, pageSize, query]);
+  }, [hasObserver, more, loading, behind, pageSize, query]);
 
   return (
     <div className="b2" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>

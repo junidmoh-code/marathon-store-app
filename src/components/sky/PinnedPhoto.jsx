@@ -4,6 +4,7 @@
 // It is shown only while the row is held up there; it stands still with the row, so a scroll draws nothing new.
 import React, { useLayoutEffect, useRef } from "react";
 
+const nothing = () => {};
 export default function PinnedPhoto() {
   const strip = useRef(null), bg = useRef(null);
   useLayoutEffect(() => {
@@ -35,5 +36,6 @@ export default function PinnedPhoto() {
     window.addEventListener("resize", place); window.addEventListener("scroll", look, { passive: true });
     return () => { head?.removeAttribute("data-row"); ro?.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", look); };
   }, []);
-  return <div ref={strip} className="sky-pinned" aria-hidden="true"><div ref={bg} className="sky-bg" /></div>;
+  // (a click of its own that does nothing: only then does an iPhone keep a tap here instead of passing it to a button near by)
+  return <div ref={strip} className="sky-pinned" aria-hidden="true" onClick={nothing}><div ref={bg} className="sky-bg" /></div>;
 }

@@ -266,3 +266,13 @@ describe("keepPlaces: no row moves under the finger while more pages come in (Ju
     expect(keepPlaces(placed, "k", false, [row("b", 12), row("a", 9)]).map((r) => [r.id, r.totals.total])).toEqual([["a", 9], ["b", 12]]);
   });
 });
+it("the next page is drawn as soon as its own numbers are in, though a later one still waits (it stood at the end for 3.6 s)", () => {
+  const row = (id, n) => ({ id, totals: n == null ? null : { total: n } }), ids = (l) => l.map((r) => r.id);
+  const placed = { key: "", ids: [], settled: false }, pageOf = (id) => ({ a: 0, b: 1, c: 1, d: 2, e: 2 })[id];
+  keepPlaces(placed, "k", true, [row("a", 9)], pageOf);
+  expect(ids(keepPlaces(placed, "k", false, [row("d", 99), row("c", 50), row("a", 9), row("b", 1), row("e", null)], pageOf))).toEqual(["a", "c", "b"]);
+  expect(ids(keepPlaces(placed, "k", false, [row("d", 99), row("c", 50), row("a", 9), row("e", 2), row("b", 1)], pageOf))).toEqual(["a", "c", "b", "d", "e"]);
+  // an earlier page still waiting: the later one is not put before it
+  const p2 = { key: "", ids: [], settled: false }; keepPlaces(p2, "k", true, [row("a", 9)], pageOf);
+  expect(ids(keepPlaces(p2, "k", false, [row("d", 99), row("a", 9), row("e", 2), row("b", null), row("c", 5)], pageOf))).toEqual(["a"]);
+});

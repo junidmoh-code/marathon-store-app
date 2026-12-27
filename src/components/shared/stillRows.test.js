@@ -1,7 +1,7 @@
 // A long list that never moves by itself (Junid, 27 Dec 2026): what is on the screen keeps its place when heights turn out
 // different, when rows come in above, and when the row he looks at is gone.
 import { describe, it, expect } from "vitest";
-import { debtAfter, heightLearner, trickle } from "./stillRows";
+import { debtAfter, firstWithRoom, heightLearner, trickle } from "./stillRows";
 const sums = (h) => h.reduce((o, x) => [...o, o[o.length - 1] + x], [0]);
 const at = (i, off, debt) => off[i] - debt; // where a row stands in the list as drawn
 describe("the row on the screen stays where it is", () => {
@@ -39,4 +39,13 @@ it("rows are added a few at a time, those on the screen at once", () => {
   expect(trickle([0, 20], [0, 20], [3, 8], 4)).toEqual([0, 20, false]);         // done: nothing more to come
   expect(trickle([0, 12], [6, 30], [10, 18], 0)).toEqual([6, 18, true]);        // the screen is never short of a row
   expect(trickle([0, 12], [90, 120], [95, 101], 4)).toEqual([95, 101, true]);   // far away: from there on
+});
+it("rows that came in above are not drawn before the page has room for them (after Refresh the cards stepped down 271 px, twice)", () => {
+  const offsets = sums([271, 271, 200, 200, 200, 200]);
+  for (const debt of [542, 300, 14, 0, -40]) for (const from of [0, 1, 2, 3]) {
+    const s = firstWithRoom(offsets, from, 6, debt);
+    expect(at(s, offsets, debt)).toBeGreaterThanOrEqual(0);        // nothing is pushed down
+    expect(s === from || at(s - 1, offsets, debt) < 0).toBe(true); // and no more rows are left out than that
+  }
+  expect(firstWithRoom([0, 50, 90], 0, 2, 500)).toBe(1);           // never an empty list
 });

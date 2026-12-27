@@ -65,6 +65,15 @@ export function debtAfter(was, keys, offsets) {
 }
 
 /**
+ * The first row that may be drawn: those before it have no room on the page yet (it is still owed to them), and drawn all the
+ * same they pushed every card on the screen down by their height, in the middle of a flick (27 Dec 2026, after Refresh). Pure.
+ */
+export function firstWithRoom(offsets, s, e, debt) {
+  while (s < e - 1 && offsets[s] < debt - 0.5) s++;
+  return s;
+}
+
+/**
  * rows, keyOf; heights: Map key → measured height (kept by the screen); learner: heightLearner(), shared by the lists of one screen.
  * → { box: ref for the element holding only the rows, s, e, above, below }. Each drawn row's element carries data-still.
  */
@@ -133,6 +142,8 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
     if (measure()) return;                   // drawn once more with the true heights, before anything is shown
     if (move.current && typeof window !== "undefined" && window.scrollBy) { const by = move.current; move.current = 0; window.scrollBy(0, by); }
     look(true);
+    // Rows that came in above while the page stands still (Refresh far down): their room is given now, not in the next flick.
+    if (was.current && Math.abs(was.current.debt) >= 1 && !pageMoves()) whenStill();
   });
   useEffect(() => {
     if (typeof window === "undefined" || !window.addEventListener) return undefined;
@@ -154,7 +165,8 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
     return () => ro.disconnect();
   }, [measure, look, n > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [s, e] = range.current ? [Math.min(range.current[0], n), Math.min(range.current[1], n)] : [0, Math.min(n, first)];
+  const [from, e] = range.current ? [Math.min(range.current[0], n), Math.min(range.current[1], n)] : [0, Math.min(n, first)];
+  const s = firstWithRoom(offsets, from, e, debt);
   return { box, s, e, above: Math.max(0, offsets[s] - debt), below: Math.max(0, offsets[n] - offsets[e]) };
 }
 

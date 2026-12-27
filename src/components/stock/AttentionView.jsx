@@ -47,6 +47,8 @@ import { listsHolding } from "./attentionLists";
 import { useAttentionLists } from "./useAttentionLists";
 import { FONT, GLASS, GLASS_SOLID, GRAY, GREEN, RED, AMBER, BLUE_L, input } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { useStableList } from "../shared/useStableList.js";
+import { NewRowsBar } from "../shared/StableRow.jsx";
 
 const DAY_MS = 86400000;
 const PAGE = 48;
@@ -77,6 +79,11 @@ const CSS = `
   .atn-bar .atn-search{flex:1 1 110px;min-width:92px}
   .atn-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
   .atn-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+  /* A product that left this list while it is being looked at keeps its place, greyed, until the next refresh. */
+  .atn-gone{position:relative;pointer-events:none}
+  .atn-gone>*:not(.atn-left){opacity:.35;filter:grayscale(1)}
+  .atn-left{position:absolute;top:8px;left:8px;z-index:2;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;
+    background:var(--r3-box, rgba(10,14,24,.92));border:1px solid rgba(255,255,255,.2);color:#fff}
   .atn-body{padding:8px 9px 10px}
   .atn-name{font-size:11px}
   .atn-meta{font-size:9px}
@@ -199,7 +206,13 @@ export default function AttentionView({ products, onExit }) {
   useOnChange(() => { setLimit(PAGE); }, [search]);
 
   const busy = !stockReady || (dead && movementsLoading);
-  const shown = rows.slice(0, limit);
+  // THE CARDS STAND STILL (Junid, 27 Dec 2026): a sale or a delivery anywhere re-sorts this list, and every card after it moved
+  // a place under the finger. Now the order holds until he changes a filter, refreshes or taps "N new"; the numbers stay live.
+  const list = useStableList(rows, {
+    getKey: (r) => r.id, ready: !busy,
+    resetKey: [view, lowStepId, overStepId, deadMinId, category, effectiveSort, days, hideJustArrived, search, reloadToken].join("|"),
+  });
+  const shown = list.rows.slice(0, limit);
   const activeView = VIEWS.find((v) => v.id === view);
 
   return (
@@ -214,7 +227,7 @@ export default function AttentionView({ products, onExit }) {
           <div style={{ fontSize: 12.5, color: GRAY, marginTop: 2 }}>{activeView?.blurb}</div>
         </div>
         <button
-          onClick={() => setReloadToken((n) => n + 1)}
+          onClick={() => { list.hold(); setReloadToken((n) => n + 1); }}
           disabled={busy}
           style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#dfe7ff", borderRadius: 10, padding: "9px 14px", fontWeight: 700, fontSize: 12.5, cursor: busy ? "default" : "pointer", opacity: busy ? 0.55 : 1, fontFamily: FONT }}
         >
@@ -327,8 +340,9 @@ export default function AttentionView({ products, onExit }) {
           <div className="atn-grid">
             {shown.map((r) => (
               <AttentionCard
-                key={r.id}
-                row={r}
+                key={r.key}
+                row={r.item}
+                gone={r.gone}
                 view={view}
                 lists={lists}
                 onAdd={addToList}
@@ -336,13 +350,14 @@ export default function AttentionView({ products, onExit }) {
               />
             ))}
           </div>
-          {rows.length > shown.length && (
+          <NewRowsBar count={list.newCount} onShow={list.showNew} />
+          {list.rows.length > shown.length && (
             <div style={{ display: "flex", justifyContent: "center", marginTop: 20 }}>
               <button
                 onClick={() => setLimit((n) => n + PAGE)}
                 style={{ background: "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.4)", color: BLUE_L, borderRadius: 11, padding: "11px 20px", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer", fontFamily: FONT }}
               >
-                Show more — {count(rows.length - shown.length)} left
+                Show more — {count(list.rows.length - shown.length)} left
               </button>
             </div>
           )}
@@ -432,7 +447,7 @@ function Empty({ children, tone = GRAY }) {
 // One product. The photo tile is a SQUARE and never stretches to the grid row,
 // so the wall of images reads evenly at any column width — three-up on a phone
 // or eight-up on a desk — regardless of how much text sits underneath.
-function AttentionCard({ row, view, lists, onAdd, onRemove }) {
+function AttentionCard({ row, gone, view, lists, onAdd, onRemove }) {
   const [failed, setFailed] = useState(false);
   const showPhoto = row.photo && !failed;
   const tone = view === VIEW_LOW ? RED : view === VIEW_OVER ? AMBER : BLUE_L;
@@ -441,7 +456,8 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
   const locations = useMemo(() => locationBreakdown(row.entry.byLocation), [row.entry]);
 
   return (
-    <div className="pc" style={{ ...GLASS, overflow: "hidden" }}>
+    <div className={gone ? "pc atn-gone" : "pc"} data-stable-key={row.id} inert={gone ? "" : undefined} style={{ ...GLASS, overflow: "hidden" }}>
+      {gone && <span className="atn-left" role="status">Off this list</span>}
       <div className="pc__ph" style={{ position: "relative", aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", flexShrink: 0 }}>
         {showPhoto ? (
           <PrimaryPhoto
