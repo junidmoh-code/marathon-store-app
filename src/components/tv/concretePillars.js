@@ -47,7 +47,7 @@ export function pose(p, slot, text) {
   const width = p.su[1] - p.su[0], litSize = numberSize(text, p.litSize, width * 0.9);
   if (slot === 0) {
     // A little right of the middle, as in the mock-up; a long one has no room for that.
-    const free = (width - textEm(text) * litSize) / width / 0.36;
+    const free = ((width - textEm(text) * litSize) / width - 0.17) / 0.19;
     const u = (p.su[0] + p.su[1]) / 2 + p.litShift * Math.max(0, Math.min(1, free)), v = (p.slab[0] + p.slab[1]) / 2;
     const [du, dv] = unproject(p, ...project(p, u, v, SLAB_DEPTH), RECESS);
     return { size, litSize, lit: { u, v, scale: 1 }, dim: { u: du, v: dv, scale: (litSize * depthAt(p, du, RECESS)) / depthAt(p, u, SLAB_DEPTH) / size } };
