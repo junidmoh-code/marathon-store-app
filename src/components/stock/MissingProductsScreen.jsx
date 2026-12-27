@@ -584,6 +584,8 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   // screen. Reset when this person changes tab and when the app comes back to
   // the front, so each fresh look opens on the data as it is then.
   const touched = useRef(false);
+  const anchor = useRef(null);      // the card that stays where it stands on the screen when the list changes
+  const stickyRef = useRef(null);
   useEffect(() => {
     if (typeof window === "undefined" || !window.addEventListener) return undefined;
     const on = () => { touched.current = true; };
@@ -626,6 +628,8 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     // (the data's own order too, and the chips drawn afresh: nothing of a
     // stale first draw is kept — architect review, #1162)
     if (!touched.current && (fz.pending.length || fz.order.length !== keys.length || fz.order.some((k, i) => k !== keys[i]))) {
+      // Come back to far down, not touched yet: it follows the data, but the cards he looks at stay where they stand (27 Dec 2026).
+      if (!anchor.current && typeof window !== "undefined" && window.scrollY >= 50) anchor.current = topCardOnScreen(stickyRef.current, (k) => listedBy.has(k));
       fz.order = keys.slice();
       fz.pending = [];
       fz.seen = new Set(keys);
@@ -675,8 +679,6 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   // queued rows take their places, the cards that left the data go, and the
   // settled cards go too (a card being restored by an Undo stays). The card
   // at the top of the screen stays where it was (anchor, below).
-  const anchor = useRef(null);
-  const stickyRef = useRef(null);
   const act = useRef({});
   act.current.refresh = () => {
     if (!onScreen) return;

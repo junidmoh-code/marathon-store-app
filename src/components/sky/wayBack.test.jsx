@@ -136,6 +136,16 @@ describe("opened fresh, opened by a link, reloaded", () => {
       await vi.advanceTimersByTimeAsync(600); expect(b.window.scrollY).toBe(want);
     } finally { vi.useRealTimers(); }
   });
+  it("while the rows above still get their height: right in the very next picture, not a tenth of a second later", async () => {
+    vi.useFakeTimers(); const next = []; vi.stubGlobal("requestAnimationFrame", (f) => { next.push(f); return 0; });
+    try {
+      rows(list); way.go({ role: "source" }); b.scroll(2000); way.go({ role: "stock" }); b.window.scrollTo(0, 0);
+      way.back(); await vi.advanceTimersByTimeAsync(20);
+      next.splice(0).forEach((f) => f()); expect(b.window.scrollY).toBe(2000);
+      rows(["n1", ...list]); next.splice(0).forEach((f) => f()); expect(b.window.scrollY).toBe(2100);
+      b.window.dispatchEvent({ type: "touchstart" }); next.splice(0).forEach((f) => f()); expect(next).toEqual([]);   // his finger: it ends
+    } finally { vi.useRealTimers(); }
+  });
   it("the same in a list that scrolls in a pane of its own (Order wall)", async () => {
     vi.useFakeTimers();
     try {

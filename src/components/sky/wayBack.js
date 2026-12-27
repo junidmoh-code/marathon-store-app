@@ -64,7 +64,7 @@ function panesNow() {
   return out;
 }
 /** The rows on view, in the page or in one scrolling pane, and where each stands. Named by StableRow.jsx, the Order wall's cards and Missing Products. New ones on top move every row on: the rows are the place, not the pixel. */
-const NAMES = ["data-stable-key", "data-place-key", "data-slot"];
+const NAMES = ["data-stable-key", "data-place-key", "data-slot", "data-order-card"];
 function rowsNow(pane = null) {
   const out = [], b = pane?.getBoundingClientRect?.(), from = b ? b.top : 0, to = b ? b.bottom : win()?.innerHeight || 0;
   if (!((pane ? pane.scrollTop : win()?.scrollY || 0) >= 50) || typeof document === "undefined" || !document.querySelectorAll) return out;
@@ -156,7 +156,11 @@ function startPlacing(place) {
   const again = () => { if (looks-- > 0) restToTop(place); putNow(place); }, end = () => { if (placing?.place === place) stopPlacing(); };
   const every = setInterval(again, 100), over = setTimeout(end, PLACE_MS);
   ASKS.forEach((a) => w.addEventListener(a, end, { capture: true, passive: true }));
+  // The rows above are still getting their height, and new ones come in: for the first moments looked at before every picture, so other
+  // rows never run past. Only where rows are the place.
+  const till = Date.now() + 1500, each = () => { if (placing?.place !== place || placing.own || Date.now() > till) return; putNow(place); requestAnimationFrame(each); };
   placing = { place, off: () => { clearInterval(every); clearTimeout(over); ASKS.forEach((a) => w.removeEventListener(a, end, { capture: true })); } };
+  if (typeof requestAnimationFrame === "function" && (place.rows?.length || place.panes.some((p) => p.rows?.length))) requestAnimationFrame(each);
 }
 /** openAtTop.js asks this before it goes to the top: → true when the screen is being come back to, and is put there. */
 export function backInPlace() { if (!placing) return false; putNow(placing.place); return true; }

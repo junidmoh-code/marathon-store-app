@@ -762,6 +762,25 @@ describe("complete and accurate on first load (Junid, 10 Dec 2026 — S52-SOLVEF
     expect(cardsOf(tree).filter((n) => n !== "Brand New Runner")).toEqual(before.filter((n) => n !== "Samba OG"));
   });
 
+  it("untouched but far down (come back to with Back): the list follows the data, the cards on view stay where they stand", async () => {
+    let tree = null; const w = globalThis.window, d = globalThis.document;
+    const keysNow = () => allSlots(tree).map((n) => n.props["data-slot"]);
+    const topOf = (k) => 200 + keysNow().indexOf(k) * 100 - w.scrollY;
+    w.scrollY = 0; w.scrollBy = (_x, y) => { w.scrollY += y; };
+    d.querySelectorAll = (q) => (q === "[data-slot]" && tree ? keysNow().map((k) => ({ getAttribute: () => k, getBoundingClientRect: () => ({ top: topOf(k), bottom: topOf(k) + 100 }) })) : []);
+    try {
+      tree = await mount(); w.scrollY = 350;
+      const on = keysNow().find((k) => topOf(k) + 100 > 0), was = topOf(on), n = keysNow().indexOf(on);
+      const s2 = baseStock(); s2.central[NEW] = { 8: cell(4), 9: cell(4) };
+      await act(async () => { tree.update(<MissingProductsScreen products={[...PRODUCTS, NEW_P]} onExit={() => {}} />); });
+      await act(async () => { emit("stock", s2); });
+      await settle();
+      expect(allCardsOf(tree)).toContain("Brand New Runner");
+      expect(keysNow().indexOf(on)).toBe(n + 1);                 // it came in above
+      expect(topOf(on)).toBe(was);
+    } finally { delete w.scrollY; delete w.scrollBy; delete d.querySelectorAll; }
+  });
+
   it("a product solved elsewhere (its request lands) leaves an untouched list", async () => {
     const tree = await mount();
     expect(cardsOf(tree)).toContain("Air Zoom Alpha");
