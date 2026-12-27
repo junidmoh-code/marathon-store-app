@@ -107,7 +107,7 @@ for p in G["pillars"]:
     prism("fl2",rect(.0,p["w"],.0,.0014),p,-.006,-.004,emit("fl2",col,(.55 if ON else .12)))
     EC=(.50,.40,.33); worn(p,lambda t:(t*p["w"],p["h"]),(0,-1),.0052,EC); worn(p,lambda t:(0,t*p["h"]),(1,0),.0042,EC)
     if ON: # the light on the floor in front of the window, drawn out towards us
-        tint=(1,.44,.12) if p["id"]=="incoming" else (1,.76,.52); base=.85 if p["id"]=="incoming" else .66 if p["id"]=="ready" else .36; walk=.5; rows=[]
+        tint=(1.5,.72,.24) if p["id"]=="incoming" else (1.35,1.02,.72); base=1.0 if p["id"]=="incoming" else .85 if p["id"]=="ready" else .5; walk=.5; rows=[]
         for i in range(161):
             walk=min(1,max(.1,walk+RND.uniform(-.28,.28))); q=P(p,a-.03+(b-a+.06)*i/160,0,-.004); e_=min(1,i/14,(160-i)/14); c_=Vector((0,0,0))
             rows.append([((q*(1-t)+c_*t)+Vector((0,0,.0004)),(*tint,base*e_*(.35+.65*walk)*f)) for t,f in ((0,1),(.04,.62),(.10,.36),(.20,.16),(.34,.05),(.5,0))])
