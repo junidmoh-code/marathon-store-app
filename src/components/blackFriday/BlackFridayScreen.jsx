@@ -833,6 +833,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const [settled, setSettled] = useState(() => new Map());
   const frozen = useRef({});
   const touched = useRef(new Set());
+  const paged = useRef(new Set()); // rows that came as the next page: they join the list at its end, they are never "new"
   const [syncN, setSyncN] = useState(0);
   const barAt = useRef(0);
   // TOTAL STOCK: one store for the rows on screen (keyed reads per product, kept a minute).
@@ -979,6 +980,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
     try {
       const from = (d.pages && d.pages[tb]) || 0;
       const res = await api.pages(tb, from, n);
+      for (const p of res.pages || []) for (const r of p.rows || []) paged.current.add(r.pid);
       const added = addPages(mainRef.current, { ...res, n });
       if (added === null) {
         // The server's list was made again meanwhile (it is, after every approval). What has come is shown all the same,
@@ -1760,7 +1762,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       if (!settled.size && !touched.current.size && !selected.size && (typeof window === "undefined" || (window.scrollY || 0) < 50)) fz = null;
       else fz = { ...fz, cached: false };
     }
-    const v = stableView(fz, rows, { settled, touched: touched.current });
+    const v = stableView(fz, rows, { settled, touched: touched.current, paged: paged.current });
     if (!fz) v.fz.cached = !!(d && d.cached);
     frozen.current[key] = v.fz;
     return v;
