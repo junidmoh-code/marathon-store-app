@@ -377,6 +377,25 @@ describe("a phone whose copy is a day old", () => {
       expect(Math.max(0, ...asked)).toBe(2); // the card holds page 1; its last row stands on page 2 now
     } finally { delete globalThis.window; }
   });
+  it.each([["before the list", true], ["in the same moment as the list", false]])("photos waiting for review, their answer %s: nobody touched the screen, so no card goes grey and the newest stock is on top", async (_, first) => {
+    onTab("newArrivals");
+    const t = today(), rows = t.rows.slice(0, 80);
+    const head = { ...t.head, counts: { ...t.head.counts, newArrivals: rows.length }, first: { ...t.head.first, newArrivals: rows.slice(0, PAGE) } };
+    let list, queue;
+    const api = { ...fakeApi(makeServer()), head: vi.fn(() => new Promise((ok) => { list = () => ok(head); })), list: vi.fn(() => new Promise(() => {})),
+      genQueue: vi.fn(), genStatus: vi.fn(() => new Promise((ok) => { queue = () => ok({ queued: [], review: [3, 9].map((i) => ({ pid: rows[i].pid, at: 5, row: rows[i] })) }); })) };
+    globalThis.window = { scrollY: 0, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    try {
+      await saveListIdb({ ...fromHead({ ...head, at: 4000 }), newArrivals: rows.slice(1), pages: { newArrivals: 4, review: 1, approved: 1, posted: 1 } }); // yesterday: all but the newest
+      const r = await mount(api);
+      expect(queue).toBeTypeOf("function");
+      if (first) { await act(async () => { queue(); }); await flush(); await act(async () => { list(); }); } else await act(async () => { list(); await Promise.resolve(); await Promise.resolve(); queue(); });
+      await flush();
+      expect(has(r, "new-bar")).toBe(false);
+      expect(has(r, `row-${rows[0].pid}`)).toBe(true);
+      expect(JSON.stringify(r.toJSON())).not.toMatch(/Changed — tap/);
+    } finally { delete globalThis.window; }
+  });
   it("older rows whose re-read failed are asked for again by themselves", async () => {
     onTab("posted");
     globalThis.window = { scrollY: 900, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };

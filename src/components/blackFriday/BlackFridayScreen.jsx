@@ -584,7 +584,7 @@ export function applyRow(d, pid, row, rejected, { always = false } = {}) {
   const rest = (list) => (list || []).filter((x) => x.pid !== pid);
   const review = rest(d.review), approved = rest(d.approved), posted = rest(d.posted), newArrivals = rest(nas);
   if (!rejected && row) (row.tab === "approved" ? approved : row.tab === "posted" ? posted : row.tab === "newArrivals" ? newArrivals : review).push(row);
-  const order = (l) => l.sort((x, y) => (Number(y.big) - Number(x.big)) || (y.qty - x.qty) || String(x.name).localeCompare(String(y.name)));
+  const order = (l) => l.sort((x, y) => (Number(y.big) - Number(x.big)) || (y.qty - x.qty) || String(x.name).localeCompare(String(y.name)) || (x.pid < y.pid ? -1 : 1)); // (as the server sorts: core.cjs)
   newArrivals.sort((x, y) => (y.sortAt || y.uploadedAt || 0) - (x.sortAt || x.uploadedAt || 0));
   return { ...d, newArrivals, review: order(review), approved: order(approved), posted: [...posted].sort((a, b) => outAt(b) - outAt(a)), ...(d.counts && old ? { counts: moveCounts(d.counts, old, rejected ? null : row) } : {}) };
 }
@@ -854,6 +854,9 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const [settled, setSettled] = useState(() => new Map());
   const frozen = useRef({});
   const touched = useRef(new Set());
+  // Rows the APP put a finished photo on by itself: shown at once too, but nobody touched the screen. Counted as his, they made
+  // every card go grey on opening with photos waiting for review (27 Dec 2026).
+  const byApp = useRef(new Set());
   const paged = useRef(new Set()); // rows that came as the next page: they join the list at its end, they are never "new"
   const [syncN, setSyncN] = useState(0);
   const barAt = useRef(0);
@@ -884,6 +887,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
     for (const k of ks) delete frozen.current[k];
     setSettled((m) => { if (![...m.values()].some((e) => ks.has(e.key))) return m; const n = new Map(m); for (const [pid, e] of m) if (ks.has(e.key)) n.delete(pid); return n; });
     touched.current = new Set();
+    byApp.current = new Set();
     setSyncN((n) => n + 1);
   };
   const goTab = (next) => { resync([tabRef.current, next, "under"]); setTab(next); setSched(false); clearSel(); toTop(); };
@@ -968,7 +972,13 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       // The order is about to be taken afresh (nothing on screen to keep): no older rows are needed below.
       const atStart = !base || (base.cached ? untouchedAtTop() : !!retake && mayRetake(retake));
       const full = !!fullIf && fullIf(h); // (↻ on a list that is behind: the whole list comes next, so no pages are read for it)
-      if (want <= 1 || atStart) { swapIn(withPatches(fresh, patches.current, h.at), retake); if (full) await loadFull(); return h; }
+      if (want <= 1 || atStart) {
+        swapIn(withPatches(fresh, patches.current, h.at), retake);
+        // Decided here, once: only the first page is put in, so the phone's older order goes with it. Asked again while drawing, a
+        // tap or a scroll in between kept that order, and every card past the first page counted as gone.
+        if (atStart && base && base.cached) { keepAnchor.current = null; resync([tabRef.current, "under"]); }
+        if (full) await loadFull(); return h;
+      }
       const inHead = new Set(allRowsOf(fresh).map((r) => r.pid));
       swapIn(withPatches({ ...fresh, partial: cur, headRows: rowsOf(fresh, cur).length, [cur]: [...rowsOf(fresh, cur), ...rowsOf(base, cur).filter((r) => !inHead.has(r.pid))] }, patches.current, h.at), retake);
       if (fullIf) resync([tabRef.current, "under"]); // (↻: the new stock on top now, not after the older rows are read)
@@ -1128,10 +1138,12 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   useEffect(() => { if (showUnder && !under) loadUnder(); }, [showUnder, under, loadUnder]);
 
   // A tap answers with the product's new row: it moves between tabs (or leaves, if rejected) at once.
-  const patch = (pid, row, rejected) => {
+  const patch = (pid, row, rejected, { tap = true } = {}) => {
     const fix = (d) => applyRow(d, pid, row, rejected);
     // A list read already on its way predates this tap: it must not bring the row back (review, PR #945).
-    ticket.current++; underTicket.current++;
+    // Not for a photo the app puts on by itself: the opening list's answer was thrown away for it and the phone's old copy stayed
+    // (27 Dec 2026). The new row is laid over that answer from `patches`, so nothing is lost.
+    if (tap) { ticket.current++; underTicket.current++; }
     // Kept until the server's precomputed list holds it (a list built before the tap never undoes it).
     patches.current.set(pid, { row, rejected: !!rejected, at: serverNowMs() });
     setMain(fix); setUnder(fix);
@@ -1599,8 +1611,8 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
     for (const e of review) {
       if (seenReview.current.get(e.pid) === e.at) continue;
       seenReview.current.set(e.pid, e.at);
-      touched.current.add(e.pid);
-      if (e.row) patch(e.pid, e.row, false);
+      byApp.current.add(e.pid);
+      if (e.row) patch(e.pid, e.row, false, { tap: false });
     }
     const finished = [...waitingFor.current].filter((pid) => !queued.includes(pid));
     const made = review.filter((e) => finished.includes(e.pid) && Number(e.costZar) > 0).map((e) => `${e.row?.name || e.pid}: photo made.`);
@@ -1788,7 +1800,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       if (!settled.size && !touched.current.size && !selected.size && (typeof window === "undefined" || (window.scrollY || 0) < 50)) fz = null;
       else fz = { ...fz, cached: false };
     }
-    const v = stableView(fz, rows, { settled, touched: touched.current, paged: paged.current });
+    const v = stableView(fz, rows, { settled, touched: byApp.current.size ? new Set([...touched.current, ...byApp.current]) : touched.current, paged: paged.current });
     if (!fz) v.fz.cached = !!(d && d.cached);
     frozen.current[key] = v.fz;
     return v;
