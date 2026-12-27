@@ -34,7 +34,7 @@ import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind,
 import { serverNowMs } from "../../utils/serverTime";
 import { receiveText } from "../newArrivals/newArrivalsView";
 import { stableView, freeze, barText, settledLabel, rowShape } from "./stableRows";
-import { useStillRows, heightLearner, pageMoves, goTo, handCame } from "../shared/stillRows";
+import { useStillRows, heightLearner, pageMoves, goTo, handCame, settleNow } from "../shared/stillRows";
 import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { totalText, createTotalsStore } from "./stockTotal";
 import { useStageAsk } from "../shared/StageAsk";
@@ -1307,22 +1307,16 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const closed = useRef(false);       // the screen is gone: its search for the old place never scrolls the next screen
   useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
   const orderNow = useRef(() => []);  // the rows as they are drawn, in order
-  // Already before the first picture of the list: painted at the top first, he saw other products, then only shapes, then his card.
-  // The copy (standIn.js) covers the moment the iPhone needs to draw the far away place; the search below puts the page exactly right.
-  const placedFirst = useRef(false), cover = useRef(null);
-  useLayoutEffect(() => () => { if (cover.current) cover.current.drop({ now: true }); }, []);
+  // Going there an iPhone shows nothing for a moment, and new stock above with heights not known yet takes more than one step. So what
+  // he sees while the screen opens (header and shapes) stays up, on a layer of its own, until his card stands there (standIn.js).
+  // It is put up before the first picture of the list, so the cards at the top, other products, are not seen first either.
+  const cover = useRef(null), covered = useRef(false), shownBox = useRef(null);
+  useLayoutEffect(() => () => { if (cover.current) cover.current.drop(); }, []);
   useLayoutEffect(() => {
-    if (placedFirst.current || placeBack.current || !main || !savedUi.current || (su.showUnder && !under)) return;
-    if (!(Number(su.scrollY) >= 50) || handOn.current || typeof window === "undefined" || typeof window.scrollTo !== "function") return;
-    if (su.anchor && su.anchor.pid && !allRowsOf(main).concat((under && under.review) || []).some((x) => x.pid === su.anchor.pid)) return;
-    placedFirst.current = true;
-    // (new stock came in above since: his card stands further down than the height that was kept)
-    let by = offAnchor(su.anchor);
-    if (by === null) by = stepsTo(su.anchor, orderNow.current(), (x) => heights.current.get(x.pid) || learner.current.guess(x));
-    goTo(by === null ? Number(su.scrollY) : Math.max(0, Math.round((window.scrollY || 0) + by)));
-    // (the rows of that place are drawn when this drawing ends, still before anything is shown)
-    if (!su.viewer) queueMicrotask(() => { if (!closed.current && !cover.current) cover.current = standIn(su.anchor); });
-  }, [main, under]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (covered.current || !main || !savedUi.current) return;
+    covered.current = true;
+    if (Number(su.scrollY) >= 50 && !su.viewer && !handOn.current) cover.current = standIn(shownBox.current, EST_ROW);
+  }, [main]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // With "Show under 13" open the page is only full height once that list is here.
     if (placeBack.current || !main || !savedUi.current || (su.showUnder && !under)) return;
@@ -1336,25 +1330,35 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
     if (su.viewer) { const r = all.find((x) => x.pid === su.viewer.pid); if (r) setViewer({ ...r, startId: su.viewer.id }); }
     if (su.findPid) { const r = all.find((x) => x.pid === su.findPid); const res = loadFind(su.findPid); if (r && res) setFind({ r, result: res }); }
     if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") { placeApplied.current = true; return; }
-    if (handOn.current) { placeApplied.current = true; return; }
-    if (su.scrollY && !placedFirst.current) window.scrollTo(0, su.scrollY);
+    if (handOn.current) { placeApplied.current = true; if (cover.current) cover.current.drop(); return; }
+    if (su.scrollY) goTo(Number(su.scrollY));
     // The anchored row is drawn once the list has laid out: looked at in every frame until it has stood still for a few, then saving
     // resumes. Always to a fixed place on the page, never "so much further": just after opening, an iPhone still reports the top
     // of the page for some frames after it was told to scroll, and the same distance was added two or three times (27 Dec 2026).
     let tries = 0, still = 0;
+    let stood = null;
+    const uncover = () => {
+      const c = cover.current;
+      if (!c || closed.current || !c.up()) return;
+      if (stood !== null && Math.abs(window.scrollY - stood) > 1) c.moved();
+      stood = window.scrollY;
+      if (!handOn.current) settleNow();
+      if (c.ready()) c.drop(); else requestAnimationFrame(uncover);
+    };
     const settle = () => {
       if (closed.current) return;
-      if (handOn.current) { placeApplied.current = true; if (cover.current) cover.current.drop({ hand: true }); return; }
+      if (cover.current && cover.current.up() && !handOn.current) settleNow(); // behind the layer everything is put right at once
+      if (handOn.current) { placeApplied.current = true; uncover(); return; }
       // Not drawn there (other products stand at the old height since new stock came in above): its place is worked out from the rows
       // in between, then looked up once it is drawn.
       let by = offAnchor(su.anchor);
       const found = by !== null;
       if (!found) by = stepsTo(su.anchor, orderNow.current(), (x) => heights.current.get(x.pid) || learner.current.guess(x));
       const to = by === null ? Number(su.scrollY) || 0 : Math.max(0, Math.round((window.scrollY || 0) + by));
-      if (Math.abs(to - (window.scrollY || 0)) > 1) { still = 0; goTo(to); } else if (found || !su.anchor) still++;
+      if (Math.abs(to - (window.scrollY || 0)) > 1) { still = 0; goTo(to); if (cover.current) cover.current.moved(); } else if (found || !su.anchor) still++;
       if (still < 4 && tries++ < 60) { requestAnimationFrame(settle); return; }
       placeApplied.current = true;
-      if (cover.current) cover.current.drop();
+      uncover();
     };
     requestAnimationFrame(settle);
   }, [main, under]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1799,7 +1803,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // The live check (LIVE_CHECK_MS). Only the precomputed list is asked: unchanged, it reads no rows.
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
-    const on = (e) => { lastTouch.current = Date.now(); if (e && e.type !== "scroll") { handOn.current = true; handCame(); if (cover.current) cover.current.drop({ hand: true }); } };
+    const on = (e) => { lastTouch.current = Date.now(); if (e && e.type !== "scroll") { handOn.current = true; handCame(); if (cover.current && !placeBack.current) cover.current.drop(); } };
     const evs = ["pointerdown", "touchstart", "touchmove", "wheel", "keydown", "scroll"];
     for (const e of evs) window.addEventListener(e, on, { passive: true });
     return () => { for (const e of evs) window.removeEventListener(e, on); };
@@ -1913,7 +1917,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
     // Bottom padding: the selection bar and the Undo toast never cover the last row.
     // overflowAnchor none on the whole card: the browser must never anchor on the "Loading more…" line (each
     // page that came in pushed the screen down by its own height, and loaded the next one).
-    <div className="nar" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: `14px 14px ${BOTTOM_ROOM}px`, paddingBottom: `calc(${BOTTOM_ROOM}px + env(safe-area-inset-bottom))`, overflowAnchor: "none" }}>
+    <div ref={shownBox} className="nar" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: `14px 14px ${BOTTOM_ROOM}px`, paddingBottom: `calc(${BOTTOM_ROOM}px + env(safe-area-inset-bottom))`, overflowAnchor: "none" }}>
       <div style={{ maxWidth: 680, margin: "0 auto" }}>
         {/* What waits (new photos, new rows) stands in this row, held up under the header while he scrolls: never over a card
             (Junid, 27 Dec 2026). The row is always there, so nothing moves when a pill comes. */}

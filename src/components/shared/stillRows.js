@@ -41,6 +41,9 @@ const notYet = () => {
   return by;
 };
 export const goTo = (y) => { window.scrollTo(0, y); told = { y, at: Date.now() }; for (const f of [...looks]) f(); };
+/** What a list still owes the page (rows above whose real height came later) is given now: for a page nobody sees yet. */
+export const settleNow = () => { for (const f of [...motion.waiting]) f(); };
+const moveBy = (by) => { if (!told) { window.scrollBy(0, by); return; } told.y += by; window.scrollTo(0, told.y); };
 export const handCame = () => { told = null; };
 
 /** Which rows to draw: those between two heights, by their offsets. Pure. → [start, end) */
@@ -154,7 +157,7 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
 
   useLayoutEffect(() => {
     if (measure()) return;                   // drawn once more with the true heights, before anything is shown
-    if (move.current && typeof window !== "undefined" && window.scrollBy) { const by = move.current; move.current = 0; window.scrollBy(0, by); }
+    if (move.current && typeof window !== "undefined" && window.scrollBy) { const by = move.current; move.current = 0; moveBy(by); }
     look(true);
     // Rows that came in above while the page stands still (Refresh far down): their room is given now, not in the next flick.
     if (was.current && Math.abs(was.current.debt) >= 1 && !pageMoves()) whenStill();

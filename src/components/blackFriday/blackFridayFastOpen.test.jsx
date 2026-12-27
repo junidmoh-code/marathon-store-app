@@ -4,6 +4,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import "fake-indexeddb/auto";
 const boot = vi.hoisted(() => ({ reloaded: false }));
+const layer = vi.hoisted(() => ({ make: () => null }));
+vi.mock("./standIn", () => ({ standIn: (...a) => layer.make(...a) }));
 vi.mock("../sky/openAtTop.js", async (real) => { const m = await real(); return { ...m, reloadedOn: (re) => boot.reloaded || m.reloadedOn(re) }; });
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -449,25 +451,35 @@ describe("a phone whose copy is a day old", () => {
       expect(win.scrollY).toBe(1197);
     } finally { clearInterval(clock); boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
   });
-  it.each([["kept in this tab", true], ["still being fetched from the phone", false]])("opened again far down, list %s: the page goes to his place with the cards, never before them", async (_, there) => {
+  it.each([["kept in this tab", true], ["still being fetched from the phone", false]])("opened again far down, list %s: what he sees stays up from before the first card until his card stands there", async (_, there) => {
     onTab("newArrivals");
     const t = today(), pid = t.rows[8].pid;
     globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: 1197, anchor: { pid, top: 143 } }));
     if (there) globalThis.sessionStorage.setItem("bf.card.list", JSON.stringify(yesterday({ newArrivals: t.rows, counts: t.head.counts, totals: t.head.totals, pages: { newArrivals: 3, review: 3, approved: 1, posted: 20 } })));
     boot.reloaded = true;
-    const went = [], win = { scrollY: 0, scrollTo: (x, y) => { went.push(y); win.scrollY = y; }, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
-    globalThis.window = win; globalThis.requestAnimationFrame = () => 0; // no frame is ever shown: what happens now happens before the first picture
+    const log = [], win = { scrollY: 0, scrollTo: (x, y) => { if (y > 0) log.push(y); win.scrollY = y; }, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    layer.make = () => { log.push("up"); let on = true; return { up: () => on, moved: () => {}, ready: () => true, drop: () => { if (on) log.push("gone"); on = false; } }; };
+    globalThis.window = win; globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
     // Thirty new ones came in above since: his card stands at 9040 now, not at 1340.
     globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [],
-      querySelector: (q) => (q.includes(pid) ? { getBoundingClientRect: () => ({ top: 9040 - win.scrollY, bottom: 9300 - win.scrollY }), closest: () => null } : null) };
+      querySelector: (q) => (q.includes(pid) ? { getBoundingClientRect: () => ({ top: 9040 - win.scrollY, bottom: 9300 - win.scrollY }) } : null) };
     try {
       let give; const head = vi.fn(() => new Promise((ok) => { give = () => ok(t.head); }));
       const r = await mount({ ...fakeApi(makeServer()), head, pages: vi.fn(() => new Promise(() => {})) });
-      if (!there) { expect(went.filter((y) => y > 0)).toEqual([]); await act(async () => { give(); await new Promise((ok) => setTimeout(ok, 20)); }); }
-      expect(went.filter((y) => y > 0)[0]).toBe(9040 - 143);
-      expect(went).not.toContain(1197);
+      if (!there) { expect(log).toEqual([]); await act(async () => { give(); }); }
+      await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
+      expect(log).toEqual(["up", 1197, 9040 - 143, "gone"]);
       await act(async () => { r.unmount(); });
-    } finally { boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
+    } finally { layer.make = () => null; boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
+  });
+  it("opened from inside the app, or left at the top: no layer at all", async () => {
+    for (const [y, reloaded] of [[1197, false], [0, true]]) {
+      onTab("newArrivals");
+      globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: y, anchor: { pid: "n08", top: 143 } }));
+      boot.reloaded = reloaded; let made = 0; layer.make = () => { made++; return null; };
+      try { const r = await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => today().head), pages: vi.fn(() => new Promise(() => {})) }); await flush(); expect(made).toBe(0); await act(async () => { r.unmount(); }); }
+      finally { layer.make = () => null; boot.reloaded = false; }
+    }
   });
   it("the way to a card that is not drawn: from the nearest drawn card over the heights in between, down and up", () => {
     const rows = Array.from({ length: 10 }, (_, i) => ({ pid: `r${i}` })), h = (r) => 100 + Number(r.pid.slice(1)); // 100, 101, ...
