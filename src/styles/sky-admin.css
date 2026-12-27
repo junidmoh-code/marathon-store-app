@@ -133,6 +133,7 @@ html[data-sky="on"][data-sky-admin="on"] #root button[style*="border-radius: 999
   white-space: nowrap; flex-shrink: 0;
 }
 html[data-sky="on"][data-sky-admin="on"] #root#root button[style*="border-radius: 999px"][style*="background: rgba(74, 127, 255, 0.16)"],
+html[data-sky="on"][data-sky-admin="on"] #root#root button[style*="border-radius: 999px"][style*="background: var(--sky-fill)"],
 html[data-sky="on"][data-sky-admin="on"] #root#root button[aria-pressed="true"]:not(.sky-backgrid),
 html[data-sky="on"][data-sky-admin="on"] #root#root button[aria-selected="true"],
 html[data-sky="on"][data-sky-admin="on"] #root#root button[data-on="true"] {
