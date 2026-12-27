@@ -193,8 +193,11 @@ test("a number rests about four seconds in the light, and the turn is slow", () 
   expect(r.ms).toBe(REST_MS);
   let rest = 0; r.tick(); expect(r.ms).toBe(TURN_MS); r.tick();
   while (r.state.phase !== "turn") { rest += r.ms; r.tick(); }
-  expect(rest).toBeGreaterThanOrEqual(REST_MS - 2 * FADE_MS);
-  expect(rest).toBeLessThanOrEqual(REST_MS + FADE_MS);
+  expect(rest).toBe(REST_MS); // counted from landing, whatever was filled in below meanwhile
+  const few = run(LIT_LONG, many(3)); // here two things happen below: one out, one in
+  few.tick(); while (few.state.phase !== "turn") few.tick(); few.tick();
+  rest = 0; while (few.state.phase === "settle" || few.state.phase === "rest") { rest += few.ms; few.tick(); }
+  expect(rest).toBe(REST_MS);
 });
 
 test("an order keeps its identity when its position changes; the same number is never drawn twice", () => {

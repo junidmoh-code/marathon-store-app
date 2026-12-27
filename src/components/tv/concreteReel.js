@@ -170,7 +170,8 @@ export function advance(prev, ids, seats, { timer = true } = {}) {
   const coming = upcoming(s, ids, s.cur);
   const wanted = (coming[0] === aboveId ? coming : until(coming, aboveId)).slice(0, max + 1);
   const seated = seat(s, wanted, max);
-  if (seated) return { state: { ...seated, phase: "settle" }, ms: FADE_MS };
+  const spent = prev.phase === "settle" ? prev.spent : 0;
+  if (seated) return { state: { ...seated, phase: "settle", spent: spent + FADE_MS }, ms: FADE_MS };
   // The rest is counted from when it came to rest; what was spent filling below is part of it.
-  return { state: { ...s, phase: "rest" }, ms: ids.length >= turnFrom ? (prev.phase === "settle" ? REST_MS - 2 * FADE_MS : REST_MS) : null };
+  return { state: { ...s, phase: "rest" }, ms: ids.length >= turnFrom ? REST_MS - spent : null };
 }

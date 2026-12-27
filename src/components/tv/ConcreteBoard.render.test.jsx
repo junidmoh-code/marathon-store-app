@@ -163,6 +163,24 @@ test("a new order takes the light on the real board, also with the timers runnin
   expect(vi.getTimerCount()).toBe(0);
 });
 
+test("orders leaving out of sight do not hold up the number in the light", () => {
+  vi.useFakeTimers();
+  let orders = Array.from({ length: 12 }, (_, i) => ({ id: `C${50 - i}`, status: "incoming", createdAt: iso(i + 1) }));
+  let tree;
+  act(() => { tree = create(<ConcreteBoard orders={orders} />); });
+  act(() => { vi.advanceTimersByTime(3900); });
+  orders = orders.filter((o) => o.id !== "C44"); // far below, not in the window
+  act(() => { tree.update(<ConcreteBoard orders={orders} />); });
+  expect(litNumber(tree, "incoming")).toEqual(["C50"]);
+  act(() => { vi.advanceTimersByTime(150); });
+  expect(litNumber(tree, "incoming")).toEqual(["C49"]);
+  const lit = new Set();
+  for (let i = 0; i < 90; i++) { act(() => { vi.advanceTimersByTime(1000); }); litNumber(tree, "incoming").forEach((n) => lit.add(n)); }
+  expect(lit.has("C44")).toBe(false); // it was taken note of
+  expect(lit.size).toBe(11);
+  act(() => { tree.unmount(); });
+});
+
 test("a picture that did not arrive is asked for again", () => {
   vi.useFakeTimers();
   let tree;

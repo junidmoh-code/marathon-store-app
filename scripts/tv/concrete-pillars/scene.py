@@ -1,9 +1,10 @@
 # Builds the Concrete TV scene and renders it. blender -b -P scene.py -- <on|off> <out.png> <scale%> <samples>
-import bpy, json, math, sys, os
+import bpy, json, math, sys, os, shutil
 from mathutils import Vector
 mode,out,pct,spp=sys.argv[sys.argv.index("--")+1:][:4]
 D=os.path.dirname(os.path.abspath(__file__)); G=json.load(open(D+"/geom.json"))
 ON=mode=="on"
+FF=shutil.which("ffmpeg") or shutil.which("ffmpeg",path="/opt/homebrew/bin:/usr/local/bin") or sys.exit("Error: ffmpeg not found")
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene
 yaw=math.radians(G["yaw"]); U=Vector((math.cos(yaw),math.sin(yaw),0)); N=Vector((-math.sin(yaw),math.cos(yaw),0)) # U along the front, N into the pillar
 def P(p,u,v,d=0): return Vector((p["x"],p["z"],0))+U*u+N*d+Vector((0,0,v))
@@ -153,4 +154,4 @@ for c in range(3):
 a=np.clip(a,0,1); g=np.where(a<=.0031308,a*12.92,1.055*np.power(np.maximum(a,1e-9),1/2.4)-.055)
 rs=np.random.default_rng(7); g=g+rs.normal(0,.55/255,(h,w,1)) # a whisper of grain so the dark never bands
 b=(np.clip(g,0,1)*65535).astype("<u2").tobytes()
-subprocess.run(["/opt/homebrew/bin/ffmpeg","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb48le","-s",f"{w}x{h}","-i","-",out],input=b,check=True); os.remove(exr)
+subprocess.run([FF,"-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb48le","-s",f"{w}x{h}","-i","-",out],input=b,check=True); os.remove(exr)
