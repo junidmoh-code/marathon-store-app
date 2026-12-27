@@ -2287,7 +2287,7 @@ useOpenAtTop(storedHub);
                       {displayPairBanner}
                       {!pickerOpen ? (
                         // 2×2 action grid — Sent / OOS on top row, Tomorrow / Substitute on bottom.
-                        <div className="wh-actgrid" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+                        <div className="wh-actgrid" data-sub="" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
                           <button onClick={() => markSentAndPrint(order)} className="wh-act--sent"
                                   style={{ padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, background:"rgba(0,150,70,.2)", border:"1px solid rgba(0,180,80,.3)", color:"#4ACA7A" }}>
                             <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
