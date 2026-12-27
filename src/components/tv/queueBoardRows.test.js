@@ -99,3 +99,10 @@ describe("queue board rows", () => {
     expect(board.incoming.total).toBe(1);
   });
 });
+
+it("the short date line is the store's day, Africa/Johannesburg", async () => {
+  const { shortDateText } = await import("./queueBoardRows");
+  expect(shortDateText(Date.UTC(2026, 10, 28, 22, 30))).toBe("SUN 29 NOV 2026"); // 00:30 SAST, still Saturday in UTC
+  expect(shortDateText(Date.UTC(2026, 10, 29, 16, 23))).toBe("SUN 29 NOV 2026");
+  expect(shortDateText(Date.UTC(2026, 8, 7, 10, 0))).toBe("MON 7 SEP 2026"); // never ICU's "Sept"
+});
