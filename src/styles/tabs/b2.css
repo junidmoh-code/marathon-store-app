@@ -347,6 +347,13 @@ html[data-sky="on"] #root#root [data-not-listed-row] { height: auto !important; 
   html[data-sky="on"] #root#root .mp-pills.mp-pills { display: flex !important; flex-wrap: nowrap; gap: 6px !important; margin: 0 !important; flex: 0 0 auto; }
   html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button { flex: 0 0 auto; padding: 0 10px !important; gap: 4px !important; }
   html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button, html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button > span { font-size: 13px !important; font-weight: 500 !important; min-width: 0 !important; }
+  /* The number of rows hangs on the screen's width only: a count one digit wider pushed "Clothing" onto a second row, and every card with it. */
+  html[data-sky="on"] #root#root .mp-pills.mp-pills[aria-label="Kind"] { flex: 0 0 100%; }
+  @media (min-width: 400px) {
+    html[data-sky="on"] #root#root .mp-pills.mp-pills[aria-label="Kind"] { flex: 0 0 auto; }
+    html[data-sky="on"] #root#root .mp-pills.mp-pills[aria-label="Division"] { flex: 1 1 0; min-width: 0; max-width: max-content; }
+    html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button { padding: 0 9px !important; }
+  }
   /* New Arrivals: the four actions on one line. */
   html[data-sky="on"] #root#root#root .na-acts.na-acts { flex-wrap: nowrap !important; gap: 6px !important; }
   html[data-sky="on"] #root#root#root .na-acts.na-acts > button { padding: 0 11px !important; font-size: 12.5px !important; white-space: nowrap; }
