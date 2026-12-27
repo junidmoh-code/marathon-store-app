@@ -1808,7 +1808,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // A bar that has only just appeared takes no tap: a thumb on its way to a row's button never lands on it by accident.
   if (bar && !barAt.current) barAt.current = Date.now();
   if (!bar) barAt.current = 0;
-  const pills = !!(bar || updateReady || queue.review.length > 0 || queue.queued.length > 0);
+  const pills = !!(toast || bar || updateReady || queue.review.length > 0 || queue.queued.length > 0);
   const showHeld = () => { if (Date.now() - barAt.current < BAR_ARM_MS) return; keepAnchor.current = visibleAnchor(); resync([tab, "under"]); };
   const big = tab === "review" ? mainRows.filter((r) => r.big) : [], mid = tab === "review" ? mainRows.filter((r) => !r.big) : [];
   const naRows = tab === "newArrivals" ? mainRows : [];
@@ -1838,7 +1838,12 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
             (Junid, 27 Dec 2026). The row is always there, so nothing moves when a pill comes. */}
         <div className="nar-top" data-pills={pills ? "" : undefined} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6, ...(pills ? { position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20 } : {}) }}>
           {pills && <PinnedPhoto />}
-          {pills && <div className="nar-pills" data-testid="pills">
+          {/* The Undo message takes this row for its six seconds: at the bottom it lay over a card's buttons. */}
+          {toast ? <div className="nar-pills" data-testid="toast" role="status">
+            <div className="nar-said">{toast.text}</div>
+            <button data-testid="toast-undo" onClick={toast.undo} style={{ ...bGray, padding: "6px 12px", fontSize: 13, color: BLUE_L, fontWeight: 700 }}>Undo</button>
+            {bar && <button data-testid="new-bar" onClick={showHeld} style={{ ...bBlue }}>↑ {bar}</button>}
+          </div> : pills && <div className="nar-pills" data-testid="pills">
             {queue.review.length > 0 && <button data-testid="review-new" onClick={openReview} style={{ ...bGreen, color: "#000" }}>Review new photos ({queue.review.length})</button>}
             {bar && <button data-testid="new-bar" onClick={showHeld} style={{ ...bBlue }}>↑ {bar}</button>}
             {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, color: BLUE_L }}>Update ready, tap to refresh — you come back to this exact spot</button>}
@@ -1928,19 +1933,13 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       {find && <FindOnline r={find.r} state={find} onPick={pickOnline} onClose={() => setFind(null)} />}
       {/* MESSAGES THAT COME AND GO float in one stack at the bottom, over the list (fixed), above the selection
           bar — never over the header or the tabs, never pushing a row (Junid, 6 Dec 2026). */}
-      {(error || note || toast) && (
+      {(error || note) && (
         <div data-testid="float-stack" style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${selectMode && selected.size ? BAR_H : 0}px + env(safe-area-inset-bottom) + 16px)`, margin: "0 auto", maxWidth: 520, zIndex: 40, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6, pointerEvents: "none" }}>
           {error && <div data-testid="error" style={{ pointerEvents: "auto", background: "#2a1616", border: `1px solid ${RED}`, borderRadius: 10, padding: "6px 10px", color: RED, fontSize: 13 }}>{shownName(error)} <button onClick={() => load({ force: true })} style={{ ...bGray, padding: "4px 8px", fontSize: 12 }}>Retry</button></div>}
           {note && (
             <div data-testid={selectMode && selected.size ? "bulk-note" : "note-box"} style={{ pointerEvents: "auto", background: "#2a2216", border: `1px solid ${AMBER}`, borderRadius: 10, padding: "8px 10px", fontSize: 12, display: "flex", gap: 8, alignItems: "flex-start", boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>
               <div data-testid="note" style={{ flex: 1, color: AMBER, maxHeight: 96, overflowY: "auto" }}>{shownName(note)}</div>
               <button data-testid="note-close" aria-label="Close" onClick={() => setNote(null)} style={{ background: "none", border: "none", color: GRAY, fontSize: 14, padding: "0 4px", cursor: "pointer" }}>✕</button>
-            </div>
-          )}
-          {toast && (
-            <div data-testid="toast" style={{ pointerEvents: "auto", background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 12, padding: "10px 12px", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>
-              <div style={{ flex: 1, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{toast.text}</div>
-              <button data-testid="toast-undo" onClick={toast.undo} style={{ ...bGray, padding: "6px 12px", fontSize: 13, color: BLUE_L, fontWeight: 700 }}>Undo</button>
             </div>
           )}
         </div>
