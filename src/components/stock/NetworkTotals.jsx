@@ -26,7 +26,7 @@
 // /products in memory) and totals are fetched per product, only for the rows on
 // screen — measured at ~1.2 KB a product, ~44 KB for a page of 25.
 
-import { useKept } from "../sky/wayBack.js";
+import { useKept, keptValue, holdKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -116,8 +116,14 @@ useOpenAtTop(direction);
   // land between and above the rows on screen. Away from the top the rows stand where they are and a new page comes in
   // below them, sorted, once its own numbers are there; back at the top and at rest, the whole list is sorted again.
   const box = useRef(null);
-  const placed = useRef({ key: "", ids: [], settled: false });
-  const [atTop, setAtTop] = useState(true);
+  // Come back to far down (wayBack.js): the rows in the order he left them, or other products stood at his place.
+  const back = useRef(undefined);
+  if (back.current === undefined) back.current = keptValue("NetworkTotals.placed") || null;
+  const placed = useRef(null);
+  if (!placed.current) placed.current = back.current ? { ...back.current } : { key: "", ids: [], settled: false };
+  const [atTop, setAtTop] = useState(!back.current);
+  const topNow = useRef(atTop); topNow.current = atTop;
+  useEffect(() => holdKept("NetworkTotals.placed", { get current() { return topNow.current ? null : { ...placed.current }; } }), []);
   useEffect(() => {
     if (typeof window === "undefined" || !window.addEventListener || typeof document === "undefined") return undefined;
     let rest = null;
