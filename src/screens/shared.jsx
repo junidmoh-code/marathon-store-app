@@ -2,7 +2,7 @@
 import { SheetBack } from "../components/sky/innerBack.js";
 import { useKept } from "../components/sky/wayBack.js";
 import { useOpenAtTop } from "../components/sky/openAtTop.js";
-import { useKnownHeights } from "../components/shared/knownHeights.js";
+import { useKnownHeights, roomKey, roomFor } from "../components/shared/knownHeights.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, onValue, update, push, runTransaction } from "firebase/database";
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
@@ -494,14 +494,17 @@ export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMes
                 {/* keyOf gives STATEFUL cards a stable identity — the date-index
                     fallback reuses component state across neighbours when items
                     sharing a timestamp shift position (fine for stateless rows). */}
-                {s.items.map((item, i) => (
-                  <div key={keyOf ? keyOf(item) : (dateOf(item) ? `${dateOf(item)}-${i}` : i)}
+                {s.items.map((item, i) => {
+                  const k = keyOf ? keyOf(item) : (dateOf(item) ? `${dateOf(item)}-${i}` : i), room = roomKey(sectionKey, columns, k);
+                  return (
+                  <div key={k} data-room={room}
                        // A card with a menu open hangs outside its box; paint
                        // containment would clip it, so it renders normally then.
-                       style={overflowing && overflowing(item) ? undefined : { contentVisibility:"auto", containIntrinsicSize:"auto 240px" }}>
+                       style={overflowing && overflowing(item) ? undefined : { contentVisibility:"auto", containIntrinsicSize: roomFor(room) }}>
                     {renderItem(item)}
                   </div>
-                ))}
+                  );
+                })}
               </KnownHeights>
             )}
           </div>

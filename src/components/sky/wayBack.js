@@ -64,7 +64,7 @@ function panesNow() {
   return out;
 }
 /** The rows on view, in the page or in one scrolling pane, and where each stands. Named by StableRow.jsx, the Order wall's cards and Missing Products. New ones on top move every row on: the rows are the place, not the pixel. */
-const NAMES = ["data-stable-key", "data-place-key", "data-slot", "data-order-card"];
+const NAMES = ["data-stable-key", "data-place-key", "data-slot"];
 function rowsNow(pane = null) {
   const out = [], b = pane?.getBoundingClientRect?.(), from = b ? b.top : 0, to = b ? b.bottom : win()?.innerHeight || 0;
   if (!((pane ? pane.scrollTop : win()?.scrollY || 0) >= 50) || typeof document === "undefined" || !document.querySelectorAll) return out;
