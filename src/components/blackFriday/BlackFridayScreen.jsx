@@ -645,7 +645,8 @@ function Block({ title, rows, testid, children, heights, learner, total = null, 
       <div ref={box}>
         <Room h={above} unit={unit} bare />
         {rows.slice(s, e).map((r) => (
-          <div key={r.pid} data-still={r.pid} className="nar-cell">
+          // A decided card is greyed in its place and keeps its height: the next card's buttons do not move under the finger.
+          <div key={r.pid} data-still={r.pid} className="nar-cell" style={r._settled && heights.get(r.pid) ? { boxSizing: "border-box", minHeight: heights.get(r.pid) } : undefined}>
             <Row r={r} {...rest} gen={rest.gens[r.pid]} selected={rest.selected && rest.selected.has(r.pid)} />
           </div>
         ))}
