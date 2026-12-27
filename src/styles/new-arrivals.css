@@ -3,7 +3,7 @@
 html[data-sky="on"] #root .nar { padding-inline: var(--id-edge, 16px) !important; padding-top: 4px !important; }
 html[data-sky="on"] #root .nar-top { gap: 8px !important; margin-bottom: 10px !important; }
 html[data-sky="on"] #root#root#root .nar-top > :not(.b2-dup, .sky-pinned) { min-height: 40px !important; height: 40px; border-radius: 999px !important; padding: 0 16px !important; font: 500 13.5px/1 var(--sky-font) !important; }
-html[data-sky="on"] #root#root#root .nar-top > [data-testid="refresh"] { width: 40px; padding: 0 !important; margin-left: auto; font-size: 17px !important; }
+html[data-sky="on"] #root#root#root .nar-top > [data-testid="refresh"] { flex: 0 0 40px; width: 40px; padding: 0 !important; margin-left: auto; font-size: 17px !important; }
 /* What waits: in the row under the header, held up there while he scrolls, never over a card (Junid, 27 Dec 2026). */
 .nar-pills { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 html:not([data-sky="on"]) .nar-top[data-pills] { background: #0b0d12; }
@@ -11,7 +11,7 @@ html[data-sky="on"] #root#root#root .nar-top > .nar-pills { height: 40px; paddin
 html[data-sky="on"] #root#root#root .nar-pills > * { flex: 0 1 auto; min-width: 76px; min-height: 40px !important; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 999px !important; padding: 0 11px !important; font: 500 12.5px/1.15 var(--sky-font) !important; white-space: normal !important; }
 .nar-said { flex: 1 1 auto; font-size: 13px; }
 html[data-sky="on"] #root#root#root .nar-pills > .nar-said { flex: 1 1 auto; display: block; height: auto; min-height: 0 !important; padding: 0 4px !important; text-align: left; font-size: 13.5px !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; }
-html[data-sky="on"] #root#root#root .nar-pills > [data-testid="toast-undo"] { flex: 0 0 auto; }
+html[data-sky="on"] #root#root#root .nar-pills > [data-testid="toast-undo"], html[data-sky="on"] #root#root#root [data-testid="toast"] > [data-testid="new-bar"] { flex: 0 0 auto; white-space: nowrap !important; }
 html[data-sky="on"] #root#root#root .nar-pills > [data-testid="review-new"] { flex: 0 0 auto; white-space: nowrap !important; }
 /* Room where cards are still to come: quiet shapes of a card, one below the other. One still picture, so it costs a flick nothing. */
 .nar-shape { position: relative; height: 215px; }

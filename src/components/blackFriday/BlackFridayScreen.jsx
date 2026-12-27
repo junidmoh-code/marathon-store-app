@@ -1928,7 +1928,8 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
           {toast ? <div className="nar-pills" data-testid="toast" role="status">
             <div className="nar-said">{toast.text}</div>
             <button data-testid="toast-undo" onClick={toast.undo} style={{ ...bGray, padding: "6px 12px", fontSize: 13, color: BLUE_L, fontWeight: 700 }}>Undo</button>
-            {bar && <button data-testid="new-bar" onClick={showHeld} style={{ ...bBlue }}>↑ {bar}</button>}
+            {/* beside the message there is room for the first words only; the whole line is back when the message goes */}
+            {bar && <button data-testid="new-bar" aria-label={bar} onClick={showHeld} style={{ ...bBlue }}>↑ {bar.split(",")[0]}</button>}
           </div> : pills && <div className="nar-pills" data-testid="pills">
             {queue.review.length > 0 && <button data-testid="review-new" onClick={openReview} style={{ ...bGreen, color: "#000" }}>Review new photos ({queue.review.length})</button>}
             {bar && <button data-testid="new-bar" onClick={showHeld} style={{ ...bBlue }}>↑ {bar}</button>}
