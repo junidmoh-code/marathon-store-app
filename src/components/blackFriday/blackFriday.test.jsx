@@ -71,7 +71,7 @@ describe("Black Friday card v3", () => {
 
   it("short totals; two tabs with counts; 30+ block first with Approve all 30+, then 13–29; no badges, no chips, no schedule on the main view", async () => {
     const r = await mount(fakeApi());
-    expect(text(byId(r, "totals"))).toBe("To review 4605 · Approved 1 · AI spend R12.50");
+    expect(text(byId(r, "totals"))).toBe("To review 4605 · Approved 1");
     expect(text(byId(r, "tab-review"))).toBe("To review (4605)");
     expect(text(byId(r, "tab-approved"))).toBe("Approved (1)");
     expect(text(byId(r, "block-big"))).toContain("30+ on hand (2)");
@@ -486,7 +486,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(has(r, "house-styles-link")).toBe(false);
     expect(has(r, "select-toggle")).toBe(false);
     expect(has(r, "refresh")).toBe(true);
-    expect(text(byId(r, "totals"))).toContain("To review 3 · Approved 2 · Posted 4 · AI spend");
+    expect(text(byId(r, "totals"))).toBe("To review 3 · Approved 2 · Posted 4");
     expect(text(byId(r, "block-na"))).not.toMatch(/received at Central|newest first|New Arrivals/);
     expect(has(r, "row-n1")).toBe(true);
     expect(has(r, "sel-n1")).toBe(false);
@@ -554,7 +554,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(stages.save).not.toHaveBeenCalled();
     // No "trial — can't be used" notice any more; what the run cost is on the result.
     expect(text(byId(r, "note"))).not.toMatch(/trial/i);
-    expect(text(byId(r, "note"))).toMatch(/photo made\. Cost: R4\.33\.$/);
+    expect(text(byId(r, "note"))).toMatch(/photo made\.$/);
   });
 
   it("Approved holds only products waiting to post (a Repost queued stays there); a posted product is under Posted with 'Posted 2× · last' (Junid, 30 Nov); multi-select Repost queues it", async () => {

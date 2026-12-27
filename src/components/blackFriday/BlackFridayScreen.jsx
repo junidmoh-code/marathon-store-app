@@ -74,7 +74,6 @@ const FRESH_LIST_MS = 10 * 60 * 1000; // ↻: the server's ready list is used as
 export const ERROR_RETRY_MS = 5 * 1000; // a list that could not be loaded is asked for again by itself
 const MORE_AHEAD_PX = 1500;  // the next rows are fetched when the end of the loaded ones is this close
 const SOON_TRIES = 6;        // after a tap: re-check the server's list this many times while it is still being rebuilt
-const rand = (n) => `R${(Number(n) || 0).toFixed(2)}`;
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
 
 /** Approved or Posted: an approved product (Posted = approved and already posted by the brain). Pure. */
@@ -449,7 +448,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
         {receiveText(r.receive) && <div data-testid={`received-${r.pid}`} style={{ fontSize: 11, fontWeight: 700, color: r.receive.restock ? AMBER : "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{receiveText(r.receive, { central: false })}</div>}
         <div style={{ fontSize: 11, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.sizes}</div>
         {r.changedSinceApproval && <div style={{ fontSize: 11, color: AMBER }}>Photo changed — approve again</div>}
-        {r.failed && r.tab !== "approved" && <button data-testid={`failed-${r.pid}`} disabled={!!still || !!gen || !!r.generating} onClick={(e) => { e.stopPropagation(); if (!gen && !r.generating) on.retry(r); }} title={r.failed.reason} style={{ display: "block", maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline", visibility: gen || r.generating ? "hidden" : "visible" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : `Failed: ${plainFailure(r.failed.reason)} · tap to retry`}</button>}
+        {r.failed && r.tab !== "approved" && <button data-testid={`failed-${r.pid}`} disabled={!!still || !!gen || !!r.generating} onClick={(e) => { e.stopPropagation(); if (!gen && !r.generating) on.retry(r); }} title={shownName(r.failed.reason)} style={{ display: "block", maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline", visibility: gen || r.generating ? "hidden" : "visible" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : `Failed: ${shownName(plainFailure(r.failed.reason))} · tap to retry`}</button>}
         {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}{r.postedGroupsN ? ` · ${r.postedGroupsN} group${r.postedGroupsN === 1 ? "" : "s"}` : ""}{Array.isArray(r.postedGroups) && r.postedGroups.length ? <span data-testid={`posted-groups-${r.pid}`} style={{ display: "block", color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.postedGroups.join(", ")}</span> : null}</div>
           : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div> : null}
         {/* The send in flight, beside the history (a Repost being sent keeps its "Posted n×" line). */}
@@ -1441,11 +1440,9 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       // (S38-BOXFIX, 6 Dec 2026: Gemini's thought text — "**Verifying Instruction Compliance** I've confirmed…" — was
       // drawn over the photo while it worked and looked like the photo itself. Only plain status words go there now.)
       delete lastBox.current[r.pid];
-      // WHAT THE RUN COST, on every result (Junid, 3 Dec 2026).
-      const zar = Number(res?.costZar);
-      const cost = Number.isFinite(zar) && zar > 0 ? ` Cost: ${res.costEstimated ? "~" : ""}R${zar.toFixed(2)}.` : "";
-      if (pipeline && res && !Array.isArray(res.ran) && pipeline.stages.some((s) => s.enabled && s.stage !== "gemini")) setNote(`${r.name}: only Gemini ran — the stages you chose were NOT applied.${cost}`);
-      else if (cost) setNote(`${r.name}: photo made.${cost}`);
+      // NO COST ON THIS PAGE (Junid, 27 Dec 2026): what a photo costs is recorded as before and shown in Cost Watch only.
+      if (pipeline && res && !Array.isArray(res.ran) && pipeline.stages.some((s) => s.enabled && s.stage !== "gemini")) setNote(`${r.name}: only Gemini ran — the stages you chose were NOT applied.`);
+      else if (Number(res?.costZar) > 0) setNote(`${r.name}: photo made.`);
     }
     catch (e) { setNote(`${r.name}: ${e?.message || String(e)}`); if (boxKey) lastBox.current[r.pid] = boxKey; }
     finally { waiting = false; clearTimeout(stuckTimer); }
@@ -1615,9 +1612,8 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       if (e.row) patch(e.pid, e.row, false);
     }
     const finished = [...waitingFor.current].filter((pid) => !queued.includes(pid));
-    // WHAT THE RUN COST, on every result (Junid, 3 Dec 2026).
-    const costs = review.filter((e) => finished.includes(e.pid) && Number(e.costZar) > 0).map((e) => `${e.row?.name || e.pid}: photo made. Cost: ${e.costEstimated ? "~" : ""}R${Number(e.costZar).toFixed(2)}.`);
-    if (costs.length) setNote(costs.join(" "));
+    const made = review.filter((e) => finished.includes(e.pid) && Number(e.costZar) > 0).map((e) => `${e.row?.name || e.pid}: photo made.`);
+    if (made.length) setNote(made.join(" "));
     waitingFor.current = new Set(queued);
     for (const pid of finished) touched.current.add(pid);
     queueRef.current = { queued, review };
@@ -1727,7 +1723,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const bulkRepost = () => bulk({ ing: "Queuing", ed: "Queued for repost", button: "Repost", label: "Repost queued ✓", call: (part) => api.repost(part.map((r) => r.pid)).then((r) => (r && r.ok ? { ...r, undo: {} } : r)) });
   const bulkRemove = () => bulk({ ing: "Removing", ed: "Back to To review", button: "Remove", label: "Back to To review ✓", call: (part) => api.resetMany(part.map((r) => r.pid)) });
   const bulkReject = () => bulk({ ing: "Rejecting", ed: "Rejected", button: "Reject", label: "Rejected ✓", call: (part) => api.rejectMany(part.map((r) => r.pid)) });
-  // Generate for every selected product: queued, two at a time; AI spend updates as each lands.
+  // Generate for every selected product: queued, two at a time.
   const bulkGenerate = async () => {
     // Never the same product twice: skip any already queued or being made.
     const queue = picked.filter((r) => !gens[r.pid] && !r.generating);
@@ -1884,7 +1880,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
         {d && (
           <>
             <div className="nar-tot" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-              <div data-testid="totals" style={{ fontSize: 13, color: "#dfe7ff", flex: 1 }}>To review {t.review} · Approved {t.approved}{t.posted != null ? ` · Posted ${t.posted}` : ""} · AI spend {rand(t.spentZar)}{d.cached && <span data-testid="updating" style={{ color: GRAY, fontSize: 11 }}> · updating…</span>}</div>
+              <div data-testid="totals" style={{ fontSize: 13, color: "#dfe7ff", flex: 1 }}>To review {t.review} · Approved {t.approved}{t.posted != null ? ` · Posted ${t.posted}` : ""}{d.cached && <span data-testid="updating" style={{ color: GRAY, fontSize: 11 }}> · updating…</span>}</div>
             </div>
             <div className="nar-tabs" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               <button data-testid="tab-new" className="bf-tab" aria-pressed={tab === "newArrivals"} onClick={() => goTab("newArrivals")} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }} aria-label={`New Arrivals (${nNew})`}>New ({nNew})</button>
