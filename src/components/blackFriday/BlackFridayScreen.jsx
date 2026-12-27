@@ -959,14 +959,19 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       // rows read again (its older ones stay below meanwhile); the other tabs load theirs as he scrolls, as on opening.
       const cur = tabRef.current;
       const size = Number(h.pageSize) || 25;
-      const want = base ? Math.min(Math.ceil((Number(h.counts && h.counts[cur]) || 0) / size), Math.ceil(rowsOf(base, cur).length / size)) : 1;
       const fresh = fromHead(h);
+      // What came in above pushes the last loaded rows down a page: that many rows more are read, or those cards would
+      // count as gone (grey, no buttons) until the next page came.
+      const had = new Set(rowsOf(base, cur).map((r) => r.pid)), count = Number(h.counts && h.counts[cur]) || 0;
+      const come = base ? Math.max(rowsOf(fresh, cur).filter((r) => !had.has(r.pid)).length, count - (Number(base.counts && base.counts[cur]) || count)) : 0;
+      const want = base ? Math.min(Math.ceil(count / size), Math.ceil((had.size + come) / size)) : 1;
       // The order is about to be taken afresh (nothing on screen to keep): no older rows are needed below.
       const atStart = !base || (base.cached ? untouchedAtTop() : !!retake && mayRetake(retake));
       const full = !!fullIf && fullIf(h); // (↻ on a list that is behind: the whole list comes next, so no pages are read for it)
       if (want <= 1 || atStart) { swapIn(withPatches(fresh, patches.current, h.at), retake); if (full) await loadFull(); return h; }
       const inHead = new Set(allRowsOf(fresh).map((r) => r.pid));
       swapIn(withPatches({ ...fresh, partial: cur, headRows: rowsOf(fresh, cur).length, [cur]: [...rowsOf(fresh, cur), ...rowsOf(base, cur).filter((r) => !inHead.has(r.pid))] }, patches.current, h.at), retake);
+      if (fullIf) resync([tabRef.current, "under"]); // (↻: the new stock on top now, not after the older rows are read)
       if (full) { await loadFull(); return h; }
       try {
         let next = fresh;

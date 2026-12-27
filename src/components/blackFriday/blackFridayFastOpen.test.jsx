@@ -359,6 +359,24 @@ describe("a phone whose copy is a day old", () => {
     expect(has(r2, "new-bar")).toBe(false);
     expect(api.list).not.toHaveBeenCalled(); // a list this fresh needs no 4 MB read
   });
+  it("new stock pushes the last loaded rows down a page: that page is read too, no loaded card counts as gone", async () => {
+    onTab("newArrivals");
+    const t = today(), all = t.rows.slice(0, 51); // one full page (25) on the card, then one more on top
+    const headOf = (rows, at) => ({ ...t.head, at, counts: { ...t.head.counts, newArrivals: rows.length }, first: { ...t.head.first, newArrivals: rows.slice(0, PAGE) } });
+    let rows = all.slice(1), cur = headOf(rows, Date.now() - 1000);
+    const api = { ...fakeApi(makeServer()), head: vi.fn(async () => cur), list: vi.fn(() => new Promise(() => {})),
+      pages: vi.fn(async (tab, from, n) => ({ tab, from, at: cur.at, pages: Array.from({ length: n }, (_, i) => ({ at: cur.at, rows: rows.slice((from + i) * PAGE, (from + i + 1) * PAGE) })).filter((p) => p.rows.length) })) };
+    globalThis.window = { scrollY: 900, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    try {
+      await saveListIdb({ ...fromHead(cur), newArrivals: rows, pages: { newArrivals: 2, review: 1, approved: 1, posted: 1 } });
+      const r = await mount(api);
+      rows = all; cur = headOf(rows, Date.now()); api.pages.mockClear();
+      await act(async () => { byId(r, "refresh").props.onClick(); });
+      await flush();
+      const asked = api.pages.mock.calls.filter((c) => c[0] === "newArrivals").map((c) => c[1] + c[2]);
+      expect(Math.max(0, ...asked)).toBe(2); // the card holds page 1; its last row stands on page 2 now
+    } finally { delete globalThis.window; }
+  });
   it("older rows whose re-read failed are asked for again by themselves", async () => {
     onTab("posted");
     globalThis.window = { scrollY: 900, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
