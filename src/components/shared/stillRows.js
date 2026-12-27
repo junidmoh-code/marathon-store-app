@@ -6,8 +6,8 @@
 // The page itself is put right only when it stands still, by the same amount in the same frame: nothing is seen to move.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-const NEAR = 1400;            // at least this much is always drawn beyond the screen
-const FAR = 2800;             // and this much when the drawn part is renewed
+const NEAR = 2400;            // at least this much is always drawn beyond the screen
+const FAR = 4200;             // and this much when the drawn part is renewed
 const STILL_MS = 180;         // no scroll and no finger for this long: the page stands still
 
 // ── does the page move? one set of listeners for all lists ──
