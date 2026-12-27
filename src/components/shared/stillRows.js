@@ -1,0 +1,153 @@
+// ─── A LONG LIST THAT NEVER MOVES BY ITSELF (Junid, 27 Dec 2026) ─────────────
+// "Look at these, the photos checking, it's a big bug." A list that draws only the rows near the screen has to guess the
+// height of the rows it has not drawn. When a guess was wrong it moved the PAGE by the difference, in the middle of a flick:
+// an iPhone then loses the place, and other products stand where he was looking.
+// Now the difference is taken up by the empty room above the rows ("debt"), so what is on the screen stays exactly where it is.
+// The page itself is put right only when it stands still, by the same amount in the same frame: nothing is seen to move.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+const NEAR = 1400;            // at least this much is always drawn beyond the screen
+const FAR = 2800;             // and this much when the drawn part is renewed
+const STILL_MS = 180;         // no scroll and no finger for this long: the page stands still
+
+// ── does the page move? one set of listeners for all lists ──
+const motion = { at: 0, finger: false, on: false, waiting: new Set(), timer: 0 };
+const nowMs = () => Date.now();
+export const pageMoves = () => motion.finger || nowMs() - motion.at < STILL_MS;
+function whenStill() {
+  clearTimeout(motion.timer);
+  motion.timer = setTimeout(() => { if (pageMoves()) { if (!motion.finger) whenStill(); return; } for (const f of [...motion.waiting]) f(); }, STILL_MS + 20);
+}
+function watchMotion() {
+  if (motion.on || typeof window === "undefined" || !window.addEventListener) return;
+  motion.on = true;
+  const o = { passive: true, capture: true };
+  window.addEventListener("scroll", () => { motion.at = nowMs(); whenStill(); }, o);
+  const finger = (e) => { motion.finger = !!(e.touches && e.touches.length); motion.at = nowMs(); whenStill(); };
+  for (const n of ["touchstart", "touchend", "touchcancel"]) window.addEventListener(n, finger, o);
+}
+
+/** Which rows to draw: those between two heights, by their offsets. Pure. → [start, end) */
+export function visibleRange(offsets, n, from, to) {
+  let lo = 0, hi = n;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (offsets[mid + 1] <= from) lo = mid + 1; else hi = mid; }
+  let e = lo;
+  while (e < n && offsets[e] < to) e++;
+  return [lo, Math.max(e, Math.min(n, lo + 1))];
+}
+
+/**
+ * How far the drawn rows stand above their sums, so that the row he looks at keeps its place. Pure.
+ * was: { keys, offsets, debt, pin } as last drawn; pin: the index of the first row on the screen (the number of rows
+ * when the whole list is above it, 0 when it begins on the screen or below it).
+ */
+export function debtAfter(was, keys, offsets) {
+  if (!was || !was.pin) return was ? was.debt : 0;
+  if (was.pin >= was.keys.length) return offsets[keys.length] - (was.offsets[was.keys.length] - was.debt);
+  const at = new Map(keys.map((k, i) => [k, i]));
+  for (let i = was.pin; i < was.keys.length; i++) {
+    const j = at.get(was.keys[i]);
+    if (j !== undefined) return offsets[j] - (was.offsets[i] - was.debt);
+  }
+  return was.debt;
+}
+
+/**
+ * rows, keyOf; heights: Map key → measured height (kept by the screen); guess(row): the height of a row not drawn yet.
+ * → { box: ref for the element holding only the rows, s, e, above, below }. Each drawn row's element carries data-still.
+ */
+export function useStillRows({ rows, keyOf, heights, guess, first = 30 }) {
+  const box = useRef(null);
+  const was = useRef(null);                 // the list as it was last drawn, for the place
+  const move = useRef(0);                   // to be scrolled in this very frame
+  const seenY = useRef(0), down = useRef(true);
+  const [ver, setVer] = useState(0);
+  const [range, setRange] = useState(null); // null until the page can be measured
+  const keys = useMemo(() => rows.map(keyOf), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offsets = useMemo(() => { const o = [0]; for (let i = 0; i < rows.length; i++) o.push(o[i] + ((heights && heights.get(keys[i])) || guess(rows[i]))); return o; }, [rows, keys, ver]); // eslint-disable-line react-hooks/exhaustive-deps
+  const w = was.current;
+  const debt = w && (w.offsets !== offsets || w.keys !== keys) ? debtAfter(w, keys, offsets) : w ? w.debt : 0;
+  const n = rows.length;
+  const now = useRef(null);
+  now.current = { keys, offsets, debt, n };
+
+  /** The page put right: the room above gets its true height and the page moves by the same amount. */
+  const settle = useCallback(() => {
+    const c = was.current;
+    if (!c || Math.abs(c.debt) < 1) return;
+    move.current += c.debt;
+    was.current = { ...c, debt: 0, pin: 0 };
+    setVer((v) => v + 1);
+  }, []);
+
+  const look = useCallback(() => {
+    const el = box.current, c = now.current;
+    if (!el || typeof el.getBoundingClientRect !== "function" || typeof window === "undefined") return;
+    const top = el.getBoundingClientRect().top, vh = window.innerHeight || 800;
+    const y = -top + c.debt;                 // the top of the screen, in the list's own sums
+    if (y !== seenY.current) { down.current = y > seenY.current; seenY.current = y; }
+    const pin = y <= 0 ? 0 : y >= c.offsets[c.n] ? c.n : visibleRange(c.offsets, c.n, y, y + 1)[0];
+    was.current = { keys: c.keys, offsets: c.offsets, debt: c.debt, pin };
+    setRange((p) => {
+      const need = visibleRange(c.offsets, c.n, y - NEAR, y + vh + NEAR);
+      if (p && p[0] <= need[0] && p[1] >= need[1] && p[1] <= c.n && p[1] - p[0] <= (need[1] - need[0]) * 3) return p;
+      const next = visibleRange(c.offsets, c.n, y - (down.current ? NEAR : FAR), y + vh + (down.current ? FAR : NEAR));
+      return p && p[0] === next[0] && p[1] === next[1] ? p : next;
+    });
+    // At the very start of the list the room above cannot take the difference any more (too little of it, or a gap to be seen).
+    if (Math.abs(c.debt) >= 1 && ((c.debt > 0 && y - NEAR < c.debt && top > -NEAR / 2) || (c.debt < 0 && top - c.debt > 0))) settle();
+  }, [settle]);
+
+  /** The drawn rows' real heights; true when one was new. Read before the frame is shown. */
+  const measure = useCallback(() => {
+    const el = box.current;
+    if (!heights || !el || !el.querySelectorAll) return false;
+    let changed = false;
+    for (const c of el.children) {
+      const k = c.getAttribute("data-still");
+      if (!k) continue;
+      const h = c.getBoundingClientRect().height;
+      if (h > 0 && Math.abs(h - (heights.get(k) || 0)) > 0.5) { heights.set(k, h); changed = true; }
+    }
+    if (changed) setVer((v) => v + 1);
+    return changed;
+  }, [heights]);
+
+  useLayoutEffect(() => {
+    if (measure()) return;                   // drawn once more with the true heights, before anything is shown
+    if (move.current && typeof window !== "undefined" && window.scrollBy) { const by = move.current; move.current = 0; window.scrollBy(0, by); }
+    look();
+  });
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.addEventListener) return undefined;
+    watchMotion();
+    motion.waiting.add(settle);
+    let raf = 0;
+    const on = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; look(); }); };
+    window.addEventListener("scroll", on, { passive: true });
+    window.addEventListener("resize", on);
+    return () => { motion.waiting.delete(settle); window.removeEventListener("scroll", on); window.removeEventListener("resize", on); if (raf) cancelAnimationFrame(raf); };
+  }, [look, settle]);
+  // A list above this one grew or shrank, a row opened: looked at again without waiting for the next scroll.
+  useEffect(() => {
+    const el = box.current;
+    if (typeof ResizeObserver === "undefined" || !el) return undefined;
+    const ro = new ResizeObserver(() => { if (!measure()) look(); });
+    ro.observe(el); if (document.body) ro.observe(document.body);
+    return () => ro.disconnect();
+  }, [measure, look, n > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [s, e] = range ? [Math.min(range[0], n), Math.min(range[1], n)] : [0, Math.min(n, first)];
+  return { box, s, e, above: Math.max(0, offsets[s] - debt), below: Math.max(0, offsets[n] - offsets[e]) };
+}
+
+/** The height a row not drawn yet will have: the average of the drawn rows that look like it. */
+export function heightGuess(heights, shapeOf, rowsNow, fallback) {
+  const sum = new Map(); let all = 0, n = 0;
+  for (const r of rowsNow) {
+    const h = heights.get(r.pid); if (!h) continue;
+    const k = shapeOf(r), c = sum.get(k) || [0, 0];
+    c[0] += h; c[1] += 1; sum.set(k, c); all += h; n += 1;
+  }
+  return (r) => { const c = sum.get(shapeOf(r)); return Math.round(c ? c[0] / c[1] : n ? all / n : fallback); };
+}

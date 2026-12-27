@@ -27,12 +27,14 @@ import PhotoPair, { ViewImg, ZOOM_MAX, ZOOM_DOUBLE, DOUBLE_TAP_MS, TAP_PX, clamp
 import { shownName } from "./shownName.js";
 import "../../styles/new-arrivals.css";
 import { reloadedOn, toTop } from "../sky/openAtTop.js";
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
 import { receiveText } from "../newArrivals/newArrivalsView";
-import { stableView, freeze, barText, settledLabel } from "./stableRows";
+import { stableView, freeze, barText, settledLabel, rowShape } from "./stableRows";
+import { useStillRows, heightGuess, pageMoves } from "../shared/stillRows";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { totalText, createTotalsStore } from "./stockTotal";
 import { useStageAsk } from "../shared/StageAsk";
 import { usePullToRefresh } from "../shared/usePullToRefresh";
@@ -42,11 +44,11 @@ import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue 
 
 // THE CARD STAYS ALIVE ON JUNID'S IPHONE (21 Nov 2026). iOS throws away a background tab that holds too much
 // memory, and the card held 1,400+ rows with full-size photos. Now: only the rows on screen are drawn
-// (EST_ROW until measured, OVERSCAN above and below), the list shows 360 px thumbnails (api.thumb), the full
+// (EST_ROW until measured; shared/stillRows.js), the list shows 360 px thumbnails (api.thumb), the full
 // photo loads only in the viewer, the card is never reloaded onto a new deploy while open (a banner instead),
 // and its place — tab, row, Select mode, ticks, open photo or popup — is saved on the device and put back.
 const EST_ROW = 150;
-const OVERSCAN = 1000;
+const CARD_UNIT = 215;        // a card of today, for the shapes shown before the first card is there
 const FIRST_ROWS = 30;        // drawn before anything can be measured (and in tests)
 const QUIET_AFTER_HIDDEN_MS = 10 * 60 * 1000; // back after this long: the list is refreshed quietly, in place
 const TAP_REFRESH_MS = 4000;  // after taps: one quiet refresh of totals, this long after the last tap
@@ -72,7 +74,8 @@ export const LIVE_CHECK_MS = 30 * 1000;
 export const IDLE_MS = 10 * 1000;
 const FRESH_LIST_MS = 10 * 60 * 1000; // ↻: the server's ready list is used as it is when no older than this
 export const ERROR_RETRY_MS = 5 * 1000; // a list that could not be loaded is asked for again by itself
-const MORE_AHEAD_PX = 1500;  // the next rows are fetched when the end of the loaded ones is this close
+const MORE_AHEAD_PX = 12_000; // the next rows are fetched when the end of the loaded ones is this close (a few hard flicks)
+const MORE_PAGES = 4;        // pages (25 rows each) asked for at a time while he scrolls
 const SOON_TRIES = 6;        // after a tap: re-check the server's list this many times while it is still being rebuilt
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
 
@@ -402,7 +405,7 @@ function useTotal(store, pid) {
   return store ? store.get(pid) : undefined;
 }
 
-function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
+const Row = memo(function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
   // Only THIS product waits for its own tap (Junid, 10 Dec 2026: buttons went dead while any request was in flight).
   const busy = allBusy || !!(on.pending && on.pending.has(r.pid));
   const gen = working || (r.queued ? "Queued…" : null);
@@ -500,29 +503,9 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
       </div>
     </div>
   );
-}
+});
 
 /** One row, measured while it is on screen (its height is kept so the list never jumps). */
-function Measured({ pid, ro, children }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !ro) return undefined;
-    ro.observe(el);
-    return () => ro.unobserve(el);
-  }, [ro]);
-  return <div ref={ref} data-measure-pid={pid} className="nar-cell">{children}</div>;
-}
-
-/** Which rows to draw: those within OVERSCAN of the screen, by their offsets. Pure. → [start, end) */
-export function visibleRange(offsets, n, from, to) {
-  let lo = 0, hi = n;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (offsets[mid + 1] <= from) lo = mid + 1; else hi = mid; }
-  let e = lo;
-  while (e < n && offsets[e] < to) e++;
-  return [lo, Math.max(e, Math.min(n, lo + 1))];
-}
-
 // ── FAST OPEN (Junid, 21 Nov 2026) ────────────────────────────────────────────
 // The card opens on the server's precomputed list (bfCampaignList view "head"): the counts and the first
 // page of every tab. The rest of a tab comes in pages as he scrolls (view "pages"). d.counts = the server's
@@ -621,64 +604,34 @@ export function withPatches(d, patches, builtAt) {
   return out;
 }
 
+/** Rows that look alike are about equally tall: the height of a row not drawn yet is taken from its like. */
+const looksOf = (r) => `${rowShape(r)}|${r.noPrice ? 1 : 0}${r.generations ? 1 : 0}${r._settled ? 1 : 0}|${String(r.name || "").length > 26 ? 1 : 0}`;
+const pidOf = (r) => r.pid;
+/** Room where cards are still to be drawn or still to come: quiet card shapes, never a bare page. */
+const Room = ({ h, unit, end = false, ...rest }) => <div aria-hidden="true" className="nar-room" {...rest} style={{ height: h, "--nar-unit": `${unit}px`, backgroundPosition: end ? "0 100%" : "0 0" }} />;
+
 // Every product in all blocks, drawn only while it is near the screen (a virtualised list on the page's own scroll).
 function Block({ title, rows, testid, children, heights, total = null, ...rest }) {
-  const box = useRef(null);
-  const [ver, setVer] = useState(0);
-  const [range, setRange] = useState(null); // null until the page can be measured
-  const hOf = (pid) => (heights && heights.get(pid)) || EST_ROW;
-  const offsets = useMemo(() => { const o = [0]; for (const r of rows) o.push(o[o.length - 1] + hOf(r.pid)); return o; }, [rows, ver]); // eslint-disable-line react-hooks/exhaustive-deps
-  const update = useCallback(() => {
-    const el = box.current;
-    if (!el || typeof el.getBoundingClientRect !== "function" || typeof window === "undefined") return;
-    const top = el.getBoundingClientRect().top + (el.firstChild && el.firstChild.offsetHeight ? el.firstChild.offsetHeight : 0);
-    const vh = window.innerHeight || 800;
-    const next = visibleRange(offsets, rows.length, -top - OVERSCAN, -top + vh + OVERSCAN);
-    setRange((p) => (p && p[0] === next[0] && p[1] === next[1] ? p : next));
-  }, [offsets, rows.length]);
-  useEffect(() => {
-    update();
-    if (typeof window === "undefined") return undefined;
-    let raf = 0;
-    const on = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
-    window.addEventListener("scroll", on, { passive: true });
-    window.addEventListener("resize", on);
-    return () => { window.removeEventListener("scroll", on); window.removeEventListener("resize", on); if (raf) cancelAnimationFrame(raf); };
-  }, [update]);
-  const ro = useMemo(() => (typeof ResizeObserver === "undefined" || !heights ? null : new ResizeObserver((entries) => {
-    let changed = false;
-    for (const en of entries) {
-      const el = en.target;
-      const pid = el.getAttribute("data-measure-pid");
-      const rect = el.getBoundingClientRect();
-      const h = Math.round(rect.height);
-      const old = heights.get(pid) || EST_ROW;
-      if (h > 0 && Math.abs(h - old) > 1) {
-        heights.set(pid, h);
-        changed = true;
-        // A row above the screen grew or shrank: the screen stays on the same row.
-        if (rect.bottom <= 0) window.scrollBy(0, h - old);
-      }
-    }
-    if (changed) setVer((v) => v + 1);
-  })), [heights]);
-  useEffect(() => () => { if (ro) ro.disconnect(); }, [ro]);
+  const guess = useMemo(() => heightGuess(heights, looksOf, rows, EST_ROW), [rows, heights]);
+  const { box, s, e, above, below } = useStillRows({ rows, keyOf: pidOf, heights, guess, first: FIRST_ROWS });
   if (!rows.length) return null;
-  const [s, e] = range ? [Math.min(range[0], rows.length), Math.min(range[1], rows.length)] : [0, Math.min(rows.length, FIRST_ROWS)];
+  const unit = guess(rows[Math.min(s, rows.length - 1)]);
   return (
     // overflowAnchor none: the list keeps its own place (desktop browsers' scroll anchoring would correct twice).
-    <div ref={box} data-testid={testid} className="nar-block" style={{ ...GLASS, padding: "8px 12px", marginBottom: 10, overflowAnchor: "none" }}>
+    <div data-testid={testid} className="nar-block" style={{ ...GLASS, padding: "8px 12px", marginBottom: 10, overflowAnchor: "none" }}>
       {title && <div className="nar-bh" style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0" }}>
         <div style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>{title} ({total !== null && total !== undefined && total > rows.length ? total : rows.length})</div>
         {children}
       </div>}
-      <div style={{ height: offsets[s] }} />
-      {rows.slice(s, e).map((r) => (
-        <Measured key={r.pid} pid={r.pid} ro={ro}>
-          <Row r={r} {...rest} gen={rest.gens[r.pid]} selected={rest.selected && rest.selected.has(r.pid)} />
-        </Measured>
-      ))}
-      <div style={{ height: Math.max(0, offsets[rows.length] - offsets[e]) }} />
+      <div ref={box}>
+        <Room h={above} unit={unit} end />
+        {rows.slice(s, e).map((r) => (
+          <div key={r.pid} data-still={r.pid} className="nar-cell">
+            <Row r={r} {...rest} gen={rest.gens[r.pid]} selected={rest.selected && rest.selected.has(r.pid)} />
+          </div>
+        ))}
+        <Room h={below} unit={unit} />
+      </div>
     </div>
   );
 }
@@ -823,6 +776,8 @@ export function SchedulingPanel({ brain, api, busy, run, onClose }) {
 
 // headerTools: the House Styles and Select buttons at the top. Junid took them off this screen (26 Dec 2026); what they
 // do is kept (#house-styles, selecting several and its bar), so the screen only needs the flag to offer them again.
+// Heights kept on the phone count only for the same cards: another width, look or card design has others.
+const heightsOf = () => `still1|${typeof window === "undefined" ? 0 : window.innerWidth || 0}|${typeof document === "undefined" ? "" : document.documentElement?.dataset?.sky || ""}`;
 export default function BlackFridayScreen({ api, onExit, headerTools = false }) {
   // Where Junid was, if iOS closed the card (cardState.js): put back before the first paint.
   const savedUi = useRef(undefined);
@@ -832,7 +787,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const openedHere = useRef(!reloadedOn(/^#(black-friday|new-arrivals)/));
   const su = (openedHere.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null, viewer: null } : savedUi.current) || {};
   const heights = useRef(null);
-  if (!heights.current) heights.current = new Map(Object.entries(su.heights || {}).filter(([, h]) => Number(h) > 0).map(([k, h]) => [k, Number(h)]));
+  if (!heights.current) heights.current = new Map(Object.entries((su.heightsOf === heightsOf() && su.heights) || {}).filter(([, h]) => Number(h) > 0).map(([k, h]) => [k, Number(h)]));
   // The last list, drawn at once (then refreshed quietly in the background). cached: drawn from the phone,
   // the server has not answered yet.
   const [main, setMainState] = useState(() => { const l = savedUi.current ? loadList() : null; return l ? { ...l, cached: true } : null; });
@@ -1011,10 +966,10 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       return headRetry ? loadFull({ retake }) : load({ force, again, retake, fullIf, headRetry: true });
     }));
   }, [api, useIndex, loadFull]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => { if (keepAnchor.current) { scrollToAnchor(keepAnchor.current); keepAnchor.current = null; } }, [main, syncN]);
+  useLayoutEffect(() => { if (keepAnchor.current) { if (!pageMoves()) scrollToAnchor(keepAnchor.current); keepAnchor.current = null; } }, [main, syncN]); // (while the page moves the list keeps the place by itself: stillRows.js)
   // More rows of a tab as he scrolls (n pages at a time). A list rebuilt meanwhile: one quiet refresh.
   const loadingMore = useRef({});
-  const loadMore = useCallback(async (tb, n = 2) => {
+  const loadMore = useCallback(async (tb, n = MORE_PAGES) => {
     const d = mainRef.current;
     if (!useIndex || !d || isComplete(d, tb) || loadingMore.current[tb]) return;
     // This tab's older rows are still to be read again: load does it (one already on its way is left to finish).
@@ -1258,7 +1213,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       sel: { at: selAt.current, sigs: Object.fromEntries([...p.selected.values()].map((r) => [r.pid, r.sig || (r.use === "generated" ? r.genId : "current")])), label: p.selLabel || null },
       viewer: p.viewer ? { pid: p.viewer.pid, id: viewerAt.current } : null,
       findPid: p.find && p.find.result ? p.find.r.pid : null,
-      heights: hs,
+      heights: hs, heightsOf: heightsOf(),
     });
   }, []);
   useEffect(() => { savePlace(); }, [tab, selectMode, showUnder, onlySel, selLabel, viewer, find, selected, savePlace]);
@@ -1843,6 +1798,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // A bar that has only just appeared takes no tap: a thumb on its way to a row's button never lands on it by accident.
   if (bar && !barAt.current) barAt.current = Date.now();
   if (!bar) barAt.current = 0;
+  const pills = !!(bar || updateReady || queue.review.length > 0 || queue.queued.length > 0);
   const showHeld = () => { if (Date.now() - barAt.current < BAR_ARM_MS) return; keepAnchor.current = visibleAnchor(); resync([tab, "under"]); };
   const big = tab === "review" ? mainRows.filter((r) => r.big) : [], mid = tab === "review" ? mainRows.filter((r) => !r.big) : [];
   const naRows = tab === "newArrivals" ? mainRows : [];
@@ -1861,13 +1817,23 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // The block counts are the server's while a tab is still loading (never on a selection shown on its own).
   const tot = (k) => (cn && !(onlySel && selLabel && selected.size) ? cn[k] : null);
   const tabDone = isComplete(d, tab);
+  const toComeUnit = tabDone || !d ? CARD_UNIT : heightGuess(heights.current, looksOf, rowsOf(d, tab), CARD_UNIT)({ name: "" });
   return (
     // Bottom padding: the selection bar and the Undo toast never cover the last row.
     // overflowAnchor none on the whole card: the browser must never anchor on the "Loading more…" line (each
     // page that came in pushed the screen down by its own height, and loaded the next one).
     <div className="nar" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: `14px 14px ${BOTTOM_ROOM}px`, paddingBottom: `calc(${BOTTOM_ROOM}px + env(safe-area-inset-bottom))`, overflowAnchor: "none" }}>
       <div style={{ maxWidth: 680, margin: "0 auto" }}>
-        <div className="nar-top" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+        {/* What waits (new photos, new rows) stands in this row, held up under the header while he scrolls: never over a card
+            (Junid, 27 Dec 2026). The row is always there, so nothing moves when a pill comes. */}
+        <div className="nar-top" data-pills={pills ? "" : undefined} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6, ...(pills ? { position: "sticky", top: "0px", zIndex: 30 } : {}) }}>
+          {pills && <PinnedPhoto />}
+          {pills && <div className="nar-pills" data-testid="pills">
+            {queue.review.length > 0 && <button data-testid="review-new" onClick={openReview} style={{ ...bGreen, color: "#000" }}>Review new photos ({queue.review.length})</button>}
+            {bar && <button data-testid="new-bar" onClick={showHeld} style={{ ...bBlue }}>↑ {bar}</button>}
+            {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, color: BLUE_L }}>Update ready, tap to refresh — you come back to this exact spot</button>}
+            {queue.queued.length > 0 && <div data-testid="queue-count" style={{ color: GRAY }}>{queue.queued.length} being made — you can close the app</div>}
+          </div>}
           <button className="b2-dup" onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
           <div className="b2-dup" style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
           {headerTools && <a data-testid="house-styles-link" href="#house-styles" style={{ ...bGray, minHeight: 40, padding: "0 12px", display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: "#fff", textDecoration: "none" }}>House Styles</a>}
@@ -1876,7 +1842,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
         </div>
         {/* Pulling: a small floating sign at the top (it takes no taps). */}
         {pull > 0 && <div data-testid="pull" style={{ position: "fixed", left: 0, right: 0, top: "calc(env(safe-area-inset-top) + 8px)", zIndex: 45, display: "flex", justifyContent: "center", pointerEvents: "none" }}><div style={{ background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 700, color: pull >= 1 ? GREEN : GRAY, opacity: Math.min(1, 0.3 + pull) }}>{pull >= 1 ? "Release to refresh" : "↓ Pull to refresh"}</div></div>}
-        {!d && !error && <div style={{ color: GRAY }}>Loading…</div>}
+        {!d && !error && <><div style={{ color: GRAY, marginBottom: 10 }}>Loading…</div><Room h={1400} unit={CARD_UNIT} data-testid="shapes" /></>}
         {d && (
           <>
             <div className="nar-tot" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
@@ -1919,6 +1885,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
             </Block>
             <Block testid="block-mid" title="13–29 on hand" rows={mid} total={tot("mid")} {...shared} />
             {!tabDone && <div ref={moreRef} data-testid="more" style={{ color: GRAY, fontSize: 12, textAlign: "center", padding: "14px 0", overflowAnchor: "none" }}>Loading more… ({rowsOf(d, tab).length} of {cn ? cn[tab] : "…"})</div>}
+            {!tabDone && cn && <Room h={Math.max(0, cn[tab] - rowsOf(d, tab).length) * toComeUnit} unit={toComeUnit} data-testid="to-come" />}
             {tab === "review" && <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "8px 0" }}>
               <input data-testid="show-under" type="checkbox" checked={showUnder} onChange={(e) => { setShowUnder(e.target.checked); clearSel(); }} /> Show under 13{t.underReview != null ? ` (${t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}
             </label>}
@@ -1949,14 +1916,10 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
         onNext={viewerIx >= 0 && viewerIx < viewerList.length - 1 ? () => stepViewer(1) : null} onPrev={viewerIx > 0 ? () => stepViewer(-1) : null}
         onApprove={approveInViewer} onRegenerate={useQueue ? regenerateInViewer : null} photos={api.photos || null} thumb={api.thumb || null} />}
       {find && <FindOnline r={find.r} state={find} onPick={pickOnline} onClose={() => setFind(null)} />}
-      {/* EVERYTHING THAT COMES AND GOES floats in one stack at the bottom, over the list (fixed), above the selection
+      {/* MESSAGES THAT COME AND GO float in one stack at the bottom, over the list (fixed), above the selection
           bar — never over the header or the tabs, never pushing a row (Junid, 6 Dec 2026). */}
-      {(bar || updateReady || error || note || toast || queue.review.length > 0 || queue.queued.length > 0) && (
+      {(error || note || toast) && (
         <div data-testid="float-stack" style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${selectMode && selected.size ? BAR_H : 0}px + env(safe-area-inset-bottom) + 16px)`, margin: "0 auto", maxWidth: 520, zIndex: 40, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6, pointerEvents: "none" }}>
-          {queue.review.length > 0 && <button data-testid="review-new" onClick={openReview} style={{ pointerEvents: "auto", alignSelf: "center", background: GREEN, color: "#000", border: "none", borderRadius: 999, padding: "8px 16px", fontSize: 13, fontWeight: 800, boxShadow: "0 6px 20px rgba(0,0,0,.45)", cursor: "pointer" }}>Review new photos ({queue.review.length})</button>}
-          {queue.queued.length > 0 && <div data-testid="queue-count" style={{ alignSelf: "center", background: "#232a3b", color: GRAY, borderRadius: 999, padding: "4px 12px", fontSize: 11 }}>{queue.queued.length} being made — you can close the app</div>}
-          {bar && <button data-testid="new-bar" onClick={showHeld} style={{ pointerEvents: "auto", alignSelf: "center", background: BLUE_L, color: "#000", border: "none", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 800, boxShadow: "0 6px 20px rgba(0,0,0,.45)", cursor: "pointer" }}>↑ {bar}</button>}
-          {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, pointerEvents: "auto", background: "#232a3b", padding: "6px 12px", fontSize: 12, color: BLUE_L, fontWeight: 700, boxShadow: "0 6px 20px rgba(0,0,0,.45)" }}>Update ready, tap to refresh — you come back to this exact spot</button>}
           {error && <div data-testid="error" style={{ pointerEvents: "auto", background: "#2a1616", border: `1px solid ${RED}`, borderRadius: 10, padding: "6px 10px", color: RED, fontSize: 13 }}>{shownName(error)} <button onClick={() => load({ force: true })} style={{ ...bGray, padding: "4px 8px", fontSize: 12 }}>Retry</button></div>}
           {note && (
             <div data-testid={selectMode && selected.size ? "bulk-note" : "note-box"} style={{ pointerEvents: "auto", background: "#2a2216", border: `1px solid ${AMBER}`, borderRadius: 10, padding: "8px 10px", fontSize: 12, display: "flex", gap: 8, alignItems: "flex-start", boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>

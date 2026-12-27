@@ -758,7 +758,7 @@ describe("Black Friday card stays alive on Junid's iPhone (21 Nov)", () => {
   });
 
   it("only the rows near the screen are drawn", async () => {
-    const { visibleRange } = await import("./BlackFridayScreen");
+    const { visibleRange } = await import("../shared/stillRows");
     const offs = Array.from({ length: 1001 }, (_, i) => i * 150); // 1000 rows of 150 px
     expect(visibleRange(offs, 1000, -1000, 1844)).toEqual([0, 13]);
     const [s, e] = visibleRange(offs, 1000, 60000 - 1000, 60000 + 1844);

@@ -4,6 +4,13 @@ html[data-sky="on"] #root .nar { padding-inline: var(--id-edge, 16px) !important
 html[data-sky="on"] #root .nar-top { gap: 8px !important; margin-bottom: 10px !important; }
 html[data-sky="on"] #root#root#root .nar-top > :not(.b2-dup) { min-height: 40px !important; height: 40px; border-radius: 999px !important; padding: 0 16px !important; font: 500 13.5px/1 var(--sky-font) !important; }
 html[data-sky="on"] #root#root#root .nar-top > [data-testid="refresh"] { width: 40px; padding: 0 !important; margin-left: auto; font-size: 17px !important; }
+/* What waits: in the row under the header, held up there while he scrolls, never over a card (Junid, 27 Dec 2026). */
+.nar-pills { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+html:not([data-sky="on"]) .nar-top[data-pills] { background: #0b0d12; }
+html[data-sky="on"] #root#root#root .nar-top > .nar-pills { height: 40px; padding: 0 !important; border-radius: 0 !important; }
+html[data-sky="on"] #root#root#root .nar-pills > * { flex: 0 1 auto; min-width: 76px; min-height: 40px !important; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 999px !important; padding: 0 12px !important; font: 500 12.5px/1.15 var(--sky-font) !important; white-space: normal !important; }
+/* Room where cards are still to come: quiet shapes of a card, one below the other. One still picture, so it costs a flick nothing. */
+.nar-room { overflow-anchor: none; background-repeat: repeat-y; background-size: 340px var(--nar-unit, 215px); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='215' preserveAspectRatio='none' fill='%23fff' fill-opacity='.16'%3E%3Crect width='88' height='100' rx='18'/%3E%3Crect x='102' y='6' width='190' height='15' rx='7'/%3E%3Crect x='102' y='32' width='110' height='15' rx='7'/%3E%3Crect x='102' y='62' width='92' height='38' rx='19'/%3E%3Crect x='202' y='62' width='92' height='38' rx='19'/%3E%3Crect y='114' width='336' height='42' rx='21'/%3E%3C/svg%3E"); }
 html[data-sky="on"] #root .nar-tot { margin-bottom: 12px !important; }
 html[data-sky="on"] #root .nar-tot > [data-testid="totals"] { font: 400 14px/1.3 var(--sky-font); color: var(--id-quiet) !important; }
 html[data-sky="on"] #root .nar-tabs { gap: 5px !important; margin-bottom: 14px !important; overflow-x: auto; scrollbar-width: none; }
