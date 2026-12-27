@@ -52,7 +52,7 @@ export function reelRows(column) {
   return out;
 }
 
-export const emptyReel = () => ({ cur: null, items: [], ids: null, next: null, queue: [], resume: null, busy: false, phase: "idle", n: 0 });
+export const emptyReel = () => ({ cur: null, items: [], ids: null, next: null, queue: [], resume: null, busy: false, phase: "idle", landed: 0, n: 0 });
 
 const after = (ids, id) => ids[(ids.indexOf(id) + 1) % ids.length];
 const until = (list, ...stops) => { const at = list.findIndex((id) => stops.includes(id)); return at < 0 ? list : list.slice(0, at); };
@@ -95,9 +95,11 @@ function seat(state, wanted, max) {
 /**
  * The next frame. → { state, ms }: draw `state`, call again after `ms`
  * (null: nothing to do until the orders change).
+ * `at`: the time, in ms on any clock that runs on; a number's rest is counted from when
+ * it landed, whatever fades or fills in around it meanwhile.
  * `timer`: true when the last frame's time is up, false when only the orders changed.
  */
-export function advance(prev, ids, seats, { timer = true } = {}) {
+export function advance(prev, ids, seats, { timer = true, at = 0 } = {}) {
   const { min, max, turnFrom } = seats;
 
   // First sight of the column: no show, it is simply there.
@@ -105,7 +107,7 @@ export function advance(prev, ids, seats, { timer = true } = {}) {
     if (!ids.length) return { state: { ...emptyReel(), ids, n: prev.n }, ms: null };
     const cur = ids[0];
     const above = min < 0 && ids.length >= 3 ? ids.at(-1) : null;
-    const state = place({ ...emptyReel(), n: prev.n, cur, ids, phase: "rest" },
+    const state = place({ ...emptyReel(), n: prev.n, cur, ids, phase: "rest", landed: at },
       [...(above ? [[above, -1]] : []), [cur, 0], ...until(upcoming(emptyReel(), ids, cur), above).slice(0, max + 1).map((id, i) => [id, i + 1])]);
     return { state, ms: ids.length >= turnFrom ? REST_MS : null };
   }
@@ -171,7 +173,7 @@ export function advance(prev, ids, seats, { timer = true } = {}) {
         return { state: { ...place(s, up.map((id, i) => [id, from + i]), { below: true }), phase: "ready" }, ms: READY_MS };
       }
       if (up.every((id, i) => s.items.some((it) => it.id === id && it.slot === from + i))) return {
-        state: { ...then, cur: due, phase: "turn", rise: true, items: s.items.map((it) => (it.slot >= from ? { ...it, slot: it.slot - from } : { ...it, slot: it.slot - 1, gone: true })) },
+        state: { ...then, cur: due, phase: "turn", rise: true, landed: at + RISE_MS, items: s.items.map((it) => (it.slot >= from ? { ...it, slot: it.slot - from } : { ...it, slot: it.slot - 1, gone: true })) },
         ms: RISE_MS,
       };
       return { state: { ...s, phase: "seat", items: s.items.map((it) => (it.slot > 0 ? { ...it, on: false } : it)) }, ms: FADE_MS }; // the list changed in that moment: again
@@ -180,7 +182,7 @@ export function advance(prev, ids, seats, { timer = true } = {}) {
     const seated = seat(s, wanted, max);
     if (seated) return { state: { ...seated, next: due, phase: "seat" }, ms: FADE_MS };
     return {
-      state: { ...then, cur: due, phase: "turn", rise: false, items: s.items.map((it) => ({ ...it, slot: it.slot - 1 })) },
+      state: { ...then, cur: due, phase: "turn", rise: false, landed: at + TURN_MS, items: s.items.map((it) => ({ ...it, slot: it.slot - 1 })) },
       ms: TURN_MS,
     };
   }
@@ -189,15 +191,13 @@ export function advance(prev, ids, seats, { timer = true } = {}) {
   // At rest: fill the slots below for the turn to come. Someone still above is
   // only taken away when it is the very next one due. After a new order nobody is
   // above: the one whose turn comes last goes there, as if the reel had always turned.
-  const spent = prev.phase === "settle" ? prev.spent : 0;
   const coming = upcoming(s, ids, s.cur);
   if (aboveId === null && min < 0 && coming.length > 1 && !s.items.some((it) => it.id === coming.at(-1))) {
     s = place(s, [[coming.at(-1), -1]]);
-    return { state: { ...s, phase: "settle", spent: spent + FADE_MS }, ms: FADE_MS };
+    return { state: { ...s, phase: "settle" }, ms: FADE_MS };
   }
   const wanted = (coming[0] === aboveId ? coming : until(coming, aboveId)).slice(0, max + 1);
   const seated = seat(s, wanted, max);
-  if (seated) return { state: { ...seated, phase: "settle", spent: spent + FADE_MS }, ms: FADE_MS };
-  // The rest is counted from when it came to rest; what was spent filling below is part of it.
-  return { state: { ...s, phase: "rest" }, ms: ids.length >= turnFrom ? REST_MS - spent : null };
+  if (seated) return { state: { ...seated, phase: "settle" }, ms: FADE_MS };
+  return { state: { ...s, phase: "rest" }, ms: ids.length >= turnFrom ? Math.min(REST_MS, Math.max(0, s.landed + REST_MS - at)) : null };
 }

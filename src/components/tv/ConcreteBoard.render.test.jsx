@@ -22,7 +22,7 @@ vi.mock("../../utils/serverTime", () => ({ serverNowMs: () => NOW }));
 
 import TvDisplayMockup from "../TvDisplayMockup.jsx";
 import ConcreteBoard from "./ConcreteBoard.jsx";
-import { textEm } from "./concretePillars";
+import { PILLARS, pose, textEm } from "./concretePillars";
 import { demoScene, demoSpeed } from "./concreteDemo";
 import { tvBoardOrders } from "../../utils/tvBoardOrders";
 
@@ -151,6 +151,14 @@ test("the longest numbers fit: measured on what the board draws", () => {
       expect(mid + wide / 2, `${n} inside its right edge`).toBeLessThan(room * 0.97);
     }
     act(() => { tree.unmount(); });
+  }
+});
+
+test("the shop's real numbers keep their size: C041, P038 and L-361 at 94% or more of a three-digit one", () => {
+  for (const p of PILLARS) for (const n of ["C041", "P038", "L-361"]) {
+    const now = pose(p, 0, n), three = pose(p, 0, "071");
+    expect(now.size / three.size, `${p.id} ${n} dim`).toBeGreaterThan(0.94);
+    if (p.slab) expect(now.litSize / three.litSize, `${p.id} ${n} lit`).toBeGreaterThan(0.94);
   }
 });
 

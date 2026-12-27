@@ -41,10 +41,10 @@ const depthAt = (p, u, d) => p.z + U[1] * u + N[1] * d;
 // so in every slot both cover the very same spot of the screen, at the same size.
 export function pose(p, slot, text) {
   const wall = [backLeft(p), p.win[1] - 0.002];
-  const size = numberSize(text, p.size, (wall[1] - wall[0] - 2 * p.shift) * 0.84);
+  const size = numberSize(text, p.size, (wall[1] - wall[0] - 2 * p.shift) * 0.92);
   const at = [(wall[0] + wall[1]) / 2 + p.shift, p.centre - slot * p.pitch + (slot < 0 ? p.lift || 0 : 0)];
   if (!p.slab) return { size, dim: { u: at[0], v: at[1], scale: 1 } };
-  const width = p.su[1] - p.su[0], litSize = numberSize(text, p.litSize, width * 0.78);
+  const width = p.su[1] - p.su[0], litSize = numberSize(text, p.litSize, width * 0.9);
   if (slot === 0) {
     // A little right of the middle, as in the mock-up; a long one has no room for that.
     const free = (width - textEm(text) * litSize) / width / 0.36;
@@ -103,7 +103,11 @@ export function slabOutline(p) {
 }
 
 // Widths of Inter Bold's characters, in em (the numerals the board bundles).
-const EM = { 0: .674, 1: .431, 2: .63, 3: .646, 4: .676, 5: .622, 6: .649, 7: .582, 8: .651, 9: .649, I: .281, M: .932, W: 1.038, "-": .468, " ": .237, "/": .388 };
+const EM = {
+  A: .747, B: .662, C: .74, D: .722, E: .607, F: .587, G: .75, H: .747, I: .281, J: .584, K: .719, L: .565, M: .932,
+  N: .762, O: .771, P: .648, Q: .777, R: .657, S: .655, T: .667, U: .732, V: .747, W: 1.038, X: .738, Y: .731, Z: .664,
+  0: .674, 1: .431, 2: .63, 3: .646, 4: .676, 5: .622, 6: .649, 7: .582, 8: .651, 9: .649, "-": .468, "/": .388, "#": .649, " ": .237,
+};
 export const textEm = (s) => [...String(s)].reduce((w, c) => w + (EM[c] ?? .74), 0);
 
 // The size (scene units) of one order number: full size, or smaller if that is

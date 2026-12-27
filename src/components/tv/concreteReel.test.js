@@ -9,7 +9,7 @@ const many = (n) => Array.from({ length: n }, (_, i) => `n${n - i}`); // newest 
 
 // Runs a reel the way the board does, checking every single frame.
 function run(seats, ids) {
-  let f = advance(emptyReel(), ids, seats);
+  let at = 0, f = advance(emptyReel(), ids, seats, { at });
   const lit = [];
   const check = () => {
     const { state } = f;
@@ -24,9 +24,10 @@ function run(seats, ids) {
   check();
   return {
     lit, get state() { return f.state; }, get ms() { return f.ms; },
-    tick(times = 1) { for (let i = 0; i < times && f.ms !== null; i++) { f = advance(f.state, ids, seats); check(); } return this; },
+    tick(times = 1) { for (let i = 0; i < times && f.ms !== null; i++) { at += f.ms; f = advance(f.state, ids, seats, { at }); check(); } return this; },
     untilRest() { let i = 0; do { this.tick(); } while (f.state.phase !== "rest" && f.ms !== null && ++i < 20); expect(f.state.phase).toMatch(/rest|idle/); return this; },
-    set(next) { ids = next; if (f.state.phase === "rest" || (f.state.phase === "idle" && f.ms === null)) { f = advance(f.state, ids, seats, { timer: false }); check(); } return this; },
+    get at() { return at; }, wait(ms) { at += ms; return this; },
+    set(next) { ids = next; if (f.state.phase === "rest" || (f.state.phase === "idle" && f.ms === null)) { f = advance(f.state, ids, seats, { timer: false, at }); check(); } return this; },
   };
 }
 
@@ -135,6 +136,16 @@ test("a new order comes up from below the floor in one movement, and the window 
     r.untilRest();
     const seen = r.state.items.filter((it) => it.on && it.slot >= seats.min && it.slot <= seats.max).map((it) => it.slot).sort((a, b) => a - b);
     expect(seen, `${n} orders`).toEqual(Array.from({ length: seats.max - seats.min + 1 }, (_, i) => seats.min + i));
+  }
+});
+
+test("waiting orders that leave do not keep the lit one any longer: four seconds from landing, or as soon as the gap is filled", () => {
+  for (const [when, turnAt] of [[1000, REST_MS], [2000, REST_MS], [3900, 3900 + 3 * FADE_MS]]) {
+    const ids = many(9), r = run(LIT_LONG, ids);
+    r.wait(when).set(ids.filter((id) => id !== "n8")); // right below the light
+    while (r.state.phase !== "turn") r.tick();
+    expect(r.at, `left after ${when} ms`).toBeGreaterThanOrEqual(REST_MS);
+    expect(r.at, `left after ${when} ms`).toBeLessThanOrEqual(turnAt);
   }
 });
 

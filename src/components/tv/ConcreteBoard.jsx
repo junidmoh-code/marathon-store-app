@@ -54,17 +54,10 @@ export function useReel(rows, seats, speed = 1) {
   const key = rows.map((r) => r.id).join("\n");
   const ids = useRef([]);
   ids.current = key ? key.split("\n") : [];
-  const [frame, setFrame] = useState(() => advance(emptyReel(), ids.current, seats));
+  const [frame, setFrame] = useState(() => advance(emptyReel(), ids.current, seats, { at: Date.now() * speed }));
   const now = useRef(frame);
   const step = (timer) => {
-    const was = now.current;
-    const next = advance(was.state, ids.current, seats, { timer });
-    // An order elsewhere in the list came or went and nothing in the window changes:
-    // take note of it, and let the number's rest run out as it was.
-    if (!timer && was.ms !== null && next.ms !== null && next.state.phase === "rest" && next.state.items === was.state.items) {
-      now.current = { state: next.state, ms: was.ms };
-      return;
-    }
+    const next = advance(now.current.state, ids.current, seats, { timer, at: Date.now() * speed });
     now.current = next;
     setFrame(next);
   };
