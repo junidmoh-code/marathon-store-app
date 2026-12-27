@@ -137,12 +137,18 @@ test("the longest numbers fit: measured on what the board draws", () => {
     act(() => { tree = create(<ConcreteBoard orders={orders} />); });
     const drawn = byClass(tree, "cb-item");
     expect(drawn, n).toHaveLength(5); // three dim ones and the two on the slabs
-    for (const item of drawn) {
+    for (const [i, item] of drawn.entries()) {
       const num = item.findAll((x) => typeof x.type === "string" && String(x.props.className).includes("cb-num"))[0];
       expect(text(num)).toBe(n);
-      const { width, paddingLeft } = item.props.style, wide = num.props.style.fontSize * textEm(n);
-      expect(wide, `${n} is drawn`).toBeGreaterThan(width * 0.3);
-      expect(px(paddingLeft) + (px(width) - px(paddingLeft) + wide) / 2, `${n} inside its right edge`).toBeLessThan(width * 0.97);
+      // where it lands: [left edge, right edge] of its plane, against what the board draws there
+      const [, x, scale] = item.props.style.transform.match(/translate3d\(([-\d.]+)px,[-\d.]+px,0\) scale\(([\d.]+)\)$/).map(Number);
+      const wide = num.props.style.fontSize * textEm(n) * scale, mid = x + (item.props.style.width * scale) / 2;
+      const slab = i === 1 || i === 3 ? byTestId(tree, i === 1 ? "cb-incoming-lit" : "cb-ready-lit")[0].props.style.width : null;
+      if (!slab && i !== 4) continue; // the dim copy behind the slab
+      const room = slab ?? item.props.style.width;
+      expect(wide, `${n} is drawn`).toBeGreaterThan(room * 0.25);
+      expect(mid - wide / 2, `${n} inside its left edge`).toBeGreaterThan(room * 0.03);
+      expect(mid + wide / 2, `${n} inside its right edge`).toBeLessThan(room * 0.97);
     }
     act(() => { tree.unmount(); });
   }
@@ -205,7 +211,7 @@ test("only transform and opacity move, and with less motion asked for the number
   expect([...new Set(moving)].sort()).toEqual(["opacity", "transform"]);
   expect(css).not.toMatch(/backdrop-filter|[^-]filter:|infinite/);
   const reduced = css.slice(css.indexOf("prefers-reduced-motion"));
-  expect(reduced).toMatch(/\.cb-item, \.cb-leave, \.cb-enter \{ transition: opacity/);
+  expect(reduced).toMatch(/\.cb-item, \.cb-leave, \.cb-enter, \.cb-rise \{ transition: opacity/);
   expect(reduced).not.toMatch(/transform|display|visibility/);
   act(() => { tree.unmount(); });
 });

@@ -1,7 +1,7 @@
 // The live numbers lie in the pictures only while the code and the 3D scene agree.
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { CAMERA, PILLARS, project, planeMatrix, slabBox, unitPx } from "./concretePillars";
+import { CAMERA, PILLARS, RECESS_DEPTH, SLAB_DEPTH, pose, project, planeMatrix, slabBox, unitPx } from "./concretePillars";
 
 const geom = JSON.parse(readFileSync(new URL("../../../scripts/tv/concrete-pillars/geom.json", import.meta.url), "utf8"));
 
@@ -34,4 +34,19 @@ test("every picture the board asks for is there, at both sizes", async () => {
     expect(existsSync(new URL(`../../../public/tv/concrete/${n}-${size}.webp`, import.meta.url)), `${n}-${size}`).toBe(true);
   }
   expect(slabBox(PILLARS[0]).every(Number.isInteger)).toBe(true);
+});
+
+test("on its way a number is in one place: its dim and its lit side cover the same spot at the same size", () => {
+  const mix = (a, b, t) => ({ u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t, scale: a.scale + (b.scale - a.scale) * t });
+  for (const p of PILLARS.filter((x) => x.slab)) for (const text of ["071", "C041", "L-1234"]) for (const [from, to] of [[1, 0], [0, -1], [3, 0], [0, -2]]) {
+    const a = pose(p, from, text), b = pose(p, to, text);
+    for (const t of [0, 0.25, 0.5, 0.8, 1]) {
+      const dim = mix(a.dim, b.dim, t), lit = mix(a.lit, b.lit, t);
+      // the top and the foot of the figure, on both planes
+      for (const side of [-0.5, 0.5]) {
+        const d = project(p, dim.u, dim.v + side * a.size * dim.scale, RECESS_DEPTH), l = project(p, lit.u, lit.v + side * a.litSize * lit.scale, SLAB_DEPTH);
+        expect(Math.hypot(d[0] - l[0], d[1] - l[1]), `${p.id} ${text} ${from}>${to} at ${t}`).toBeLessThan(0.8);
+      }
+    }
+  }
 });

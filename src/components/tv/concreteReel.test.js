@@ -123,6 +123,20 @@ test("after a new order has landed, no waiting number that is showing blinks out
   }
 });
 
+test("a new order comes up from below the floor in one movement, and the window is full again at once", () => {
+  for (const [seats, sizes] of [[LIT_LONG, [5, 6, 12]], [LIT_SHORT, [4, 6, 12]], [PLAIN, [4, 6, 12]]]) for (const n of sizes) {
+    const ids = many(n), r = run(seats, ids);
+    r.untilRest().set(["NEW", ...ids]);
+    while (r.state.phase !== "ready") r.tick();
+    expect(r.state.items.find((it) => it.id === "NEW").slot).toBe(seats.max + 1); // not in sight yet
+    r.tick();
+    expect([r.state.phase, r.state.items.find((it) => it.id === "NEW").slot]).toEqual(["turn", 0]);
+    r.untilRest();
+    const seen = r.state.items.filter((it) => it.on && it.slot >= seats.min && it.slot <= seats.max).map((it) => it.slot).sort((a, b) => a - b);
+    expect(seen, `${n} orders`).toEqual(Array.from({ length: seats.max - seats.min + 1 }, (_, i) => seats.min + i));
+  }
+});
+
 test("an order that leaves while lit fades, and the next moves in", () => {
   for (const n of [2, 3, 4, 7]) {
     const ids = many(n), r = run(LIT_LONG, ids);

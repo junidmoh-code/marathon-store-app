@@ -31,9 +31,9 @@ import { useBoardWatchdog } from "./useBoardWatchdog";
 import { STAGE_W, STAGE_H, useStageScale, useRtdbConnected } from "./boardShared";
 import { DEMO_SCENES, demoScene, demoSpeed } from "./concreteDemo";
 import { PILLAR_FONT } from "./concreteFont";
-import { advance, emptyReel, reelRows, FADE_MS, TURN_MS, LIT_LONG, LIT_SHORT, PLAIN } from "./concreteReel";
+import { advance, emptyReel, reelRows, FADE_MS, TURN_MS, RISE_MS, LIT_LONG, LIT_SHORT, PLAIN } from "./concreteReel";
 import {
-  PILLARS, LIT_BOX, RECESS_DEPTH, SLAB_DEPTH, backLeft, numberSize, pillarsStageScale, planeMatrix, slabBox, textEm, unitPx,
+  PILLARS, LIT_BOX, RECESS_DEPTH, SLAB_DEPTH, backLeft, pillarsStageScale, planeMatrix, pose, slabBox, unitPx,
 } from "./concretePillars";
 
 const SEATS = { incoming: LIT_LONG, ready: LIT_SHORT, oos: PLAIN };
@@ -84,13 +84,8 @@ export function useReel(rows, seats, speed = 1) {
   return frame.state;
 }
 
-// The line through an out-of-stock number runs the height of its block, steep as in the mock-up.
-const STRIKE = (43 * Math.PI) / 180;
-
-// Numbers stand a little right of the middle, as in the mock-up; a long one has no
-// room for that and goes to the middle.
-const inset = (shift, width, text = "", size, room) =>
-  shift * Math.max(0, Math.min(1, (width - textEm(text) * numberSize(text, size, width * room)) / width / 0.36));
+// The line through an out-of-stock number runs nearly from corner to corner of its block.
+const STRIKE = (33 * Math.PI) / 180;
 
 const box = ([l, t, r, b], s) => ({ left: l * s, top: t * s, width: (r - l) * s, height: (b - t) * s });
 
@@ -122,29 +117,36 @@ function Pillar({ pillar: p, column, scale, speed }) {
   const k = unitPx(p, scale);
   const u1 = p.win[1];
   const lit = rows.length > 0;
-  // The back of the window sits a little to the right of its opening. Every dim
-  // number carries its own tilt, so only the two small slabs have to clip.
-  const wall = useMemo(() => [backLeft(p), u1 - 0.002], [p, u1]);
-  const rowAt = planeMatrix(p, wall[0], p.centre + p.pitch / 2, RECESS_DEPTH, scale);
-  // The light stands still and the numbers pass through it: the slab shows the same
-  // reel in its lit colours, cut off at the slab's edges.
-  const slabH = p.slab ? p.slab[1] - p.slab[0] : 0;
-
-  const number = (it, size, room, className) => (
-    <span className={`cb-num ${className}`} style={{ fontSize: numberSize(names.current.get(it.id) || "", size, room) * k }}>{names.current.get(it.id)}</span>
-  );
+  // Two planes: the back of the window, a little to the right of its opening, with the
+  // dim numbers, and the slab standing in front, with the lit ones. The light stands
+  // still: every number passes on both planes at once, spot on spot (see pose), and
+  // the slab shows its lit side only within its own edges.
+  const { min, max } = SEATS[p.id];
+  const wall0 = useMemo(() => backLeft(p), [p]);
+  const wide = (u1 - 0.002 - wall0) * k, high = p.pitch * k;
+  const vTop = p.centre + p.pitch / 2;
+  const onWall = planeMatrix(p, wall0, vTop, RECESS_DEPTH, scale);
+  const put = (at, u0, v0) => `translate3d(${((at.u - u0) * k - (at.scale * wide) / 2).toFixed(2)}px,${((v0 - at.v) * k - (at.scale * high) / 2).toFixed(2)}px,0) scale(${at.scale.toFixed(4)})`;
+  // A new order comes from below the floor: nothing of it shows before it is clear of it.
+  const late = (slot) => (0.24 + (0.36 * (slot + 1)) / (max + 1)).toFixed(2);
+  const items = reel.items.map((it) => {
+    const text = names.current.get(it.id) || "";
+    return { it, text, at: pose(p, it.slot, text) };
+  });
+  const number = (text, size, className) => <span className={`cb-num ${className}`} style={{ fontSize: size * k }}>{text}</span>;
   return (
-    <section className={`cb-pillar cb-${p.id}`} aria-label={p.title} data-testid={`cb-${p.id}`} data-phase={reel.phase} data-lit={String(lit)}>
+    <section className={`cb-pillar cb-${p.id}`} aria-label={p.title} data-testid={`cb-${p.id}`} data-phase={reel.phase} data-lit={String(lit)}
+             style={reel.rise ? { "--cb-turn": `${RISE_MS / speed}ms` } : undefined}>
       <Picture className="cb-light" name={`pillars-${p.id}`} at={LIT_BOX[p.id]} scale={scale} on={lit} />
       <div data-testid={`cb-${p.id}-window`}>
-        {reel.items.map((it) => (
-          <div className={`cb-item ${it.on ? "" : "cb-off"} ${it.slot === SEATS[p.id].max ? "cb-enter" : it.slot < SEATS[p.id].min ? "cb-leave" : ""}`}
+        {items.map(({ it, text, at }) => (
+          <div className={`cb-item ${!it.on ? "cb-off" : it.slot < min ? "cb-leave" : reel.rise && reel.phase === "turn" ? "cb-rise" : it.slot === max ? "cb-enter" : ""}`}
                key={it.k} data-slot={it.slot} data-id={it.id}
-               style={{ width: (wall[1] - wall[0]) * k, height: p.pitch * k, paddingLeft: 2 * p.shift * k,
-                        transform: `${rowAt} translate3d(0,${(it.slot * p.pitch * k).toFixed(2)}px,0)`, opacity: it.on ? DIM[p.id][it.slot] ?? 0 : 0 }}>
-            {it.slot > SEATS[p.id].min && <i className="cb-seam" style={{ left: p.slab ? "10%" : 0 }} />}
-            {number(it, p.size, (wall[1] - wall[0] - 2 * p.shift) * 0.84, "cb-dim")}
-            {!p.slab && <i className="cb-strike" style={{ width: (p.pitch * k) / Math.sin(STRIKE), left: `calc(50% + ${p.shift * k}px)`, transform: `translate(-50%,-50%) rotate(${-STRIKE}rad)` }} />}
+               style={{ width: wide, height: high, transform: `${onWall} ${put(at.dim, wall0, vTop)}`, opacity: it.on ? DIM[p.id][it.slot] ?? 0 : 0,
+                        "--cb-late": late(it.slot) }}>
+            {it.slot > (p.slab ? 0 : min) && <i className="cb-seam" style={{ left: (p.slab ? 0.1 * wide : 0) - p.shift * k, width: p.slab ? 0.88 * wide : wide }} />}
+            {number(text, at.size, "cb-dim")}
+            {!p.slab && <i className="cb-strike" style={{ width: (0.92 * high) / Math.sin(STRIKE), transform: `translate(-50%,-50%) rotate(${-STRIKE}rad)` }} />}
           </div>
         ))}
       </div>
@@ -152,12 +154,11 @@ function Pillar({ pillar: p, column, scale, speed }) {
         <>
           <Picture className="cb-light" name={`slab-${p.id}`} at={slabBox(p)} scale={scale} on={lit} />
           <div className="cb-slab" data-testid={`cb-${p.id}-lit`}
-               style={{ transform: planeMatrix(p, p.su[0], p.slab[1], SLAB_DEPTH, scale), width: (p.su[1] - p.su[0]) * k, height: slabH * k }}>
-            {reel.items.filter((it) => Math.abs(it.slot) <= 1).map((it) => (
+               style={{ transform: planeMatrix(p, p.su[0], p.slab[1], SLAB_DEPTH, scale), width: (p.su[1] - p.su[0]) * k, height: (p.slab[1] - p.slab[0]) * k }}>
+            {items.map(({ it, text, at }) => (
               <div className={`cb-item ${it.on ? "" : "cb-off"}`} key={it.k} data-slot={it.slot}
-                   style={{ width: (p.su[1] - p.su[0]) * k, height: slabH * k, paddingLeft: 2 * inset(p.litShift, p.su[1] - p.su[0], names.current.get(it.id), p.litSize, 0.78) * k,
-                            transform: `translate3d(0,${(it.slot * p.pitch * k).toFixed(2)}px,0)`, opacity: it.on ? 1 : 0 }}>
-                {number(it, p.litSize, (p.su[1] - p.su[0]) * 0.78, "cb-lit")}
+                   style={{ width: wide, height: high, transform: put(at.lit, p.su[0], p.slab[1]), opacity: it.on ? 1 : 0 }}>
+                {number(text, at.litSize, "cb-lit")}
               </div>
             ))}
           </div>
@@ -268,6 +269,7 @@ const CONCRETE_CSS = `
   transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity var(--cb-turn) ease; }
 .cb-leave { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .4) ease; }
 .cb-enter { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .5) ease calc(var(--cb-turn) * .45); }
+.cb-rise { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .25) ease calc(var(--cb-turn) * var(--cb-late)); }
 .cb-off { transition: opacity var(--cb-fade) ease; }
 @keyframes cb-in { from { opacity: 0; } }
 .cb-num { position: relative; line-height: 1; white-space: nowrap; font-kerning: normal; }
@@ -277,9 +279,10 @@ const CONCRETE_CSS = `
 .cb-incoming .cb-dim { color: #a37c5a; }
 .cb-ready .cb-dim { color: #857566; }
 .cb-oos .cb-dim { color: #77695d; }
-.cb-seam { position: absolute; left: 0; right: 0; top: -2px; height: 5px; background: linear-gradient(180deg, rgba(0,0,0,.72) 55%, rgba(255,226,198,.30) 56%, rgba(255,226,198,.05)); }
-.cb-strike { position: absolute; left: 50%; top: 50%; height: 3px;
-  background: linear-gradient(90deg, rgba(222,198,174,.25), rgba(240,216,192,.9) 45%, rgba(222,198,174,.4)); box-shadow: 0 2px 1px rgba(0,0,0,.55); }
+/* The joint between two blocks: a dark gap, and the light on the edge of the lower one. */
+.cb-seam { position: absolute; top: -3px; height: 7px; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.88) 16%, rgba(0,0,0,.88) 58%, rgba(255,226,198,.34) 62%, rgba(255,226,198,.10) 80%, rgba(255,226,198,0)); }
+.cb-strike { position: absolute; left: 50%; top: 50%; height: 2px;
+  background: linear-gradient(90deg, rgba(222,198,174,0), rgba(240,216,192,.62) 22%, rgba(245,224,202,.92) 60%, rgba(222,198,174,0)); box-shadow: 0 1.5px 1px rgba(0,0,0,.4); }
 .cb-incoming .cb-lit { color: #fad6a0; text-shadow: 0 .022em .018em rgba(48,26,8,.85), 0 .05em .10em rgba(30,15,4,.55), 0 0 .28em rgba(255,176,84,.28); }
 .cb-ready .cb-lit { color: #2a2420; text-shadow: 0 .014em .008em rgba(255,250,242,.75), 0 -.010em .012em rgba(0,0,0,.65); }
 
@@ -292,6 +295,6 @@ const CONCRETE_CSS = `
 /* No movement asked for: the numbers still change places, so everyone's turn in
    the light comes; they just appear there instead of rising. */
 @media (prefers-reduced-motion: reduce) {
-  .cb-item, .cb-leave, .cb-enter { transition: opacity var(--cb-fade) ease; }
+  .cb-item, .cb-leave, .cb-enter, .cb-rise { transition: opacity var(--cb-fade) ease; }
 }
 `;

@@ -12,10 +12,11 @@ const N = [-Math.sin(YAW), Math.cos(YAW)];  // into the pillar
 const SLAB_OUT = -0.02, RADIUS = 0.036;
 
 export const PILLARS = [
+  // lift: the number above the slab stands a little higher than one pitch
   { id: "incoming", title: "INCOMING", x: -0.8255, z: 3.603, win: [0.0727, 0.561], top: 0.792,
-    slab: [0.352, 0.585], su: [0.088, 0.557], centre: 0.4685, pitch: 0.2, size: 0.129, litSize: 0.153, shift: 0.030, litShift: 0.009 },
+    slab: [0.352, 0.585], su: [0.088, 0.546], centre: 0.4685, pitch: 0.2, size: 0.129, litSize: 0.153, shift: 0.030, litShift: 0.0145, lift: 0.030 },
   { id: "ready", title: "READY", x: -0.1566, z: 3.776, win: [0.085, 0.611], top: 0.808,
-    slab: [0.308, 0.563], su: [0.099, 0.594], centre: 0.4355, pitch: 0.24, size: 0.136, litSize: 0.163, shift: 0.016, litShift: 0 },
+    slab: [0.308, 0.563], su: [0.099, 0.5705], centre: 0.4355, pitch: 0.24, size: 0.136, litSize: 0.163, shift: 0.016, litShift: 0.0117, lift: 0.018 },
   { id: "oos", title: "OUT OF STOCK", x: 0.5522, z: 3.97, win: [0.09, 0.728], top: 0.813,
     slab: null, centre: 0.655, pitch: 0.245, size: 0.149, shift: 0.016 },
 ];
@@ -24,6 +25,35 @@ export const PILLARS = [
 export function project(p, u, v, d = 0) {
   const x = p.x + U[0] * u + N[0] * d, z = p.z + U[1] * u + N[1] * d;
   return [CX + (F * x) / z, HORIZON - (F * (v - CAM_H)) / z];
+}
+
+// The other way: which (u, v) of the plane `d` into the pillar is seen at stage px (X, Y).
+export function unproject(p, X, Y, d = 0) {
+  const r = (X - CX) / F;
+  const u = (r * (p.z + N[1] * d) - p.x - N[0] * d) / (U[0] - r * U[1]);
+  return [u, CAM_H + ((HORIZON - Y) * (p.z + U[1] * u + N[1] * d)) / F];
+}
+const depthAt = (p, u, d) => p.z + U[1] * u + N[1] * d;
+
+// Where one order number stands in a slot, and how large, in scene units: on the
+// back wall of the window (dim) and on the slab in front of it (lit). A number on
+// its way is drawn on both, and the slab's edge decides which of the two is seen;
+// so in every slot both cover the very same spot of the screen, at the same size.
+export function pose(p, slot, text) {
+  const wall = [backLeft(p), p.win[1] - 0.002];
+  const size = numberSize(text, p.size, (wall[1] - wall[0] - 2 * p.shift) * 0.84);
+  const at = [(wall[0] + wall[1]) / 2 + p.shift, p.centre - slot * p.pitch + (slot < 0 ? p.lift || 0 : 0)];
+  if (!p.slab) return { size, dim: { u: at[0], v: at[1], scale: 1 } };
+  const width = p.su[1] - p.su[0], litSize = numberSize(text, p.litSize, width * 0.78);
+  if (slot === 0) {
+    // A little right of the middle, as in the mock-up; a long one has no room for that.
+    const free = (width - textEm(text) * litSize) / width / 0.36;
+    const u = (p.su[0] + p.su[1]) / 2 + p.litShift * Math.max(0, Math.min(1, free)), v = (p.slab[0] + p.slab[1]) / 2;
+    const [du, dv] = unproject(p, ...project(p, u, v, SLAB_DEPTH), RECESS);
+    return { size, litSize, lit: { u, v, scale: 1 }, dim: { u: du, v: dv, scale: (litSize * depthAt(p, du, RECESS)) / depthAt(p, u, SLAB_DEPTH) / size } };
+  }
+  const [u, v] = unproject(p, ...project(p, at[0], at[1], RECESS), SLAB_DEPTH);
+  return { size, litSize, dim: { u: at[0], v: at[1], scale: 1 }, lit: { u, v, scale: (size * depthAt(p, u, SLAB_DEPTH)) / depthAt(p, at[0], RECESS) / litSize } };
 }
 
 // Local px per scene unit on a pillar, about 1:1 with the stage at its front.
@@ -64,8 +94,12 @@ export function backLeft(p) {
 
 // The lit slab as drawn, with the line of light round it: its cut-out.
 export function slabOutline(p) {
-  const g = 0.0048, [a, b] = p.su, [lo, hi] = p.slab;
-  return [[a - g, lo - g], [b + g, lo - g], [b + g, hi + g], [a - g, hi + g]].map(([u, v]) => project(p, u, v, -0.013));
+  const g = 0.0024, q = 0.0109, [a, b] = p.su, [lo, hi] = p.slab;
+  const out = [];
+  for (const [u, v, from] of [[b + g - q, lo - g + q, -90], [b + g - q, hi + g - q, 0], [a - g + q, hi + g - q, 90], [a - g + q, lo - g + q, 180]]) {
+    for (let i = 0; i <= 6; i++) { const t = ((from + 15 * i) * Math.PI) / 180; out.push(project(p, u + q * Math.cos(t), v + q * Math.sin(t), SLAB_DEPTH)); }
+  }
+  return out;
 }
 
 // Widths of Inter Bold's characters, in em (the numerals the board bundles).

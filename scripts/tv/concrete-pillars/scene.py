@@ -48,11 +48,37 @@ def prism(name,pts,p,d0,d1,mat):
     if mat: me.materials.append(mat)
     return o
 def rect(a,b,c,d): return [(a,c),(b,c),(b,d),(a,d)]
+def ramp(stops,x):
+    x=min(max(x,stops[0][0]),stops[-1][0])
+    for (x0,c0),(x1,c1) in zip(stops,stops[1:]):
+        if x<=x1: f=(x-x0)/(x1-x0); return [a+(b-a)*f for a,b in zip(c0,c1)]
+def mist(name,grid):
+    # drawn light: rows of (position, (r,g,b,alpha)); seen by the camera only, it lights nothing
+    n,m=len(grid),len(grid[0]); me=bpy.data.meshes.new(name); me.from_pydata([q[0] for w_ in grid for q in w_],[],[(i*m+j,i*m+j+1,(i+1)*m+j+1,(i+1)*m+j) for i in range(n-1) for j in range(m-1)])
+    ca=me.color_attributes.new("Lit","FLOAT_COLOR","POINT"); ca.data.foreach_set("color",[v for w_ in grid for q in w_ for v in q[1]])
+    mt=bpy.data.materials.new(name); mt.use_nodes=True; nn=mt.node_tree.nodes; nn.clear(); L=mt.node_tree.links
+    at=nn.new("ShaderNodeAttribute"); at.attribute_name="Lit"; e=nn.new("ShaderNodeEmission"); t=nn.new("ShaderNodeBsdfTransparent"); mx=nn.new("ShaderNodeMixShader"); o_=nn.new("ShaderNodeOutputMaterial")
+    L.new(at.outputs["Color"],e.inputs[0]); L.new(at.outputs["Alpha"],mx.inputs[0]); L.new(t.outputs[0],mx.inputs[1]); L.new(e.outputs[0],mx.inputs[2]); L.new(mx.outputs[0],o_.inputs[0])
+    me.materials.append(mt); o=link(bpy.data.objects.new(name,me)); o.visible_diffuse=o.visible_glossy=o.visible_shadow=o.visible_transmission=False; return o
+def rounded(a,b,c,d,q,k=7):
+    # outline (u,v,normal u,normal v), counter-clockwise from the bottom right corner
+    out=[]
+    for cu,cv,s_ in ((b-q,c+q,-90),(b-q,d-q,0),(a+q,d-q,90),(a+q,c+q,180)):
+        for i in range(k+1): t=math.radians(s_+90*i/k); out.append((cu+q*math.cos(t),cv+q*math.sin(t),math.cos(t),math.sin(t)))
+    return out
+import random; RND=random.Random(5)
+def worn(p,line,side,wide,col):
+    # a pillar's edge: a soft, chipped, uneven line of light. line(t) -> (u,v), side = direction across it
+    n=700; walk=.5; rows=[]; hi=[RND.random() for _ in range(n+1)]
+    for i in range(n+1):
+        walk=min(1,max(.12,walk+RND.uniform(-.10,.10))); chip=.45 if hi[i]>.93 else 1; a=(.30+.70*walk)*chip; w=wide*(.65+.6*walk); u,v=line(i/n)
+        rows.append([(P(p,u+side[0]*w*k,v+side[1]*w*k,-.0008),(*col,a*f)) for k,f in ((-.10,0),(.12,.85),(.38,.62),(.70,.22),(1.15,0))])
+    mist("worn",rows)
 def bevel(o,w,seg=3):
     m=o.modifiers.new("b","BEVEL"); m.width=w; m.segments=seg; m.limit_method="ANGLE"; m.angle_limit=math.radians(40); m.harden_normals=False
-CON=concrete("con",(.134,.1125,.0985),bump=1.9); RECESS=concrete("recess",(.044,.038,.034),contrast=.8)
-SLAB_A=concrete("slabA",(.208,.147,.103),bump=.9,contrast=.62); SLAB_W=concrete("slabW",(.70,.62,.54),bump=.6,contrast=.55)
-FLOOR=concrete("floor",(.085,.073,.063),rough=.30,bump=2.2,spec=1.0,contrast=2.4,flat=.07); WALL=concrete("wall",(.041,.035,.032),bump=.6)
+CON=concrete("con",(.134,.1125,.0985),bump=1.9); RECESS=concrete("recess",(.044,.038,.034),contrast=.8); RECESS_O=concrete("recessO",(.088,.077,.068),bump=1.2); INNER=concrete("inner",(.13,.109,.095),bump=1.5)
+SLAB_A=concrete("slabA",(.235,.158,.104),bump=1.7,contrast=.95); SLAB_W=concrete("slabW",(.66,.585,.505),bump=1.0,contrast=.62)
+FLOOR=concrete("floor",(.085,.073,.063),rough=.30,bump=2.2,spec=1.0,contrast=2.4,flat=.07); WALL=concrete("wall",(.020,.0175,.016),bump=.6)
 def area(loc,target,size,power,col,tall=None):
     l=bpy.data.lights.new("a","AREA"); l.size=size; l.shape="RECTANGLE"; l.size_y=tall or size; l.energy=power; l.color=col; o=link(bpy.data.objects.new("a",l)); o.location=loc; o.rotation_euler=(Vector(target)-Vector(loc)).to_track_quat("-Z","Y").to_euler(); o.visible_camera=False; o.visible_glossy=False; return o
 AMB=(1,.36,.045); WHT=(1,.73,.47)
@@ -63,7 +89,8 @@ for p in G["pillars"]:
     a,b=p["win"]; top=p["top"]; r=.036
     o=BODY[p["id"]]=prism(p["id"],rect(0,p["w"],0,p["h"]),p,0,1.4 if p["id"]=="incoming" else G["depth"],CON)
     arc=lambda cu,cv,s,e:[(cu+r*math.cos(t),cv+r*math.sin(t)) for t in [math.radians(s+(e-s)*i/14) for i in range(15)]]
-    cut=prism("cut",[(a,-.05),(b,-.05)]+arc(b-r,top-r,0,90)+arc(a+r,top-r,90,180),p,-.1,G["recess"],RECESS)
+    cut=prism("cut",[(a,-.05),(b,-.05)]+arc(b-r,top-r,0,90)+arc(a+r,top-r,90,180),p,-.1,G["recess"],None); cut.data.materials.append(RECESS_O if p["id"]=="oos" else RECESS); cut.data.materials.append(INNER)
+    for f_ in cut.data.polygons: f_.material_index=0 if abs(f_.normal.dot(N))>.9 else 1
     m=o.modifiers.new("c","BOOLEAN"); m.object=cut; m.solver="EXACT"; m.material_mode="TRANSFER"; cut.hide_render=True; bevel(o,.0045)
     # label and its line
     cu=bpy.data.curves.new("t","FONT"); cu.body=p["label"]; cu.font=font; cu.size={"incoming":.054,"ready":.059,"oos":.0605}[p["id"]]; cu.space_character={"incoming":1.62,"ready":1.72,"oos":1.66}[p["id"]]; cu.align_x="CENTER"; cu.extrude=.0006
@@ -78,32 +105,30 @@ for p in G["pillars"]:
     prism("fl",rect(a+.002,b-.002,.0,.0036),p,.002,.005,emit("fl",(1,.43,.09) if p["id"]=="incoming" else (1,.74,.46),(1.9 if ON else .28)*(1 if p["id"]!="oos" else .8)))
     h_=prism("fh",rect(a+.0,b-.0,.004,.010),p,-.030,-.026,emit("fh",col,s*3.0)); h_.visible_camera=False; h_.visible_glossy=False
     prism("fl2",rect(.0,p["w"],.0,.0014),p,-.006,-.004,emit("fl2",col,(.55 if ON else .12)))
-    edge=emit("edge",(.62,.51,.42),.55); n=edge.node_tree.nodes; L=edge.node_tree.links; e=[x for x in n if x.type=="EMISSION"][0]
-    g_=n.new("ShaderNodeNewGeometry"); q=n.new("ShaderNodeTexNoise"); q.inputs["Scale"].default_value=60; q.inputs["Detail"].default_value=8; q.inputs["Roughness"].default_value=.75; L.new(g_.outputs["Position"],q.inputs["Vector"])
-    mr=n.new("ShaderNodeMapRange"); mr.inputs[1].default_value=.42; mr.inputs[2].default_value=.70; mr.inputs[3].default_value=.05; mr.inputs[4].default_value=.80; L.new(q.outputs["Fac"],mr.inputs[0]); L.new(mr.outputs[0],e.inputs[1])
-    prism("et",rect(.001,p["w"]-.001,p["h"]-.0022,p["h"]-.0002),p,-.0004,.001,edge)
-    prism("ev",rect(.0002,.0011,.0,p["h"]-.002),p,-.0004,.001,edge)
+    EC=(.50,.40,.33); worn(p,lambda t:(t*p["w"],p["h"]),(0,-1),.0052,EC); worn(p,lambda t:(0,t*p["h"]),(1,0),.0042,EC)
+    if ON: # the light on the floor in front of the window, drawn out towards us
+        tint=(1,.44,.12) if p["id"]=="incoming" else (1,.76,.52); base=.50 if p["id"]=="incoming" else .40 if p["id"]=="ready" else .24; walk=.5; rows=[]
+        for i in range(161):
+            walk=min(1,max(.1,walk+RND.uniform(-.28,.28))); q=P(p,a-.03+(b-a+.06)*i/160,0,-.004); e_=min(1,i/14,(160-i)/14); c_=Vector((0,0,0))
+            rows.append([((q*(1-t)+c_*t)+Vector((0,0,.0004)),(*tint,base*e_*(.35+.65*walk)*f)) for t,f in ((0,1),(.04,.62),(.10,.36),(.20,.16),(.34,.05),(.5,0))])
+        mist("streak",rows)
     if ON and p["slab"]:
         A=p["id"]=="incoming"; v0,v1=p["slab"]; s0,s1=p["su"]
-        so=prism("slab_"+p["id"],rect(s0,s1,v0,v1),p,-.020,.045,SLAB_A if A else SLAB_W); bevel(so,.0095,5)
-        # the slab's lit edge: a soft fall of light measured from the mock-up, from inside the edge (below 0) outwards; (distance, colour)
-        fall=[(-.0052,(.20,.088,.030)),(-.0030,(.42,.18,.048)),(-.0008,(.80,.40,.115)),(.0010,(1.0,.64,.22)),(.0028,(.86,.40,.075)),(.0050,(.52,.19,.018)),(.0080,(.33,.085,.004))] if A else [(-.0052,(.50,.39,.29)),(-.0030,(.66,.53,.41)),(-.0008,(.86,.72,.56)),(.0010,(1.0,.89,.74)),(.0028,(.82,.66,.49)),(.0050,(.50,.36,.24)),(.0080,(.27,.18,.11))]
-        def at(x):
-            x=min(max(x,fall[0][0]),fall[-1][0])
-            for (x0,c0),(x1,c1) in zip(fall,fall[1:]):
-                if x<=x1: f=(x-x0)/(x1-x0); return tuple(a+(b-a)*f for a,b in zip(c0,c1))
-        def ring(o0,o1,d,m,sides):
-            if "l" in sides: prism("glow",rect(s0-o1,s0-o0,v0-min(o1,.0030),v1+min(o1,.0030)),p,d,d+.0004,m)
-            if "r" in sides: prism("glow",rect(s1+o0,s1+o1,v0-o1,v1+o1),p,d,d+.0004,m)
-            if "t" in sides: prism("glow",rect(s0-o0,s1+o0,v1+o0,v1+o1),p,d,d+.0004,m)
-            if "b" in sides: prism("glow",rect(s0-o0,s1+o0,v0-o1,v0-o0),p,d,d+.0004,m)
-        st_=.0006; x=-.0052
-        while x<.0080:
-            sides="ltrb" if x<.0030 else "l" if x<.0080 else ""
-            ring(x,x+st_,-.0212,emit("glow",at(x+st_/2),1.0),sides); x+=st_
+        RD=.0085; RO=rounded(s0,s1,v0,v1,RD)
+        so=prism("slab_"+p["id"],[q[:2] for q in RO],p,-.020,.045,SLAB_A if A else SLAB_W); bevel(so,.0085,6)
+        # its edges in the light behind it, measured from the mock-up: (distance out, (r,g,b,alpha)) — wide on the left where the gap is seen, a thin line along top and bottom, hardly any on the right
+        if A: LE=[(-.0080,(.40,.19,.055,0)),(-.0045,(.50,.25,.075,.45)),(-.0015,(.82,.46,.16,.95)),(.0006,(1,.68,.27,1)),(.0026,(.80,.37,.075,1)),(.0055,(.50,.175,.014,1)),(.0100,(.36,.10,.005,.95)),(.0150,(.22,.055,.002,.9))]
+        else: LE=[(-.0080,(.62,.50,.38,0)),(-.0045,(.62,.51,.39,.4)),(-.0015,(.80,.67,.53,.9)),(.0004,(1,.90,.76,1)),(.0020,(.70,.55,.40,1)),(.0050,(.42,.31,.21,1)),(.0095,(.36,.25,.165,.95)),(.0136,(.25,.17,.11,.9))]
+        TB=[(-.0032,(*LE[2][1][:3],0)),(-.0010,(*LE[2][1][:3],.55)),(.0004,(*LE[3][1][:3],1)),(.0015,(*LE[4][1][:3],.9)),(.0040,(*LE[5][1][:3],.42)),(.0090,(*LE[6][1][:3],.14)),(.0170,(*LE[7][1][:3],0))]
+        RI=[(-.0040,(*LE[1][1][:3],0)),(-.0008,(*LE[1][1][:3],.16)),(.0006,(*LE[4][1][:3],.26)),(.0030,(*LE[5][1][:3],.34)),(.0148,(*LE[6][1][:3],.34))]
+        def edge_(q,o_):
+            wl,wr,wt=max(0,-q[2])**2,max(0,q[2])**2,q[3]**2; cs=[(w_,ramp(R_,o_)) for w_,R_ in ((wl,LE),(wr,RI),(wt,TB))]; al=sum(w_*c[3] for w_,c in cs); 
+            return (*[sum(w_*c[3]*c[k] for w_,c in cs)/max(al,1e-6) for k in range(3)],al)
+        OFF=[-.0080+.0004*k for k in range(63)]
+        mist("edge",[[(P(p,q[0]+q[2]*o_,q[1]+q[3]*o_,-.0204 if o_<=.0004 else -.0204+min(.0204,(o_-.0004)*4)),edge_(q,o_)) for o_ in OFF] for q in RO+RO[:1]])
         # the light itself: strips the camera does not see, beside, above and below the slab
-        hm=emit("hid",AMB if A else WHT,(105 if A else 44)); vm=emit("hid2",AMB if A else WHT,(7 if A else 10))
-        for q_,d_,m_ in ((rect(s0-.012,s0-.006,v0+.0,v1-.0),-.042,hm),(rect(s1+.006,s1+.012,v0+.0,v1-.0),-.042,hm),(rect(s0+.01,s1-.01,v1+.006,v1+.011),.034,vm),(rect(s0+.01,s1-.01,v0-.011,v0-.006),.034,vm)):
+        hm=emit("hid",AMB if A else WHT,(100 if A else 30)); vm=emit("hid2",AMB if A else WHT,(6 if A else 8)); gm_=emit("gap",AMB if A else WHT,(26 if A else 16))
+        for q_,d_,m_ in ((rect(s0-.012,s0-.006,v0+.0,v1-.0),-.042,hm),(rect(s1+.006,s1+.012,v0+.0,v1-.0),-.042,hm),(rect(s1+.002,s1+.004,v0-.01,v1+.01),.040,gm_),(rect(a+.003,a+.005,v0-.01,v1+.01),.040,gm_),(rect(s0+.01,s1-.01,v1+.006,v1+.011),.034,vm),(rect(s0+.01,s1-.01,v0-.011,v0-.006),.034,vm)):
             h_=prism("hid",q_,p,d_-.004,d_,m_); h_.visible_camera=False; h_.visible_glossy=False; q9=bpy.data.collections.new("h9"); q9.objects.link(BODY[p["id"]]); h_.light_linking.receiver_collection=q9
         # the window's own edges catch the light, from a little above the slab down to the floor
         a0,b0=p["win"]; em=emit("arris",AMB if A else WHT,.95 if A else .75); hv=emit("hv",AMB if A else WHT,9 if A else 4)
@@ -122,8 +147,8 @@ def plane(vs,mat):
     me=bpy.data.meshes.new("pl"); me.from_pydata(vs,[],[(0,1,2,3)]); me.materials.append(mat); link(bpy.data.objects.new("pl",me))
 plane([(-4,.3,0),(4,.3,0),(4,8,0),(-4,8,0)],FLOOR); plane([(-4,5.6,-.1),(4,5.6,-.1),(4,5.6,4),(-4,5.6,4)],WALL)
 for p in G["pillars"]:
-    c=P(p,0,.62,0) # each side face is lit near its front edge and falls away to the back
-    l_=area(c-U*.30+N*.03+Vector((0,0,.06)),c+N*.05,.16,2.5,(1,.855,.73),.85); q=bpy.data.collections.new("sd"+p["id"]); q.objects.link(BODY[p["id"]]); l_.light_linking.receiver_collection=q
+    c=P(p,0,.70,0) # each side face is lit near its front edge and falls away to the back
+    l_=area(c-U*.30+N*.03+Vector((0,0,.06)),c+N*.05,.13,{"incoming":5.2,"ready":3.4,"oos":2.5}[p["id"]],(1,.87,.76),.62); q=bpy.data.collections.new("sd"+p["id"]); q.objects.link(BODY[p["id"]]); l_.light_linking.receiver_collection=q
 area((-1.0,.6,2.6),(-.5,4,.5),1.2,33,(1,.855,.73)); area((1.5,.8,2.7),(1.0,4.2,.5),1.2,46,(1,.855,.73))      # soft front fill
 area((.5,5.2,2.6),(.2,4.0,1.0),1.2,16,(1,.86,.74))    # from behind: the bright top edges
 W=bpy.data.worlds.new("w"); S.world=W; W.use_nodes=True; W.node_tree.nodes["Background"].inputs[0].default_value=(.010,.009,.008,1)
