@@ -1,155 +1,174 @@
 // ─── CONCRETE TV BOARD ────────────────────────────────────────────────────────
-// The Concrete look of the customer pickup board (Junid's mockup, 29 Nov 2026),
-// drawn for the Concrete division's TV (Section 1: Concrete + Pine — the board
-// at ?section=1#tv, and the in-app DISPLAY role on a Concrete/Pine account).
-// TvDisplayMockup picks it by division; it is the SAME board as Marathon's —
-// same orders (decided upstream in App.jsx TvWithAutoCollect), same four
-// columns, same paging, same watchdog — in a different skin:
+// The Concrete look of the customer pickup board (Junid's mock-up, 27 Dec 2026):
+// three concrete pillars — INCOMING, READY, OUT OF STOCK — with the order
+// numbers turning slowly through a lit slot. Drawn for the Concrete division's
+// TV (Section 1: Concrete + Pine — the board at ?section=1#tv, and the in-app
+// DISPLAY role on a Concrete/Pine account). TvDisplayMockup picks it by division.
 //
-//   top-left    the metallic C (public/tv/concrete/logo-c.png)
-//   top-centre  the letter-spaced CONCRETE wordmark with a soft glow — real
-//               SVG paths traced from the mockup (./concreteWordmark.js)
-//   top-right   a live 24 h clock, the date below ("SUN 29 NOV 2026"), SAST
-//   middle      dark frosted-glass columns — only while there are orders; an
-//               empty queue is the clean mockup: background, header, bar
-//   bottom      a thin rounded glass bar: small wordmark left, the REAL
-//               connection status right (.info/connected): green "System
-//               connected." / red "Reconnecting…"
+// It is the SAME board as Marathon's underneath: the orders and which column
+// each is in are decided upstream (App.jsx TvWithAutoCollect, buildBoard), and
+// the watchdog is the shared one. Only the drawing differs:
+//   concretePillars.js  where the pillars stand (the camera of the pictures)
+//   concreteReel.js     which number is in which slot, and what comes next
+//   concreteDemo.js     made-up orders for ?demo=…
+//   public/tv/concrete  the pictures (scripts/tv/concrete-pillars makes them)
 //
-// The background is the Concrete division's own photo list (Display Workshop
-// → TV Ad → TV background → Concrete), else the clean plate cut from the
-// mockup (scripts/tv/concrete-tv-assets.py). No Marathon specials, promo tape
-// or Marathon ad overlay are drawn here: Concrete is its own brand.
+// Orders scheduled for tomorrow are deliberately not on this board (Junid,
+// 27 Dec 2026), nor is any clock, count or connection mark. A lost connection
+// is therefore not visible to customers: the last orders stay up and the
+// watchdog mends the board, as before. data-status carries it for a technician.
 //
-// DISPLAY-ONLY: writes nothing. Its only own read is `.info/connected` plus
-// the division's small background-metadata node.
-import { useEffect, useMemo, useState } from "react";
+// It runs all day on a TV: only transform and opacity ever change, the light is
+// part of the pictures, and a window holds at most five numbers however long
+// the queue is.
+//
+// DISPLAY-ONLY: writes nothing. Its only own read is `.info/connected`.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { serverNowMs } from "../../utils/serverTime";
-import { buildBoard, clockText, shortDateText, pageRows } from "./queueBoardRows";
-import { DEMO_BOARD, isDemoMode } from "./queueBoardDemo";
+import { buildBoard } from "./queueBoardRows";
 import { boardStatus } from "./boardHealth";
 import { useBoardWatchdog } from "./useBoardWatchdog";
-import { STAGE_W, STAGE_H, useStageScale, useRtdbConnected, useBoardBackground, BoardBackground } from "./boardShared";
-import { CONCRETE_WORDMARK } from "./concreteWordmark";
+import { STAGE_W, STAGE_H, useStageScale, useRtdbConnected } from "./boardShared";
+import { DEMO_SCENES, demoScene, demoSpeed } from "./concreteDemo";
+import { PILLAR_FONT } from "./concreteFont";
+import { advance, emptyReel, reelRows, FADE_MS, TURN_MS, LIT_LONG, LIT_SHORT, PLAIN } from "./concreteReel";
+import {
+  PILLARS, LIT_BOX, RECESS_DEPTH, SLAB_DEPTH, backLeft, numberSize, pillarsStageScale, planeMatrix, slabBox, unitPx,
+} from "./concretePillars";
 
-export const CONCRETE_PLATE_URL = "/tv/concrete/plate-3840.jpg";
-export const CONCRETE_LOGO_URL = "/tv/concrete/logo-c.png";
-const PAGE_MS = 8000;
-const FONT = "'Outfit', 'Helvetica Neue', Arial, sans-serif";
+const SEATS = { incoming: LIT_LONG, ready: LIT_SHORT, oos: PLAIN };
+const ART = "/tv/concrete/";
 
-const COLORS = {
-  green: "#5BE37D",
-  red:   "#FF5A4F",
-  amber: "#F2B33D",
-  white: "#F4F4F5",
-  steel: "#A9B1BC",
+// How visible a number is in each slot of its window (0 = the lit slot, where
+// the slab covers it; out of sight elsewhere).
+const DIM = {
+  incoming: { "-1": 0.42, 0: 0.9, 1: 0.92, 2: 0.4 },
+  ready: { "-1": 0.62, 0: 0.8, 1: 0.72 },
+  oos: { 0: 0.8, 1: 0.8, 2: 0.62 },
 };
 
-// The same four columns as the Marathon board, in the same order.
-export const CONCRETE_COLUMNS = [
-  { id: "incoming", title: "INCOMING ORDERS",        accent: COLORS.white },
-  { id: "ready",    title: "READY FOR PICKUP",       accent: COLORS.green },
-  { id: "oos",      title: "OUT OF STOCK",           accent: COLORS.amber },
-  { id: "tomorrow", title: "SCHEDULED FOR TOMORROW", accent: COLORS.steel },
-];
-
-// The status line. Green only when the socket is connected AND the orders read
-// is not being refused (a green dot over a dead feed is what 28 Nov taught us);
-// anything else is "Reconnecting…" in red — the board is trying again.
-export function concreteStatusFace({ connected, status = null }) {
-  const ok = status ? (connected === true && status !== "refused" && status !== "offline") : connected === true;
-  return ok
-    ? { ok: true, color: COLORS.green, label: "System connected." }
-    : { ok: false, color: COLORS.red, label: "Reconnecting…" };
-}
-
-// Order numbers are read from across the shop on a 65" 4K TV: a 3-digit order
-// is drawn 112 stage px tall (≈ 6 cm cap height on the panel); a layby number
-// ("L-366") steps down so it still fits its column.
-export function concreteNumberSize(n) {
-  const len = String(n).length;
-  if (len <= 3) return 112;
-  if (len <= 5) return 88;
-  if (len === 6) return 76;
-  return 64;
-}
-
-// Concrete's content reaches 56 px from the stage's sides (the bar), so the
-// stage is never scaled past what keeps that on screen; on a 16:9 TV this is
-// exactly full-screen.
-export function concreteStageScale(vw, vh) {
-  const cover = Math.max(vw / STAGE_W, vh / STAGE_H);
-  return Math.min(cover, vw / (2 * 912), vh / STAGE_H);
-}
-
-export function Wordmark({ className, title = "CONCRETE" }) {
-  const w = CONCRETE_WORDMARK;
-  return (
-    <svg className={className} viewBox={`0 0 ${w.width} ${w.height}`} role="img" aria-label={title}
-         preserveAspectRatio="xMidYMid meet">
-      {w.dim && <path d={w.dim} fill="#fff" fillOpacity={w.dimOpacity} />}
-      <path d={w.bright} fill="#fff" fillRule="evenodd" />
-    </svg>
-  );
-}
-
-function ConcreteClock() {
-  const [nowMs, setNowMs] = useState(() => serverNowMs());
+// The reel's own clock. It moves on when a frame's time is up; a change in the
+// orders only interrupts a reel that is at rest. A rebuild of the board that
+// changes no order (every 30 s) does not reach it at all.
+export function useReel(rows, seats, speed = 1) {
+  const key = rows.map((r) => r.id).join("\n");
+  const ids = useRef([]);
+  ids.current = key ? key.split("\n") : [];
+  const [frame, setFrame] = useState(() => advance(emptyReel(), ids.current, seats));
+  const now = useRef(frame);
+  const step = (timer) => {
+    const next = advance(now.current.state, ids.current, seats, { timer });
+    now.current = next;
+    setFrame(next);
+  };
+  const first = useRef(true);
   useEffect(() => {
-    const t = setInterval(() => setNowMs(serverNowMs()), 1000);
-    return () => clearInterval(t);
-  }, []);
+    if (first.current) { first.current = false; return; }
+    const { phase } = now.current.state;
+    if (phase === "rest" || (phase === "idle" && now.current.ms === null)) step(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useEffect(() => {
+    if (frame.ms === null) return undefined;
+    const t = setTimeout(() => step(true), frame.ms / speed);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frame, speed]);
+  return frame.state;
+}
+
+// The line through an out-of-stock number runs the height of its block, steep as in the mock-up.
+const STRIKE = (47 * Math.PI) / 180;
+
+const box = ([l, t, r, b], s) => ({ left: l * s, top: t * s, width: (r - l) * s, height: (b - t) * s });
+
+function Picture({ name, at, scale, className, on = true }) {
   return (
-    <div className="cb-clock">
-      <div className="cb-clock-time" data-testid="cb-clock-time">{clockText(nowMs)}</div>
-      <div className="cb-clock-date" data-testid="cb-clock-date">{shortDateText(nowMs)}</div>
-    </div>
+    <img className={className} alt="" aria-hidden="true" draggable="false" style={{ ...box(at, scale), opacity: on ? 1 : 0 }}
+         src={`${ART}${name}-${scale * (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1) > 1.05 ? "4k" : "hd"}.webp`} />
   );
 }
 
-function Column({ column, data, pageTick }) {
-  const { page, pages, rows } = pageRows(data, pageTick);
+function Pillar({ pillar: p, column, scale, speed }) {
+  const rows = useMemo(() => reelRows(column), [column]);
+  const reel = useReel(rows, SEATS[p.id], speed);
+  // A number that is fading out may already be off the list: remember its text.
+  const names = useRef(new Map());
+  for (const r of rows) names.current.set(r.id, r.number);
+  const shown = new Set(reel.items.map((it) => it.id));
+  for (const id of names.current.keys()) if (!shown.has(id) && !rows.some((r) => r.id === id)) names.current.delete(id);
+
+  const k = unitPx(p, scale);
+  const u1 = p.win[1];
+  const lit = rows.length > 0;
+  // The back of the window sits a little to the right of its opening. Every number
+  // carries its own tilt, so nothing has to be clipped: fewer passes for a weak TV.
+  const wall = useMemo(() => [backLeft(p), u1 - 0.002], [p, u1]);
+  const rowAt = planeMatrix(p, wall[0], p.centre + p.pitch / 2, RECESS_DEPTH, scale);
+  // On the slab a number rises only as far as the slab reaches: it takes the light
+  // there while its dim self passes behind.
+  const slabH = p.slab ? p.slab[1] - p.slab[0] : 0;
+  const slabAt = p.slab ? planeMatrix(p, p.su[0], p.slab[1], SLAB_DEPTH, scale) : "";
+
+  const number = (it, size, room, className) => (
+    <span className={`cb-num ${className}`} style={{ fontSize: numberSize(names.current.get(it.id) || "", size, room) * k }}>{names.current.get(it.id)}</span>
+  );
   return (
-    <section className="cb-col" aria-label={column.title} style={{ "--cb-accent": column.accent }}>
-      <header className="cb-col-head">
-        <span className="cb-col-dot" />
-        <span className="cb-col-title">{column.title}</span>
-        <span className="cb-col-count">{data.total}</span>
-      </header>
-      <div className="cb-rows">
-        {rows.map((row, i) => (
-          <div className="cb-row" key={row.key} style={{ animationDelay: `${i * 60}ms` }}>
-            <span className="cb-num" style={{ fontSize: concreteNumberSize(row.number) }}>{row.number}</span>
-            <span className="cb-meta">{row.meta}</span>
+    <section className={`cb-pillar cb-${p.id}`} aria-label={p.title} data-testid={`cb-${p.id}`} data-phase={reel.phase} data-lit={String(lit)}>
+      <Picture className="cb-light" name={`pillars-${p.id}`} at={LIT_BOX[p.id]} scale={scale} on={lit} />
+      <div data-testid={`cb-${p.id}-window`}>
+        {reel.items.map((it) => (
+          <div className={`cb-item ${it.on ? "" : "cb-off"} ${it.slot === SEATS[p.id].max ? "cb-enter" : it.slot < SEATS[p.id].min ? "cb-leave" : ""}`}
+               key={it.k} data-slot={it.slot} data-id={it.id}
+               style={{ width: (wall[1] - wall[0]) * k, height: p.pitch * k, paddingLeft: 2 * p.shift * k,
+                        transform: `${rowAt} translate3d(0,${(it.slot * p.pitch * k).toFixed(2)}px,0)`, opacity: it.on ? DIM[p.id][it.slot] ?? 0 : 0 }}>
+            {it.slot > SEATS[p.id].min && <i className="cb-seam" style={{ left: p.slab ? "10%" : 0 }} />}
+            {number(it, p.size, (wall[1] - wall[0] - 2 * p.shift) * 0.84, "cb-dim")}
+            {!p.slab && <i className="cb-strike" style={{ width: (p.pitch * k) / Math.sin(STRIKE), left: `calc(50% + ${p.shift * k}px)`, transform: `translate(-50%,-50%) rotate(${-STRIKE}rad)` }} />}
           </div>
         ))}
       </div>
-      {pages > 1 && (
-        <div className="cb-pages" aria-hidden="true">
-          {Array.from({ length: pages }, (_, i) => <span key={i} className={i === page ? "cb-page cb-page-on" : "cb-page"} />)}
-        </div>
+      {p.slab && (
+        <>
+          <Picture className="cb-light" name={`slab-${p.id}`} at={slabBox(p)} scale={scale} on={lit} />
+          <div data-testid={`cb-${p.id}-lit`}>
+            {reel.items.filter((it) => Math.abs(it.slot) <= 1).map((it) => (
+              <div className={`cb-item ${it.on ? "" : "cb-off"} ${it.slot === 0 ? "cb-kindle" : "cb-dies"}`} key={it.k} data-slot={it.slot}
+                   style={{ width: (p.su[1] - p.su[0]) * k, height: slabH * k, paddingLeft: 2 * p.litShift * k,
+                            transform: `${slabAt} translate3d(0,${(it.slot * p.rise * k).toFixed(2)}px,0)`, opacity: it.on && it.slot === 0 ? 1 : 0 }}>
+                {number(it, p.litSize, (p.su[1] - p.su[0]) * 0.8, "cb-lit")}
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </section>
   );
 }
 
+function useDemoBoard(scene, speed) {
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (!scene) return undefined;
+    const timers = DEMO_SCENES[scene].slice(1).map(([ms], i) => setTimeout(() => setAt(i + 1), ms / speed));
+    return () => timers.forEach(clearTimeout);
+  }, [scene, speed]);
+  return scene ? DEMO_SCENES[scene][at][1] : null;
+}
+
 export default function ConcreteBoard({ orders, onExit, feed = null }) {
-  const scale = useStageScale(false, concreteStageScale);
-  const backgroundUrl = useBoardBackground("concrete", CONCRETE_PLATE_URL);
+  const scale = useStageScale(false, pillarsStageScale);
 
   const [nowMs, setNowMs] = useState(() => serverNowMs());
   useEffect(() => {
     const t = setInterval(() => setNowMs(serverNowMs()), 30_000);
     return () => clearInterval(t);
   }, []);
-  const [demo] = useState(() => isDemoMode());
-  const [pageTick, setPageTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setPageTick((n) => n + 1), PAGE_MS);
-    return () => clearInterval(t);
-  }, []);
-  const board = useMemo(() => (demo ? DEMO_BOARD : buildBoard(orders || [], nowMs)), [demo, orders, nowMs]);
-  const anyOrders = CONCRETE_COLUMNS.some((c) => (board[c.id]?.total || 0) > 0);
+  const [demo] = useState(() => demoScene());
+  const [speed] = useState(() => (demo ? demoSpeed() : 1));
+  const demoBoard = useDemoBoard(demo, speed);
+  const live = useMemo(() => (demo ? null : buildBoard(orders || [], nowMs)), [demo, orders, nowMs]);
+  const board = demoBoard || live;
 
   const connected = useRtdbConnected();
   const status = feed && !demo
@@ -160,7 +179,6 @@ export default function ConcreteBoard({ orders, onExit, feed = null }) {
     neverAnswered: !!feed && (feed.lastOkAt ?? null) == null,
     enabled: !!feed && !demo,
   });
-  const face = concreteStatusFace({ connected, status });
 
   const exitTv = () => {
     if (!onExit) return;
@@ -189,33 +207,14 @@ export default function ConcreteBoard({ orders, onExit, feed = null }) {
 
   return (
     <>
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-      <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet" />
       <style>{CONCRETE_CSS}</style>
-      <div className="cb-viewport" data-division="concrete">
-        <div className="cb-stage" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
-          <BoardBackground url={backgroundUrl} prefix="cb" />
-
-          <img className="cb-logo" src={CONCRETE_LOGO_URL} alt="" aria-hidden="true" />
-          <h1 className="cb-title"><Wordmark className="cb-wordmark" /></h1>
-          <ConcreteClock />
-
-          {anyOrders && (
-            <main className="cb-cols" data-testid="cb-columns">
-              {CONCRETE_COLUMNS.map((c) => <Column key={c.id} column={c} data={board[c.id]} pageTick={pageTick} />)}
-            </main>
-          )}
-
-          <footer className="cb-bar">
-            <Wordmark className="cb-bar-wordmark" />
-            {demo && <span className="cb-demo">DEMO</span>}
-            <span className="cb-conn" data-testid="cb-status" data-ok={String(face.ok)} role="status" aria-live="polite">
-              <span className="cb-conn-dot" style={{ background: face.color, boxShadow: `0 0 12px ${face.color}99` }} />
-              {face.label}
-            </span>
-          </footer>
-        </div>
+      <div className="cb-viewport" data-division="concrete" data-status={status || undefined} data-demo={demo || undefined}
+           style={{ "--cb-turn": `${TURN_MS / speed}ms`, "--cb-fade": `${FADE_MS / speed}ms` }}>
+        <main className="cb-stage" style={{ width: STAGE_W * scale, height: STAGE_H * scale, marginLeft: (-STAGE_W * scale) / 2, marginTop: (-STAGE_H * scale) / 2 }}>
+          <Picture className="cb-scene" name="pillars-dark" at={[0, 0, STAGE_W, STAGE_H]} scale={scale} />
+          <h1 className="cb-title" style={{ top: 72 * scale, fontSize: 45 * scale }}>CONCRETE</h1>
+          {PILLARS.map((p) => <Pillar key={p.id} pillar={p} column={board[p.id]} scale={scale} speed={speed} />)}
+        </main>
         {onExit && (
           <button type="button" onClick={exitTv} aria-label="Exit TV display" title="Exit TV display (Esc)"
                   className="cb-exit" style={{ opacity: exitVisible ? 0.95 : 0 }}>
@@ -227,85 +226,49 @@ export default function ConcreteBoard({ orders, onExit, feed = null }) {
   );
 }
 
-// Stage px from the mockup (1760×894): × 1080/894 ≈ 1.208 vertically; the
-// header and bar keep the mockup's margins from the screen edges (the plate is
-// the mockup's centred 16:9 window).
 const CONCRETE_CSS = `
-.cb-viewport { position: fixed; inset: 0; overflow: hidden; background: #000; color: ${COLORS.white};
-  font-family: ${FONT}; -webkit-font-smoothing: antialiased; }
-.cb-stage { position: absolute; left: 50%; top: 50%; width: ${STAGE_W}px; height: ${STAGE_H}px; transform-origin: 50% 50%; }
-.cb-bg { position: absolute; inset: 0; overflow: hidden; background: #000; }
-.cb-bg-photo { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; }
-.cb-bg-in { animation: cb-bg-in 1.5s ease both; }
-@keyframes cb-bg-in { from { opacity: 0; } to { opacity: 1; } }
-/* Only a whisper of shade at the top and bottom, so the header and the bar
-   stay legible on a bright photo; the plate itself is already dark there. */
-.cb-bg-dim { position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0) 20%, rgba(0,0,0,0) 82%, rgba(0,0,0,0.28) 100%); }
+@font-face { font-family: "Concrete Pillars"; font-weight: 700; font-display: block; src: url(${PILLAR_FONT}) format("woff2"); }
+.cb-viewport { position: fixed; inset: 0; overflow: hidden; background: #0c0a09; color: #e9dfd5;
+  font-family: "Concrete Pillars", "Helvetica Neue", Arial, sans-serif; font-weight: 700; -webkit-font-smoothing: antialiased; }
+.cb-stage { position: absolute; left: 50%; top: 50%; overflow: hidden; }
+.cb-scene, .cb-light { position: absolute; display: block; max-width: none; pointer-events: none; user-select: none; }
+.cb-light { transition: opacity 1.4s ease; }
+.cb-title { position: absolute; left: 0; right: 0; margin: 0; text-align: center; font: inherit; line-height: 1;
+  letter-spacing: 1.06em; text-indent: 1.06em; color: #ded3ca; white-space: nowrap; }
+/* The turn: slow to start, long to settle — stone, not paper. A number leaving
+   the window is gone before it reaches the top edge; one coming in shows only
+   once it is clear of the floor. */
+.cb-item { position: absolute; left: 0; top: 0; box-sizing: border-box; transform-origin: 0 0; display: flex; align-items: center; justify-content: center;
+  will-change: transform, opacity; animation: cb-in var(--cb-fade) ease;
+  transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity var(--cb-turn) ease; }
+.cb-leave { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .4) ease; }
+.cb-enter { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .5) ease calc(var(--cb-turn) * .45); }
+.cb-dies { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .34) ease calc(var(--cb-turn) * .10); }
+.cb-kindle { transition: transform var(--cb-turn) cubic-bezier(.6,.02,.18,1), opacity calc(var(--cb-turn) * .40) ease calc(var(--cb-turn) * .32); }
+.cb-off { transition: opacity var(--cb-fade) ease; }
+@keyframes cb-in { from { opacity: 0; } }
+.cb-num { position: relative; line-height: 1; white-space: nowrap; font-kerning: normal; }
 
-.cb-logo { position: absolute; left: 72px; top: 30px; height: 160px; width: auto; pointer-events: none; }
-.cb-title { position: absolute; left: 976px; top: 39px; width: 963px; height: 106px; margin: 0; transform: translateX(-50%); }
-.cb-wordmark { display: block; width: 100%; height: 100%;
-  filter: drop-shadow(0 0 2px rgba(255,255,255,0.85)) drop-shadow(0 0 10px rgba(255,255,255,0.45)) drop-shadow(0 0 26px rgba(255,255,255,0.18)); }
-
-.cb-clock { position: absolute; right: 64px; top: 66px; text-align: right; }
-.cb-clock-time { font-weight: 500; font-size: 78px; line-height: 1; letter-spacing: 0.5px;
-  font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.45); }
-.cb-clock-date { margin-top: 12px; font-weight: 400; font-size: 26px; letter-spacing: 0.6px; color: rgba(255,255,255,0.92);
-  text-shadow: 0 1px 8px rgba(0,0,0,0.5); }
-
-/* ── Glass columns, in the band between the header and the bar ─────────── */
-.cb-cols { position: absolute; left: 56px; right: 56px; top: 222px; height: 724px;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
-.cb-col { position: relative; min-width: 0; border-radius: 22px; padding: 26px 28px 0;
-  background: rgba(0,0,0,0.42);
-  -webkit-backdrop-filter: blur(30px) saturate(115%); backdrop-filter: blur(30px) saturate(115%);
-  border: 1px solid rgba(255,255,255,0.16);
-  box-shadow: 0 30px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
-  overflow: hidden; }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .cb-col { background: rgba(8,8,9,0.82); }
-}
-.cb-col-head { display: flex; align-items: center; gap: 14px; height: 60px;
-  border-bottom: 1px solid rgba(255,255,255,0.14); padding-bottom: 14px; }
-.cb-col-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; background: var(--cb-accent);
-  box-shadow: 0 0 12px var(--cb-accent); }
-.cb-col-title { flex: 1; min-width: 0; font-weight: 500; font-size: 17.5px; letter-spacing: 2.2px; white-space: nowrap;
-  overflow: hidden; text-overflow: clip; color: rgba(255,255,255,0.92); }
-.cb-col-count { font-weight: 300; font-size: 48px; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; }
-.cb-rows { position: relative; }
-.cb-row { height: 116px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.08);
-  animation: cb-row-in 0.5s cubic-bezier(.2,.7,.2,1) both; }
-@keyframes cb-row-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-.cb-num { flex: 1; min-width: 0; font-weight: 600; line-height: 1; letter-spacing: -1px; color: #fff; white-space: nowrap;
-  overflow: hidden; text-overflow: clip; font-variant-numeric: tabular-nums; text-shadow: 0 2px 16px rgba(0,0,0,0.5); }
-.cb-meta { flex-shrink: 0; width: 104px; text-align: right; font-weight: 400; font-size: 22px; color: rgba(255,255,255,0.68);
-  white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cb-pages { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; gap: 10px; }
-.cb-page { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.22); transition: background .4s; }
-.cb-page-on { background: var(--cb-accent); box-shadow: 0 0 8px var(--cb-accent); }
-
-/* ── The bar ──────────────────────────────────────────────────────────── */
-.cb-bar { position: absolute; left: 56px; right: 56px; top: 972px; height: 71px; box-sizing: border-box;
-  display: flex; align-items: center; gap: 22px; padding: 0 30px 0 34px; border-radius: 18px;
-  border: 1.5px solid rgba(255,255,255,0.62);
-  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015));
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  box-shadow: 0 0 0 1px rgba(0,0,0,0.55), 0 18px 40px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.10); }
-.cb-bar-wordmark { height: 35px; width: 317px; flex-shrink: 0; margin-left: -18px; }
-.cb-conn { margin-left: auto; display: flex; align-items: center; gap: 14px; font-weight: 500; font-size: 24px;
-  color: rgba(255,255,255,0.95); white-space: nowrap; }
-.cb-conn-dot { width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; }
-.cb-demo { font-size: 13px; font-weight: 600; letter-spacing: 3px; color: ${COLORS.amber};
-  border: 1px solid ${COLORS.amber}88; border-radius: 4px; padding: 3px 8px 3px 11px; }
+/* Unlit numbers: set into the block — dark along the upper edge, a little light on the lower one. */
+.cb-dim { color: #82705f; text-shadow: 0 -.012em .012em rgba(0,0,0,.75), 0 .014em .01em rgba(255,226,196,.20), 0 .03em .09em rgba(0,0,0,.55); }
+.cb-incoming .cb-dim { color: #a37c5a; }
+.cb-ready .cb-dim { color: #857566; }
+.cb-oos .cb-dim { color: #77695d; }
+.cb-seam { position: absolute; left: 0; right: 0; top: -2px; height: 5px; background: linear-gradient(180deg, rgba(0,0,0,.72) 55%, rgba(255,226,198,.30) 56%, rgba(255,226,198,.05)); }
+.cb-strike { position: absolute; left: 50%; top: 50%; height: 3px;
+  background: linear-gradient(90deg, rgba(222,198,174,.25), rgba(240,216,192,.9) 45%, rgba(222,198,174,.4)); box-shadow: 0 2px 1px rgba(0,0,0,.55); }
+.cb-incoming .cb-lit { color: #fad6a0; text-shadow: 0 .022em .018em rgba(48,26,8,.85), 0 .05em .10em rgba(30,15,4,.55), 0 0 .28em rgba(255,176,84,.28); }
+.cb-ready .cb-lit { color: #2a2420; text-shadow: 0 .014em .008em rgba(255,250,242,.75), 0 -.010em .012em rgba(0,0,0,.65); }
 
 .cb-exit { position: fixed; right: 14px; top: 14px; width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 300;
   transition: opacity .3s; -webkit-tap-highlight-color: transparent;
   background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.35); padding: 0;
-  color: #fff; font-size: 20px; line-height: 1; font-weight: 300; }
+  color: #fff; font: 300 20px/1 "Helvetica Neue", Arial, sans-serif; }
 
+/* No movement asked for: the numbers still change places, so everyone's turn in
+   the light comes; they just appear there instead of rising. */
 @media (prefers-reduced-motion: reduce) {
-  .cb-row, .cb-bg-in { animation: none; }
+  .cb-item, .cb-leave, .cb-enter, .cb-dies, .cb-kindle { transition: opacity var(--cb-fade) ease; }
 }
 `;

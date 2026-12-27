@@ -4,7 +4,8 @@
 // asserts the test suite goes RED for each:
 //   • a board shows only its OWN division's photos (the division photo filter);
 //   • website orders are on no TV board (the exclusion), known by structure;
-//   • the bar's status follows .info/connected; the clock is SAST.
+//   • the Concrete reel: a new order takes the light first, a rebuild does not
+//     move it, tomorrow's orders are not drawn; the clock is SAST.
 // A mutation that survives names a promise nobody is testing.
 //
 // Writes nothing but the source files it mutates, and restores each from its
@@ -22,6 +23,7 @@ const F = {
   bg:       new URL("../src/utils/tvBackgrounds.js", import.meta.url),
   shared:   new URL("../src/components/tv/boardShared.jsx", import.meta.url),
   concrete: new URL("../src/components/tv/ConcreteBoard.jsx", import.meta.url),
+  reel:     new URL("../src/components/tv/concreteReel.js", import.meta.url),
   marathon: new URL("../src/components/TvDisplayMockup.jsx", import.meta.url),
   section:  new URL("../src/components/TvBackgroundsSection.jsx", import.meta.url),
   orders:   new URL("../src/utils/tvBoardOrders.js", import.meta.url),
@@ -35,6 +37,8 @@ requireCleanTree(Object.values(F).map((u) => fileURLToPath(u)));
 
 const TESTS = [
   "src/components/tv/ConcreteBoard.render.test.jsx",
+  "src/components/tv/concreteReel.test.js",
+  "src/components/tv/queueBoardRows.test.js",
   "src/utils/tvBackgrounds.division.test.js",
   "src/components/TvBackgroundsSection.io.test.js",
   "src/utils/tvBoardOrders.test.js",
@@ -66,9 +70,6 @@ const MUTATIONS = [
   ["the board's read ignores its division", F.bg,
     "const path = tvBackgroundsPath(division);",
     'const path = tvBackgroundsPath("marathon");'],
-  ["the Concrete board draws Marathon's list", F.concrete,
-    'useBoardBackground("concrete", CONCRETE_PLATE_URL)',
-    'useBoardBackground("marathon", CONCRETE_PLATE_URL)'],
   ["the Marathon board draws Concrete's list", F.marathon,
     'useBoardBackground("marathon", wallPhoto)',
     'useBoardBackground("concrete", wallPhoto)'],
@@ -113,9 +114,15 @@ const MUTATIONS = [
     "const ranges = [[TV_ORDER_KEY_START, TV_ORDER_KEY_END]];",
     'const ranges = [[TV_ORDER_KEY_START, TV_ORDER_KEY_END], ["AAA", "QZZ"], ["RAA", "ZZZ"]];'],
   // ── connection bar and clock ──
-  ["the bar is always green", F.concrete,
-    "  return ok\n    ? { ok: true,",
-    "  return true\n    ? { ok: true,"],
+  ["tomorrow's orders are drawn in OUT OF STOCK", F.concrete,
+    "column={board[p.id]}",
+    'column={p.id === "oos" ? board.tomorrow : board[p.id]}'],
+  ["the reel knows an order by its position again", F.reel,
+    'return String(row?.key ?? row?.number ?? "").replace(/:\\d+$/, "");',
+    'return String(row?.key ?? row?.number ?? "");'],
+  ["a new order waits its turn at the end of the round", F.reel,
+    "if (fresh.length) s.next = fresh[0];",
+    ""],
   ["the bar ignores .info/connected", F.shared,
     "      if (snap.val() === true) {",
     "      if (true) {"],
