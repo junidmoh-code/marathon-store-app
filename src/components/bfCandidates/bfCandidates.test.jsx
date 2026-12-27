@@ -457,7 +457,8 @@ describe("BF Candidates card", () => {
     expect(keys()).toEqual(["a", "b*"]);
     const bar = r.root.findByProps({ "data-testid": "new-rows-bar" });
     expect(text(bar)).toBe("1 new, tap to show");
-    expect(bar.props.style.position).toBe("static");     // in the header's own row, never over a card's buttons (Junid, 27 Dec 2026)
+    expect(bar.props.style.position).toBe("fixed");      // no header here: it floats at the bottom; with a header it stands in it (newRowsBar test)
+    expect(bar.props.style.bottom).toBe(110);
     await press(bar);
     expect(keys()).toEqual(["c", "a"]);
   });

@@ -348,7 +348,7 @@ html[data-sky="on"] #root#root [data-not-listed-row] { height: auto !important; 
   html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button, html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button > span { font-size: 13px !important; font-weight: 500 !important; min-width: 0 !important; }
   /* The number of rows hangs on the screen's width only: a count one digit wider pushed "Clothing" onto a second row, and every card with it. */
   html[data-sky="on"] #root#root .mp-pills.mp-pills[aria-label="Kind"] { flex: 0 0 100%; }
-  @media (min-width: 400px) {
+  @media (min-width: 390px) {
     html[data-sky="on"] #root#root .mp-pills.mp-pills[aria-label="Kind"] { flex: 0 0 auto; }
     html[data-sky="on"] #root#root .mp-pills.mp-pills[aria-label="Division"] { flex: 1 1 0; min-width: 0; max-width: max-content; }
     html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button { padding: 0 9px !important; }

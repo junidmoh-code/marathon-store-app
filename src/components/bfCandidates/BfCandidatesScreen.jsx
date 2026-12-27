@@ -587,10 +587,6 @@ export default function BfCandidatesScreen({ api, onExit }) {
               </select>
             </label>
           )}
-          {/* In the header's own row: over the list it lay on a card's buttons (Junid, 27 Dec 2026). */}
-          <span style={{ marginLeft: "auto", minHeight: 34, display: "inline-flex", alignItems: "center" }}>
-            <NewRowsBar count={list.newCount} onShow={list.showNew} style={{ position: "static", transform: "none", minHeight: 34, padding: "0 12px", boxShadow: "none" }} />
-          </span>
         </div>
         {view && view.posting && view.posting.banner && (
           <div role="status" style={{ color: "#dfe7ff", fontSize: "0.8rem", marginTop: 8 }}>{view.posting.banner}</div>
@@ -676,6 +672,8 @@ export default function BfCandidatesScreen({ api, onExit }) {
         </Sheet>
       )}
       {/* Floats at the bottom, above the toast and the Select bar: over the list, never pushing it, never over the header. */}
+      {/* Stands in the header while there is one (StableRow.jsx); without a header it floats at the bottom, above the toast and the Select bar. */}
+      <NewRowsBar count={list.newCount} onShow={list.showNew} style={{ bottom: selecting ? 220 : 110 }} />
       {toast && <div role="status" style={{ position: "fixed", left: 14, right: 14, bottom: selecting ? 130 : 20, zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "12px 14px", fontSize: "0.86rem", color: "#fff" }}>{toast}</div>}
       {lookSheet}
     </div>

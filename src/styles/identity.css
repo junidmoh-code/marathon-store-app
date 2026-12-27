@@ -207,7 +207,7 @@ html #root .id-rq__sz > b > span > span { font: 400 15px/1 var(--sky-font) !impo
 html #root#root .id-rq__msg[data-bad] { color: var(--sky-bad) !important; } .id-rq__msg[data-wait] { color: var(--id-quiet); }
 /* The reserved result line is the card's bottom space, not extra to it. */
 .id-card:has(> div > .id-rq__line, > .id-rq__line, .id-rq__line) { padding-bottom: 0; }
-.id-rq__line + .id-rq__line, .id-card > [data-stable-key] + [data-stable-key] .id-rq__line { margin-top: 0; }
+.id-rq__line + .id-rq__line { margin-top: 0; }
 .id-hist__sz { flex: 0 0 auto; }
 /* In the open panel one thing is filled: the main action. */
 html #root .id-rq__acts .id-btn[aria-expanded="true"], html #root .id-rq__src .id-chip[aria-pressed="true"] { background: var(--id-ctl-bg); color: var(--sky-ink-deep); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--sky-fill); }
