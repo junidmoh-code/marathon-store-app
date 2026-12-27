@@ -73,3 +73,6 @@ html[data-sky="on"] #root#root#root .npv button:disabled { opacity: .45; cursor:
 html[data-sky="on"] #root#root#root .npv .npv-photos button[data-testid="viewer-use"] { width: auto; max-width: 52%; font-size: 14px !important; line-height: 1.15 !important; white-space: normal; padding: 0 14px !important; }
 .npv-done { flex: 1; text-align: center; font: 500 15.5px/1 var(--sky-font); color: var(--id-quiet); }
 html:has(.npv) [data-install-hint] { display: none !important; }
+/* the lists' own layer, so that the shapes of a very fast flick lie behind the cards and over the photo */
+.nar-lists { position: relative; z-index: 0; }
+.nar-hurry { position: fixed; z-index: -1; top: calc(env(safe-area-inset-top, 0px) + 110px); bottom: 0; left: max(14px, calc(50vw - 340px)); width: min(340px, calc(100vw - 28px)); opacity: 0; pointer-events: none; will-change: opacity; }

@@ -608,6 +608,25 @@ export function withPatches(d, patches, builtAt) {
 const looksOf = (r) => `${rowShape(r)}|${r.noPrice ? 1 : 0}${r.generations ? 1 : 0}${r._settled ? 1 : 0}|${String(r.name || "").length > 26 ? 1 : 0}`;
 const pidOf = (r) => r.pid;
 /** Room where cards are still to be drawn or still to come: quiet card shapes, never a bare page. */
+/** In a very fast flick a phone shows the page before it has painted the cards. Then quiet card shapes stand still behind them,
+ *  so there is never only the photo (seen on film, 27 Dec 2026). Shown by speed alone; nothing is redrawn. */
+const FAST = 4000, FAST_MS = 140;                      // px a second; how long the shapes stay after the last fast step
+function Hurry() {
+  const box = useRef(null);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.addEventListener) return undefined;
+    let y = window.scrollY, at = performance.now(), off = 0;
+    const seen = () => {
+      const t = performance.now(), dt = t - at, v = Math.abs(window.scrollY - y) / Math.max(8, dt) * 1000; y = window.scrollY; at = t;
+      if (dt > 200 || v < FAST || !box.current) return;  // the first step after a rest says nothing about speed
+      box.current.style.opacity = "1"; clearTimeout(off); off = setTimeout(() => { if (box.current) box.current.style.opacity = "0"; }, FAST_MS);
+    };
+    window.addEventListener("scroll", seen, { passive: true });
+    return () => { clearTimeout(off); window.removeEventListener("scroll", seen); };
+  }, []);
+  return <div ref={box} aria-hidden="true" className="nar-room nar-hurry" />;
+}
+
 const Room = ({ h, unit, end = false, ...rest }) => <div aria-hidden="true" className="nar-room" {...rest} style={{ height: h, "--nar-unit": `${unit}px`, backgroundPosition: end ? "0 100%" : "0 0" }} />;
 
 // Every product in all blocks, drawn only while it is near the screen (a virtualised list on the page's own scroll).
@@ -1888,6 +1907,8 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
             {/* An empty tab is only ever called empty on the SERVER's word (S89): the phone's older copy, or a load that failed, says so. */}
             {mainRows.length === 0 && (d.cached || error) && <div data-testid="not-loaded" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>{error ? "Could not load the latest list. Trying again…" : "Loading the latest list…"}</div>}
             {tab === "newArrivals" && naRows.length === 0 && !d.cached && !error && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days{d?.restockWindowDays ? ` or received at Central in the past ${d.restockWindowDays} days` : ""} has been approved or rejected.</div>}
+            <div className="nar-lists">
+            <Hurry />
             <Block testid="block-na" rows={naRows} total={tot("newArrivals")} {...shared} />
             <Block testid="block-noprice" title="No price — not posting until a price is set (then Back to review and approve again)" rows={apprNoPrice} total={tot("apprNoPrice")} {...shared} />
             <Block testid="block-appr-na" title="New Arrivals" rows={apprNa} total={tot("apprNa")} {...shared} />
@@ -1901,6 +1922,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
             <Block testid="block-mid" title="13–29 on hand" rows={mid} total={tot("mid")} {...shared} />
             {!tabDone && <div ref={moreRef} data-testid="more" style={{ color: GRAY, fontSize: 12, textAlign: "center", padding: cn && rowsOf(d, tab).length >= cn[tab] ? 0 : "14px 0", overflowAnchor: "none" }}>{cn && rowsOf(d, tab).length >= cn[tab] ? null : <>Loading more… ({rowsOf(d, tab).length} of {cn ? cn[tab] : "…"})</>}</div>}
             {!tabDone && cn && <Room h={Math.max(0, cn[tab] - rowsOf(d, tab).length) * toComeUnit} unit={toComeUnit} data-testid="to-come" />}
+            </div>
             {tab === "review" && <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "8px 0" }}>
               <input data-testid="show-under" type="checkbox" checked={showUnder} onChange={(e) => { setShowUnder(e.target.checked); clearSel(); }} /> Show under 13{t.underReview != null ? ` (${t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}
             </label>}
