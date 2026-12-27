@@ -610,15 +610,15 @@ const pidOf = (r) => r.pid;
 /** Room where cards are still to be drawn or still to come: quiet card shapes, never a bare page. */
 /** In a very fast flick a phone shows the page before it has painted the cards. Then quiet card shapes stand still behind them,
  *  so there is never only the photo (seen on film, 27 Dec 2026). Shown by speed alone; nothing is redrawn. */
-const FAST = 4000, FAST_MS = 140;                      // px a second; how long the shapes stay after the last fast step
+const FAST = 4000, FIRST = 60, FAST_MS = 240;          // px a second; after a rest the first step alone, in px; how long the shapes stay after the last fast step
 function Hurry() {
   const box = useRef(null);
   useEffect(() => {
     if (typeof window === "undefined" || !window.addEventListener) return undefined;
     let y = window.scrollY, at = performance.now(), off = 0;
     const seen = () => {
-      const t = performance.now(), dt = t - at, v = Math.abs(window.scrollY - y) / Math.max(8, dt) * 1000; y = window.scrollY; at = t;
-      if (dt > 200 || v < FAST || !box.current) return;  // the first step after a rest says nothing about speed
+      const t = performance.now(), dt = t - at, step = Math.abs(window.scrollY - y), v = step / Math.max(8, dt) * 1000; y = window.scrollY; at = t;
+      if ((dt > 200 ? step < FIRST : v < FAST) || !box.current) return;
       box.current.style.opacity = "1"; clearTimeout(off); off = setTimeout(() => { if (box.current) box.current.style.opacity = "0"; }, FAST_MS);
     };
     window.addEventListener("scroll", seen, { passive: true });
