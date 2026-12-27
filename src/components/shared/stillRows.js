@@ -62,7 +62,9 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
   const move = useRef(0);                   // to be scrolled in this very frame
   const seenY = useRef(0), down = useRef(true);
   const [ver, setVer] = useState(0);
-  const [range, setRange] = useState(null); // null until the page can be measured
+  // Not a state: with another update still waiting, React works a state out again from its older value, the same range is then
+  // a new one each time, and the screen never comes to rest (error 185, found by tapping "N new" after a flick).
+  const range = useRef(null);               // null until the page can be measured
   const keys = useMemo(() => rows.map(keyOf), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const offsets = useMemo(() => { const o = [0]; for (let i = 0; i < rows.length; i++) o.push(o[i] + ((heights && heights.get(keys[i])) || learner.guess(rows[i]))); return o; }, [rows, keys, ver]); // eslint-disable-line react-hooks/exhaustive-deps
   const w = was.current;
@@ -88,12 +90,11 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
     if (y !== seenY.current) { down.current = y > seenY.current; seenY.current = y; }
     const pin = y <= 0 ? 0 : y >= c.offsets[c.n] ? c.n : visibleRange(c.offsets, c.n, y, y + 1)[0];
     was.current = { keys: c.keys, offsets: c.offsets, debt: c.debt, pin };
-    setRange((p) => {
-      const need = visibleRange(c.offsets, c.n, y - NEAR, y + vh + NEAR);
-      if (p && p[0] <= need[0] && p[1] >= need[1] && p[1] <= c.n && p[1] - p[0] <= (need[1] - need[0]) * 3) return p;
+    const p = range.current, need = visibleRange(c.offsets, c.n, y - NEAR, y + vh + NEAR);
+    if (!(p && p[0] <= need[0] && p[1] >= need[1] && p[1] <= c.n && p[1] - p[0] <= (need[1] - need[0]) * 3)) {
       const next = visibleRange(c.offsets, c.n, y - (down.current ? NEAR : FAR), y + vh + (down.current ? FAR : NEAR));
-      return p && p[0] === next[0] && p[1] === next[1] ? p : next;
-    });
+      if (!p || p[0] !== next[0] || p[1] !== next[1]) { range.current = next; setVer((v) => v + 1); }
+    }
     // At the very start of the list the room above cannot take the difference any more (too little of it, or a gap to be seen).
     if (Math.abs(c.debt) >= 1 && ((c.debt > 0 && y - NEAR < c.debt && top > -NEAR / 2) || (c.debt < 0 && top - c.debt > 0))) settle();
   }, [settle]);
@@ -137,7 +138,7 @@ export function useStillRows({ rows, keyOf, heights, learner, first = 30 }) {
     return () => ro.disconnect();
   }, [measure, look, n > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [s, e] = range ? [Math.min(range[0], n), Math.min(range[1], n)] : [0, Math.min(n, first)];
+  const [s, e] = range.current ? [Math.min(range.current[0], n), Math.min(range.current[1], n)] : [0, Math.min(n, first)];
   return { box, s, e, above: Math.max(0, offsets[s] - debt), below: Math.max(0, offsets[n] - offsets[e]) };
 }
 
