@@ -2,6 +2,7 @@
 import { SheetBack } from "../components/sky/innerBack.js";
 import { useKept } from "../components/sky/wayBack.js";
 import { useOpenAtTop } from "../components/sky/openAtTop.js";
+import { useKnownHeights } from "../components/shared/knownHeights.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, onValue, update, push, runTransaction } from "firebase/database";
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
@@ -391,6 +392,9 @@ export function useSaDayTick() {
 // saDateOf / composite-key / dedupeByOrderNumber / returnedOrderNumberSet /
 // excludeReturnedOrderNumbers moved to ./utils/insights (imported above).
 
+// One open day of a long list: each card's real height is learned once, so none is guessed later (knownHeights.js).
+function KnownHeights(props) { return <div ref={useKnownHeights()} {...props} />; }
+
 // ─── DAY-GROUPED COLLAPSIBLE (Phase 10) ───────────────────────────────────────
 // Reusable across Warehouse queue / Display Refills / Returns. Buckets items
 // into Today / Yesterday / 2 days ago (SA timezone), with an optional Older
@@ -484,7 +488,7 @@ export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMes
                 layout and paint while off screen (content-visibility), so a long
                 list scrolls like a short one and still scrolls to its very end. */}
             {open && (
-              <div style={{ borderTop:"1px solid rgba(60,110,255,.1)", padding:"10px 8px 12px", ...(columns > 1
+              <KnownHeights style={{ borderTop:"1px solid rgba(60,110,255,.1)", padding:"10px 8px 12px", ...(columns > 1
                      ? { display:"grid", gridTemplateColumns:`repeat(${columns}, minmax(0,1fr))`, gap:12, alignItems:"start" }
                      : { display:"flex", flexDirection:"column", gap:10 }) }}>
                 {/* keyOf gives STATEFUL cards a stable identity — the date-index
@@ -498,7 +502,7 @@ export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMes
                     {renderItem(item)}
                   </div>
                 ))}
-              </div>
+              </KnownHeights>
             )}
           </div>
         );

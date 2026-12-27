@@ -160,3 +160,20 @@ export function visibleProducts(products, matches, query, pageSize) {
   const source = q ? (matches || []) : (products || []);
   return source.slice(0, Math.max(0, pageSize));
 }
+
+/**
+ * The rows to draw. At the top, for another search or direction, or while the first numbers are still landing: `sorted` as
+ * it is. Otherwise every row keeps its place, and new ones follow below, sorted, when each has its number (or failed).
+ * `placed` ({ key, ids, settled }) is the caller's memory of the last drawing.
+ */
+export function keepPlaces(placed, key, atTop, sorted) {
+  const waiting = (r) => r.totals == null && !r.failed;
+  let out = sorted;
+  if (!atTop && placed.key === key && placed.settled) {
+    const by = new Map(sorted.map((r) => [r.id, r])), had = new Set(placed.ids);
+    const fresh = sorted.filter((r) => !had.has(r.id));
+    out = [...placed.ids.map((id) => by.get(id)).filter(Boolean), ...(fresh.some(waiting) ? [] : fresh)];
+  } else placed.settled = sorted.length > 0 && !sorted.some(waiting);
+  placed.key = key; placed.ids = out.map((r) => r.id);
+  return out;
+}

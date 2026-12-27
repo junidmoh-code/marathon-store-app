@@ -35,7 +35,7 @@ import { DEFAULT_LOCATIONS, labelFor } from "./locations";
 import { Empty } from "./widgets";
 import { FONT, BG, BLUE_L, GRAY, BORDER, input, bGray, tabOn, tabOff } from "./ui";
 import { searchProducts } from "../../utils/productSearch";
-import { sortRows, visibleProducts, countedLocations } from "./networkTotalsCore";
+import { sortRows, visibleProducts, countedLocations, keepPlaces } from "./networkTotalsCore";
 import { loadTotals, cachedTotals, totalsFailed, totalsReadAt, forgetTotals } from "./networkTotalsStore";
 import { onlineUnits } from "../../utils/onlinePool";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
@@ -112,11 +112,25 @@ useOpenAtTop(direction);
       .finally(() => { if (mounted.current) { setLoading(false); forceRender(n => n + 1); } });
   }, [shown, locationIds, registryReady, reload]);
 
+  // THE LIST NEVER RE-SORTS UNDER THE FINGER (27 Dec 2026). "Most first" sorts what is loaded, so each new 25 used to
+  // land between and above the rows on screen. Away from the top the rows stand where they are and a new page comes in
+  // below them, sorted, once all its numbers are there; back at the top and at rest, the whole list is sorted again.
+  const box = useRef(null);
+  const placed = useRef({ key: "", ids: [], settled: false });
+  const [atTop, setAtTop] = useState(true);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.addEventListener || typeof document === "undefined") return undefined;
+    let rest = null;
+    const topOnView = () => !box.current?.getBoundingClientRect || box.current.getBoundingClientRect().top > 0;
+    const on = () => { clearTimeout(rest); if (!topOnView()) setAtTop(false); rest = setTimeout(() => setAtTop(topOnView()), 250); };
+    window.addEventListener("scroll", on, { passive: true, capture: true });
+    return () => { clearTimeout(rest); window.removeEventListener("scroll", on, { capture: true }); };
+  }, []);
   const rows = useMemo(
-    () => sortRows(shown.map(p => ({ id: p.id, name: p.name, product: p, totals: cachedTotals(p.id, locationIds), failed: totalsFailed(p.id, locationIds) })), direction),
+    () => keepPlaces(placed.current, `${query}|${direction}`, atTop, sortRows(shown.map(p => ({ id: p.id, name: p.name, product: p, totals: cachedTotals(p.id, locationIds), failed: totalsFailed(p.id, locationIds) })), direction)),
     // `tick` is the signal that the totals cache changed under us; shown and
     // direction alone cannot observe a Map mutation.
-    [shown, direction, locationIds, tick], // eslint-disable-line react-hooks/exhaustive-deps
+    [shown, direction, locationIds, tick, atTop], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const pool = query.trim() ? matches.length : catalogue.length;
@@ -194,7 +208,7 @@ useOpenAtTop(direction);
         {rows.length === 0 ? (
           <Empty>{query.trim() ? "No products match." : "No products."}</Empty>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div ref={box} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {rows.map(r => <Row key={r.id} row={r} onRetry={retry} />)}
           </div>
         )}
