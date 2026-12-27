@@ -1834,7 +1834,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
       <div style={{ maxWidth: 680, margin: "0 auto" }}>
         {/* What waits (new photos, new rows) stands in this row, held up under the header while he scrolls: never over a card
             (Junid, 27 Dec 2026). The row is always there, so nothing moves when a pill comes. */}
-        <div className="nar-top" data-pills={pills ? "" : undefined} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6, ...(pills ? { position: "sticky", top: "0px", zIndex: 30 } : {}) }}>
+        <div className="nar-top" data-pills={pills ? "" : undefined} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6, ...(pills ? { position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20 } : {}) }}>
           {pills && <PinnedPhoto />}
           {pills && <div className="nar-pills" data-testid="pills">
             {queue.review.length > 0 && <button data-testid="review-new" onClick={openReview} style={{ ...bGreen, color: "#000" }}>Review new photos ({queue.review.length})</button>}
