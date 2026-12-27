@@ -294,6 +294,6 @@ const CONCRETE_CSS = `
    the light comes; they just appear there instead of rising. */
 @media (prefers-reduced-motion: reduce) {
   .cb-item, .cb-leave, .cb-enter { transition: opacity var(--cb-fade) ease; }
-  .cb-leave { transition: none; } /* its next place is over the label: it may not fade there */
+  .cb-leave { transition: opacity 0s; } /* its next place is over the label: it may not fade there */
 }
 `;

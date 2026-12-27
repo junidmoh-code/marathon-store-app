@@ -220,7 +220,7 @@ test("only transform and opacity move, and with less motion asked for the number
   expect(css).not.toMatch(/backdrop-filter|[^-]filter:|infinite/);
   const reduced = css.slice(css.indexOf("prefers-reduced-motion"));
   expect(reduced).toMatch(/\.cb-item, \.cb-leave, \.cb-enter \{ transition: opacity/);
-  expect(reduced, "one that leaves may not fade over the label").toMatch(/\.cb-leave \{ transition: none; \}/);
+  expect(reduced, "one that leaves may not fade over the label").toMatch(/\.cb-leave \{ transition: opacity 0s; \}/);
   expect(reduced).not.toMatch(/transform|display|visibility/);
   act(() => { tree.unmount(); });
 });
