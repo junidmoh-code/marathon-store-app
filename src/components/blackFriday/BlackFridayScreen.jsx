@@ -426,7 +426,7 @@ const Row = memo(function Row({ r, busy: allBusy, gen: working, on, selectMode, 
   const many = !still && [a.approve, a.noPrice, a.backToReview, a.repost, a.remove, a.reject, a.useCurrent, a.useAi].filter(Boolean).length + (!tools && on.boxApi && hasBoxTools(r) ? 3 : 0) >= 3 ? "" : undefined;
   return (
     <div data-testid={`row-${r.pid}`} data-row-pid={r.pid} data-many={many} className="nar-card" data-settled={done ? "1" : undefined} {...(still ? {} : press)} onClick={() => { if (selectMode && !still && !wasLong()) on.toggle(r); }}
-      style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,.06)", ...NO_CALLOUT, ...(selectMode && !still ? { cursor: "pointer", background: selected ? "var(--sky-fill)" : "transparent" } : {}) }}>
+      style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,.06)", ...NO_CALLOUT, ...(selectMode && !still ? { cursor: "pointer", background: selected ? "var(--nar-ticked, var(--sky-fill))" : "transparent" } : {}) }}>
       {selectMode && <div data-testid={`sel-${r.pid}`} aria-checked={!!selected} role="checkbox" style={{ flex: "0 0 22px", alignSelf: "center", width: 22, height: 22, borderRadius: 6, border: `2px solid ${selected ? BLUE_L : GRAY}`, background: selected ? BLUE_L : "transparent", color: "#000", textAlign: "center", lineHeight: "18px", fontWeight: 800, visibility: still ? "hidden" : "visible" }}>{selected ? "✓" : ""}</div>}
       <button type="button" data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} className="nar-ph" disabled={!!still} onClick={(e) => { if (selectMode || still) return; e.stopPropagation(); on.gallery(r); }}
         style={{ position: "relative", width: 72, height: 96, flex: "0 0 72px", borderRadius: 8, overflow: "hidden", background: "#0b0d12", border: "none", padding: 0, cursor: selectMode ? "inherit" : "pointer", pointerEvents: selectMode || still ? "none" : "auto", opacity: still ? 0.4 : 1, ...NO_CALLOUT }}>
@@ -607,7 +607,8 @@ export function withPatches(d, patches, builtAt) {
 /** Rows that look alike are about equally tall: the height of a row not drawn yet is taken from its like. */
 const looksOf = (r) => `${rowShape(r)}|${r.noPrice ? 1 : 0}${r.generations ? 1 : 0}${r._settled ? 1 : 0}|${String(r.name || "").length > 26 ? 1 : 0}`;
 const pidOf = (r) => r.pid;
-/** Room where cards are still to be drawn or still to come: quiet card shapes, never a bare page. */
+/** Room for cards still to come: quiet card shapes, never a bare page. `bare`: room for cards that are loaded but far away; it is
+ *  tens of thousands of px tall and painting shapes in it cost time in every flick, so there `Hurry` shows them instead. */
 /** In a very fast flick a phone shows the page before it has painted the cards. Then quiet card shapes stand still behind them,
  *  so there is never only the photo (seen on film, 27 Dec 2026). Shown by speed alone; nothing is redrawn. */
 const FAST = 4000, FIRST = 60, FAST_MS = 240;          // px a second; after a rest the first step alone, in px; how long the shapes stay after the last fast step
@@ -627,7 +628,7 @@ function Hurry() {
   return <div ref={box} aria-hidden="true" className="nar-room nar-hurry" />;
 }
 
-const Room = ({ h, unit, end = false, ...rest }) => <div aria-hidden="true" className="nar-room" {...rest} style={{ height: h, "--nar-unit": `${unit}px`, backgroundPosition: end ? "0 100%" : "0 0" }} />;
+const Room = ({ h, unit, bare = false, ...rest }) => <div aria-hidden="true" className={bare ? undefined : "nar-room"} {...rest} style={bare ? { height: h, overflowAnchor: "none" } : { height: h, "--nar-unit": `${unit}px` }} />;
 
 // Every product in all blocks, drawn only while it is near the screen (a virtualised list on the page's own scroll).
 function Block({ title, rows, testid, children, heights, learner, total = null, ...rest }) {
@@ -642,13 +643,13 @@ function Block({ title, rows, testid, children, heights, learner, total = null, 
         {children}
       </div>}
       <div ref={box}>
-        <Room h={above} unit={unit} end />
+        <Room h={above} unit={unit} bare />
         {rows.slice(s, e).map((r) => (
           <div key={r.pid} data-still={r.pid} className="nar-cell">
             <Row r={r} {...rest} gen={rest.gens[r.pid]} selected={rest.selected && rest.selected.has(r.pid)} />
           </div>
         ))}
-        <Room h={below} unit={unit} />
+        <Room h={below} unit={unit} bare />
       </div>
     </div>
   );
