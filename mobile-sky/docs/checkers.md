@@ -23,6 +23,7 @@ customers' names and phone numbers and our staff's work, and an action in it cha
 built-in demo mode under guideline 2.1(a). It has the same screens and buttons as the live app, for an account that may open
 everything. A line at the top says "Made-up data for app review". Nothing you do there reaches our shops, so please press anything.
 It needs no internet connection, no code by message, and it does not expire. To leave it: Settings, Sign out.
+If the app is closed and opened again, sign in again with the same name and PIN.
 A real staff account is made by a manager. Nobody can create an account in this version.
 
 WHAT TO LOOK AT
@@ -56,7 +57,7 @@ Choose "All or some functionality is restricted", then add one set of instructio
 Staff-only app of the Marathon Club shops. Type the username and the 4-digit PIN on the first screen and press Sign in.
 It opens the full app on sample data stored inside the app. A line at the top says "Made-up data for app review".
 The sign-in works everywhere, as often as you like, without internet, without any code by message, and does not expire.
-Nothing you press reaches our shops. To leave: Settings, Sign out. Staff accounts are made by a manager, not in the app by the user.
+Nothing you press reaches our shops. To leave: Settings, Sign out. If the app is closed and opened again, sign in again with the same name and PIN. Staff accounts are made by a manager, not in the app by the user.
 
 Look at: Store Assistant (place an order), Warehouse (mark an order ready), Display Check, New Arrivals, Admin (stock, refills,
 labels, returns, users) and Settings (day and night look, privacy policy, sign out).
