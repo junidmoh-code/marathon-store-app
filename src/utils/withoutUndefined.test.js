@@ -1,7 +1,7 @@
 import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { withoutUndefined, isFirebaseArgumentError } from "./withoutUndefined";
+import { withoutUndefined, isFirebaseArgumentError, isForeignScriptError } from "./withoutUndefined";
 
 describe("withoutUndefined (Junid 26 Nov 2026: insights_log.customerPhone banner)", () => {
   it("drops undefined at any depth, keeps null, false, 0 and arrays", () => {
@@ -35,5 +35,15 @@ describe("wiring", () => {
     // Schedule for Tomorrow itself is gone (Junid 26 Nov 11:32), and on-hold can never be written.
     expect(APP).not.toContain("<TomorrowActionButton order={order}");
     expect(APP).toContain("if (status === STATUS.COMING_TOMORROW) { console.warn(");
+  });
+});
+
+describe("the red bar stays away for an error from outside the app (28 Dec 2026)", () => {
+  it("only when it says nothing: no file, no error", () => {
+    expect(isForeignScriptError({ message: "Script error.", filename: "", lineno: 0, error: null })).toBe(true);
+    expect(isForeignScriptError({ message: "Script error.", filename: "https://x/assets/a.js" })).toBe(false);
+    expect(isForeignScriptError({ message: "Script error.", error: new Error("x") })).toBe(false);
+    expect(isForeignScriptError({ message: "x is not a function", filename: "" })).toBe(false);
+    expect(isForeignScriptError(null)).toBe(false);
   });
 });

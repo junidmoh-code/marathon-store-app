@@ -119,4 +119,13 @@ describe("one mover at a time, and cards drawn ahead", () => {
     expect(watched).toEqual(["o1", "o2", "o3", "new"]);
     const marks = []; tell([{ target: { toggleAttribute: (...a) => marks.push(a) }, isIntersecting: true }]); expect(marks).toEqual([["data-near", true]]);
   });
+  it("ahead without hold (the Warehouse queue): cards are drawn ahead, the page is never moved", async () => {
+    const watched = [], asked = [];
+    vi.stubGlobal("IntersectionObserver", class { observe(e) { watched.push(e.key); } disconnect() {} });
+    y = 3000; order = names(3);
+    const all = new Map(), node = { querySelectorAll: (q) => { asked.push(q); return order.map((k) => all.get(k) || all.set(k, el(k)).get(k)); }, parentElement: null };
+    let r; await act(async () => { r = TestRenderer.create(draw({ hold: null, ahead: true }), { createNodeMock: () => node }); });
+    order = ["new", ...order]; await act(async () => { r.update(draw({ hold: null, ahead: true })); });
+    expect(watched).toEqual(["o1", "o2", "o3", "new"]); expect(new Set(asked)).toEqual(new Set(["[data-room]"])); expect(y).toBe(3000);
+  });
 });

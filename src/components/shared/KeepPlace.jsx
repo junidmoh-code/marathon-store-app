@@ -6,6 +6,7 @@
 // While a flick is running nothing comes in (useWhenStill): Safari ends a flick when the page is moved. Come back to with Back,
 // wayBack.js puts the page in its place and this one leaves it alone: two that move the page go past each other.
 // The cards near the screen are drawn ahead (data-near, sky.css): a fast stroke showed the bare background until they were.
+// <KeepPlace ahead> without hold: only that drawing ahead (the Warehouse queue), its cards are named by data-room.
 // Held only while `hold` stays the same (another tab or search is another list); hold null: a plain box.
 import React, { useEffect, useReducer, useRef } from "react";
 import { flushSync } from "react-dom";
@@ -85,7 +86,7 @@ export function useWhenStill(items, hold) {
 
 export class KeepPlace extends React.Component {
   box = React.createRef();
-  componentDidMount() { if (this.props.hold == null) return; measureNew(cardsOf(this.box.current)); this.ahead(); }
+  componentDidMount() { if (this.props.hold == null) { if (this.props.ahead) this.ahead(); return; } measureNew(cardsOf(this.box.current)); this.ahead(); }
   componentWillUnmount() { this.eye?.disconnect(); }
   /** The cards near the screen are drawn before they come into it. */
   ahead() {
@@ -95,7 +96,8 @@ export class KeepPlace extends React.Component {
       this.eye?.disconnect(); this.root = root; this.seen = new WeakSet();
       this.eye = new IntersectionObserver((all) => { for (const e of all) e.target.toggleAttribute("data-near", e.isIntersecting); }, { root, rootMargin: AHEAD });
     }
-    for (const el of cardsOf(this.box.current)) if (!this.seen.has(el)) { this.seen.add(el); this.eye.observe(el); }
+    const cards = this.props.hold == null ? this.box.current.querySelectorAll("[data-room]") : cardsOf(this.box.current);
+    for (const el of cards) if (!this.seen.has(el)) { this.seen.add(el); this.eye.observe(el); }
   }
   getSnapshotBeforeUpdate(was) {
     const { hold, sig } = this.props, box = this.box.current;
@@ -106,7 +108,7 @@ export class KeepPlace extends React.Component {
     return { pane, seen: onView(cardsOf(box), b ? b.top : 0, b ? b.bottom : window.innerHeight) };
   }
   componentDidUpdate(was, _state, at) {
-    if (this.props.hold == null) return;
+    if (this.props.hold == null) { if (this.props.ahead) this.ahead(); return; }
     this.ahead();
     if (was.sig === this.props.sig) return;
     const cards = cardsOf(this.box.current);

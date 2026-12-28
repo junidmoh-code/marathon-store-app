@@ -12,6 +12,11 @@ export function withoutUndefined(value) {
   return out;
 }
 
+/** "Script error." with no file and no error: something outside this app (iPhone Safari's own Share sheet, 5 of 5 times, 28 Dec 2026). It says nothing anyone can use. */
+export function isForeignScriptError(e) {
+  return /^script error\.?$/i.test(String(e?.message ?? "").trim()) && !e?.filename && !e?.error;
+}
+
 // A Firebase write-argument error (undefined value, bad key) is a code bug to
 // log quietly, never a banner a cashier or picker has to read (main.jsx).
 export function isFirebaseArgumentError(msg) {

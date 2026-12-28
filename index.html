@@ -15,6 +15,7 @@
       // A phone's very first opening over the line: a soft picture of 25 KB first, the sharp one (240 KB) when the app stands. Never in the phone apps: there it is on the phone.
       var h=d.documentElement,p="/assets/bg2-"+(n?"night":"day")+"-"+z,soft=0;try{soft=z==="phone"&&!/MarathonSkyApp/.test(navigator.userAgent)&&!localStorage.getItem("marathon_bg")}catch(e){}
       if(soft){h.dataset.bg="soft";addEventListener("load",function(){setTimeout(function(){var i=new Image();i.onload=function(){h.dataset.bg="both";try{localStorage.setItem("marathon_bg","1")}catch(x){}};i.src=p+".webp"},2500)})}
+      if(navigator.standalone===true&&z==="phone"){h.dataset.screenH="1";h.style.setProperty("--screen-h",screen.height+"px")}
       l.href=p+(soft?"-soft":"")+".webp";d.head.appendChild(l)})();</script>
 
     <!-- PWA -->

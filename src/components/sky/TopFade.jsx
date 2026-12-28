@@ -21,6 +21,6 @@ export default function TopFade({ className = "" }) {
 
 const CSS = `
 .sky-topfade{position:relative;flex:0 0 auto;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent)}
-.sky-topfade > .sky-bg{position:absolute;right:auto;bottom:auto;height:100vh;height:100lvh}
+.sky-topfade > .sky-bg{position:absolute;right:auto;bottom:auto;height:100vh;height:var(--bg-h,100lvh)}
 html[data-sky="off"] .sky-topfade{display:none}
 `;

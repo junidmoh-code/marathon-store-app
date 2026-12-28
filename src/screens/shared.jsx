@@ -411,7 +411,7 @@ function KnownHeights(props) { return <div ref={useKnownHeights()} {...props} />
 //   emptyMessage — string shown when all buckets are empty
 //   includeOlder — when true, items older than 2-days-ago land in an "Older"
 //                  bucket (default collapsed). When false, they're dropped.
-export function DayCollapsible({ sectionKey, items: given, dateOf, renderItem, emptyMessage, includeOlder = false, keyOf = null, hold = null, columns = 1, overflowing = null, loading = false, failed = false }) {
+export function DayCollapsible({ sectionKey, items: given, dateOf, renderItem, emptyMessage, includeOlder = false, keyOf = null, hold = null, ahead = false, columns = 1, overflowing = null, loading = false, failed = false }) {
   // Read initial open state from sessionStorage. Default: today open, rest closed.
   const items = useWhenStill(given, hold);
   const STORAGE_KEY = `dayCollapsible:${sectionKey}`;
@@ -462,10 +462,11 @@ export function DayCollapsible({ sectionKey, items: given, dateOf, renderItem, e
     );
   }
 
+  // ahead (the Warehouse queue): the cards near the screen are drawn before they come into it; nothing else.
   // hold (Returns, Display Refills): the card on view stays where it is when one above it comes or goes (KeepPlace.jsx), not when a day is opened or closed.
   const sig = hold == null || !keyOf ? "" : sections.map(s => (openMap[s.key] ? s.items.map(keyOf).join("|") : "")).join("||");
   return (
-    <KeepPlace hold={hold == null ? null : `${hold}|${JSON.stringify(openMap)}`} sig={sig} style={{ display:"flex", flexDirection:"column", gap:10 }}>
+    <KeepPlace ahead={ahead} hold={hold == null ? null : `${hold}|${JSON.stringify(openMap)}`} sig={sig} style={{ display:"flex", flexDirection:"column", gap:10 }}>
       {sections.map(s => {
         if (s.items.length === 0) return null;
         const open = !!openMap[s.key], names = new Set();
