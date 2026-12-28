@@ -988,7 +988,7 @@ export function AdminView({ products, orders, onExit }) {
   // pickup-board voice) moved to the super-admin-only AI Studio view — this
   // view is pure product management now (products + category sorting).
   // ── Add Product form state (collapsible at top of list) ─────────────────
-  const [showAdd, setShowAdd] = useState(false);
+  const [showAdd, setShowAdd] = useKept("AdminView.showAdd", false);   // open when left: open again on Back, at its first step (what was typed is not kept, as before)
 useOpenAtTop(showAdd);
   // ── TAXONOMY REBUILD (2026-07-26) ───────────────────────────────────────
   // `categoryKey` is now the ONE product-type control: it replaced both the

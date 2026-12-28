@@ -8,6 +8,7 @@
 // The cards near the screen are drawn ahead (data-near, sky.css): a fast stroke showed the bare background until they were.
 // Held only while `hold` stays the same (another tab or search is another list); hold null: a plain box.
 import React, { useEffect, useReducer, useRef } from "react";
+import { flushSync } from "react-dom";
 import { backInPlace } from "../sky/wayBack.js";
 import { PER_FRAME, isLearned, learnRoom, roomFor } from "./knownHeights.js";
 
@@ -45,20 +46,36 @@ export function measureNew(cards) {
   for (const el of now) { el.style.containIntrinsicSize = roomFor(el.dataset.room); el.style.contentVisibility = "auto"; }
 }
 
-export const STILL_MS = 160, AHEAD = "2500px 0px";
-/** The list as it was, for as long as the page is moving; then the new one. Another view (`hold`), or a first list: at once. */
+export const STILL_MS = 160, STILL_FRAMES = 3, AHEAD = "2500px 0px";
+/**
+ * The list as it was until the page stands still; then the new one. Another view (`hold`), or a first list: at once.
+ * Still = no scroll for a moment AND the same place in three drawn frames: a busy page sends no scroll events for up to
+ * 0.4 s in the middle of a flick. Then it is drawn in that same frame (flushSync), not when React gets to it.
+ */
 export function useWhenStill(items, hold) {
-  const shown = useRef({ items, hold }), last = useRef(0), late = useRef(false), [, draw] = useReducer((n) => n + 1, 0);
+  const shown = useRef({ items, hold }), go = useRef(false), at = useRef({ last: 0, el: null, y: null, same: 0 }), [, draw] = useReducer((n) => n + 1, 0);
   useEffect(() => {
     if (hold == null || typeof window === "undefined" || !window.addEventListener) return undefined;
-    let t = 0;
-    const on = () => { last.current = Date.now(); clearTimeout(t); t = setTimeout(() => { if (late.current) draw(); }, STILL_MS); };
+    const on = (e) => { at.current.last = Date.now(); at.current.el = e?.target?.scrollTop !== undefined && e.target !== document ? e.target : null; };
     window.addEventListener("scroll", on, { capture: true, passive: true });
-    return () => { clearTimeout(t); window.removeEventListener("scroll", on, { capture: true }); };
+    return () => window.removeEventListener("scroll", on, { capture: true });
   }, [hold == null]);
   const was = shown.current;
-  late.current = hold != null && was.hold === hold && was.items !== items && was.items?.length > 0 && Date.now() - last.current < STILL_MS;
-  if (!late.current) shown.current = { items, hold };
+  const waits = !go.current && hold != null && was.hold === hold && was.items !== items && was.items?.length > 0 && typeof requestAnimationFrame === "function";
+  if (!waits) { shown.current = { items, hold }; go.current = false; }
+  useEffect(() => {
+    if (!waits) return undefined;
+    let id = 0;
+    const look = () => {
+      const a = at.current, y = a.el ? a.el.scrollTop : window.scrollY;
+      a.same = y === a.y && Date.now() - a.last >= STILL_MS ? a.same + 1 : 0; a.y = y;
+      if (a.same < STILL_FRAMES) { id = requestAnimationFrame(look); return; }
+      a.same = 0; go.current = true;
+      flushSync(draw);
+    };
+    id = requestAnimationFrame(look);
+    return () => cancelAnimationFrame(id);
+  }, [waits, items]);
   return shown.current.items;
 }
 

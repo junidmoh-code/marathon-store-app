@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import TestRenderer, { act } from "react-test-renderer";
+vi.mock("react-dom", async (real) => ({ ...(await real()), flushSync: (f) => f() }));   // the test renderer is not react-dom
 import { DayCollapsible } from "../../screens/shared.jsx";
 import { onView, movedBy, measureNew, KeepPlace, useWhenStill, STILL_MS, AHEAD } from "./KeepPlace.jsx";
 import * as way from "../sky/wayBack.js";
@@ -74,16 +75,21 @@ describe("DayCollapsible: a card's name does not change with its place", () => {
 });
 
 describe("while the page is moving nothing comes in", () => {
-  it("a new item waits for the end of the flick; another view comes at once", async () => {
+  it("a new item waits until the page stands still in three frames, also when no scroll events come; another view comes at once", async () => {
     vi.useFakeTimers();
-    let scroll;
-    vi.stubGlobal("window", { addEventListener: (n, f) => { if (n === "scroll") scroll = f; }, removeEventListener: () => {} });
+    let scroll, pos = 0, frames = [];
+    vi.stubGlobal("document", {});
+    vi.stubGlobal("window", { get scrollY() { return pos; }, addEventListener: (n, f) => { if (n === "scroll") scroll = f; }, removeEventListener: () => {} });
+    vi.stubGlobal("requestAnimationFrame", (f) => frames.push(f)); vi.stubGlobal("cancelAnimationFrame", () => { frames = []; });
+    const frame = async (by = 0) => { pos += by; await act(async () => { vi.advanceTimersByTime(16); const f = frames; frames = []; f.forEach((x) => x()); }); };
     const Seen = ({ items, hold }) => useWhenStill(items, hold).join();
     let r; await act(async () => { r = TestRenderer.create(<Seen items={["a"]} hold="all" />); });
-    scroll(); await act(async () => { r.update(<Seen items={["n", "a"]} hold="all" />); }); expect(r.toJSON()).toBe("a");
-    await act(async () => { vi.advanceTimersByTime(STILL_MS - 20); }); scroll();
-    await act(async () => { vi.advanceTimersByTime(STILL_MS - 20); }); expect(r.toJSON()).toBe("a");
-    await act(async () => { vi.advanceTimersByTime(40); }); expect(r.toJSON()).toBe("n,a");
+    scroll(); await act(async () => { vi.advanceTimersByTime(STILL_MS + 100); });   // the page is busy: it moves and says nothing
+    await act(async () => { r.update(<Seen items={["n", "a"]} hold="all" />); }); expect(r.toJSON()).toBe("a");
+    for (let i = 0; i < 10; i++) await frame(60);
+    expect(r.toJSON()).toBe("a");
+    await frame(); await frame(); expect(r.toJSON()).toBe("a");
+    await frame(); expect(r.toJSON()).toBe("n,a"); expect(frames).toEqual([]);
     scroll(); await act(async () => { r.update(<Seen items={["x"]} hold="returned" />); }); expect(r.toJSON()).toBe("x");
     await act(async () => { r.update(<Seen items={["y"]} hold={null} />); }); expect(r.toJSON()).toBe("y");
     vi.useRealTimers();
