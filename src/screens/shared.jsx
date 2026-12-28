@@ -2,7 +2,7 @@
 import { SheetBack } from "../components/sky/innerBack.js";
 import { useKept } from "../components/sky/wayBack.js";
 import { useOpenAtTop } from "../components/sky/openAtTop.js";
-import KeepPlace from "../components/shared/KeepPlace.jsx";
+import KeepPlace, { useWhenStill } from "../components/shared/KeepPlace.jsx";
 import { useKnownHeights, roomKey, roomFor } from "../components/shared/knownHeights.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, onValue, update, push, runTransaction } from "firebase/database";
@@ -411,8 +411,9 @@ function KnownHeights(props) { return <div ref={useKnownHeights()} {...props} />
 //   emptyMessage — string shown when all buckets are empty
 //   includeOlder — when true, items older than 2-days-ago land in an "Older"
 //                  bucket (default collapsed). When false, they're dropped.
-export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, includeOlder = false, keyOf = null, hold = null, columns = 1, overflowing = null, loading = false, failed = false }) {
+export function DayCollapsible({ sectionKey, items: given, dateOf, renderItem, emptyMessage, includeOlder = false, keyOf = null, hold = null, columns = 1, overflowing = null, loading = false, failed = false }) {
   // Read initial open state from sessionStorage. Default: today open, rest closed.
+  const items = useWhenStill(given, hold);
   const STORAGE_KEY = `dayCollapsible:${sectionKey}`;
   const [openMap, setOpenMap] = useState(() => {
     try {
