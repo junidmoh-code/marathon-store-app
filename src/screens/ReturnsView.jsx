@@ -82,6 +82,9 @@ function logReturn(entry) {
     .catch(err => console.warn("logReturn failed:", err));
 }
 
+// Order numbers start again each day, so the day's time goes with it.
+const returnKey = (o) => `${o.createdAt || o.readyAt || o.updatedAt}:${o.id}`;
+
 export function ReturnsView({ orders, products = [], onExit }) {
   const [search,      setSearch]      = useKept("ReturnsView.search", "");
   const [expandedId,  setExpandedId]  = useKept("ReturnsView.expandedId", null);
@@ -334,6 +337,9 @@ export function ReturnsView({ orders, products = [], onExit }) {
       items={viewList}
       columns={isWide ? 2 : 1}
       dateOf={(o) => o.readyAt || o.updatedAt}
+      // The order's own name, never its place in the list: with the place in it a new order on top renamed and rebuilt every card.
+      keyOf={returnKey}
+      hold={`${retFilter}|${listSearch}`}
       emptyMessage={
         last3DaysOrders.length === 0
           ? "No orders marked Ready or Collected in the last 3 days."
@@ -344,7 +350,7 @@ export function ReturnsView({ orders, products = [], onExit }) {
       renderItem={returnCard}
     />
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [viewList, isWide, last3DaysOrders, retFilter, expandedId, isRet, products, todayDate]);
+  ), [viewList, isWide, last3DaysOrders, retFilter, listSearch, expandedId, isRet, products, todayDate]);
 
   const body = (
     <>

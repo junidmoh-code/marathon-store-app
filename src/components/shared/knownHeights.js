@@ -17,6 +17,7 @@ const learned = new Map();        // a card on a screen of this width and look â
 export const roomKey = (...parts) => [typeof window === "undefined" ? 0 : window.innerWidth || 0, (typeof document === "undefined" ? "" : document.documentElement?.dataset?.sky) || "", ...parts].join("|");
 /** The room held for a card not drawn yet: its height of last time, else the guess. */
 export const roomFor = (key, guess = 240) => `auto ${learned.get(key) || guess}px`;
+export const isLearned = (key) => learned.has(key);
 export function learnRoom(key, h) { if (!key || !(h > 0)) return; if (learned.size > 5000) learned.clear(); learned.set(key, h); }
 
 /** â†’ a ref for the box whose children are the cards. */

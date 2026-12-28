@@ -2,6 +2,7 @@
 import { SheetBack } from "../components/sky/innerBack.js";
 import { useKept } from "../components/sky/wayBack.js";
 import { useOpenAtTop } from "../components/sky/openAtTop.js";
+import KeepPlace from "../components/shared/KeepPlace.jsx";
 import { useKnownHeights, roomKey, roomFor } from "../components/shared/knownHeights.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, onValue, update, push, runTransaction } from "firebase/database";
@@ -410,7 +411,7 @@ function KnownHeights(props) { return <div ref={useKnownHeights()} {...props} />
 //   emptyMessage — string shown when all buckets are empty
 //   includeOlder — when true, items older than 2-days-ago land in an "Older"
 //                  bucket (default collapsed). When false, they're dropped.
-export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, includeOlder = false, keyOf = null, columns = 1, overflowing = null, loading = false, failed = false }) {
+export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, includeOlder = false, keyOf = null, hold = null, columns = 1, overflowing = null, loading = false, failed = false }) {
   // Read initial open state from sessionStorage. Default: today open, rest closed.
   const STORAGE_KEY = `dayCollapsible:${sectionKey}`;
   const [openMap, setOpenMap] = useState(() => {
@@ -460,11 +461,13 @@ export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMes
     );
   }
 
+  // hold (Returns, Display Refills): the card on view stays where it is when one above it comes or goes (KeepPlace.jsx), not when a day is opened or closed.
+  const sig = hold == null || !keyOf ? "" : sections.map(s => (openMap[s.key] ? s.items.map(keyOf).join("|") : "")).join("||");
   return (
-    <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+    <KeepPlace hold={hold == null ? null : `${hold}|${JSON.stringify(openMap)}`} sig={sig} style={{ display:"flex", flexDirection:"column", gap:10 }}>
       {sections.map(s => {
         if (s.items.length === 0) return null;
-        const open = !!openMap[s.key];
+        const open = !!openMap[s.key], names = new Set();
         return (
           <div key={s.key} data-day-section="" style={{ background:"rgba(20,40,100,.3)", border:"1px solid rgba(60,110,255,.3)", borderRadius:14, overflow:"hidden" }}>
             <div onClick={() => toggle(s.key)} data-day-head=""
@@ -495,9 +498,11 @@ export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMes
                     fallback reuses component state across neighbours when items
                     sharing a timestamp shift position (fine for stateless rows). */}
                 {s.items.map((item, i) => {
-                  const k = keyOf ? keyOf(item) : (dateOf(item) ? `${dateOf(item)}-${i}` : i), room = roomKey(sectionKey, columns, k);
+                  // Two items under one name (hold lists only): the second gets its place too, so no card is lost.
+                  const name = keyOf ? keyOf(item) : null, twin = hold != null && names.has(name); names.add(name);
+                  const k = keyOf ? (twin ? `${name}#${i}` : name) : (dateOf(item) ? `${dateOf(item)}-${i}` : i), room = roomKey(sectionKey, columns, k);
                   return (
-                  <div key={k} data-room={room}
+                  <div key={k} data-room={room} data-place-key={hold == null ? undefined : `${sectionKey}|${k}`}
                        // A card with a menu open hangs outside its box; paint
                        // containment would clip it, so it renders normally then.
                        style={overflowing && overflowing(item) ? undefined : { contentVisibility:"auto", containIntrinsicSize: roomFor(room) }}>
@@ -510,7 +515,7 @@ export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMes
           </div>
         );
       })}
-    </div>
+    </KeepPlace>
   );
 }
 

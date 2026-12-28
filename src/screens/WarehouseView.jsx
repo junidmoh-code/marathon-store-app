@@ -2567,6 +2567,9 @@ useOpenAtTop(storedHub);
 }
 export default WarehouseView;
 
+// A display refill's own name, never its place in the list (DayCollapsible).
+const refillKey = (o) => `${o.displayRefillScheduledAt || o.createdAt}:${o.id}`;
+
 // ─── DISPLAY REFILLS TAB (Phase 9 / 9.5) ──────────────────────────────────────
 // Hub-scoped list of partner-order refill tasks that have crossed the 15-min
 // post-send threshold. Each due task resolves to one of two terminal states:
@@ -2744,6 +2747,8 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
           sectionKey="refills-due"
           items={dueRefills}
           dateOf={(o) => o._revivedAt || o.displayRefillScheduledAt}
+          keyOf={refillKey}
+          hold="due"
           includeOlder={true}
           emptyMessage="No display refills due."
           renderItem={(order) => (
@@ -2823,6 +2828,8 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
             sectionKey="refills-done"
             items={completedRefills}
             dateOf={(o) => o.displayRefilledAt || o.displayRefillStockDepletedAt}
+            keyOf={refillKey}
+            hold="done"
             // Depleted tasks stay listed 7 days at hub1 — without includeOlder
             // the collapsible dropped anything past 2 days while the header
             // still counted it ("Show Completed (3)" over an empty list).
@@ -3262,6 +3269,7 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
           items={shownCompleted}
           dateOf={(b) => b.resolvedAt || b.createdAt}
           keyOf={(b) => b.batchKey}
+          hold={storeFilter}
           emptyMessage="No completed clothing refills."
           renderItem={(batch) => {
             const st = batch.status;                         // "available" | "partial" | "rejected"
