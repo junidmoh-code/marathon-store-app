@@ -37,28 +37,31 @@ export function movedBy(seen, cards) {
   for (const { key, top } of seen) { const el = by.get(key); if (el) return el.getBoundingClientRect().top - top; }
   return 0;
 }
-/** A few cards that came in: their real height at once, not a guess that is put right later. A whole new list is left to useKnownHeights. */
-export function measureNew(cards) {
+/** The cards that came in: their real height at once, not a guess that is put right later. A whole new list is left to useKnownHeights. */
+export function measureNew(cards, most = PER_FRAME) {
   const now = cards.filter((el) => el.style.contentVisibility === "auto" && el.dataset?.room && !isLearned(el.dataset.room));
-  if (!now.length || now.length > PER_FRAME) return;
+  if (!now.length || now.length > most) return;
   for (const el of now) el.style.contentVisibility = "visible";
   for (const el of now) learnRoom(el.dataset.room, el.offsetHeight);
   for (const el of now) { el.style.containIntrinsicSize = roomFor(el.dataset.room); el.style.contentVisibility = "auto"; }
 }
 
 export const STILL_MS = 160, STILL_FRAMES = 3, AHEAD = "2500px 0px";
+const FINGER_MS = 5000;   // a finger whose lifting was never told (its button is gone) does not hold the list for ever
 /**
  * The list as it was until the page stands still; then the new one. Another view (`hold`), or a first list: at once.
- * Still = no scroll for a moment AND the same place in three drawn frames: a busy page sends no scroll events for up to
- * 0.4 s in the middle of a flick. Then it is drawn in that same frame (flushSync), not when React gets to it.
+ * Still = no finger on the glass, no movement for a moment AND the same place in three drawn frames: a busy page sends no
+ * scroll events for up to 0.4 s in the middle of a flick, so a new place seen here counts as movement too. Then it is drawn in that same frame (flushSync), not when React gets to it.
  */
 export function useWhenStill(items, hold) {
-  const shown = useRef({ items, hold }), go = useRef(false), at = useRef({ last: 0, el: null, y: null, same: 0 }), [, draw] = useReducer((n) => n + 1, 0);
+  const shown = useRef({ items, hold }), go = useRef(false), at = useRef({ last: 0, el: null, y: null, same: 0, finger: 0 }), [, draw] = useReducer((n) => n + 1, 0);
   useEffect(() => {
     if (hold == null || typeof window === "undefined" || !window.addEventListener) return undefined;
     const on = (e) => { at.current.last = Date.now(); at.current.el = e?.target?.scrollTop !== undefined && e.target !== document ? e.target : null; };
-    window.addEventListener("scroll", on, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", on, { capture: true });
+    const down = () => { at.current.finger = Date.now(); }, up = (e) => { at.current.finger = e?.touches?.length ? Date.now() : 0; at.current.last = Date.now(); };
+    const all = [["scroll", on], ["touchstart", down], ["touchmove", down], ["touchend", up], ["touchcancel", up]];
+    all.forEach(([n, f]) => window.addEventListener(n, f, { capture: true, passive: true }));
+    return () => all.forEach(([n, f]) => window.removeEventListener(n, f, { capture: true }));
   }, [hold == null]);
   const was = shown.current;
   const waits = !go.current && hold != null && was.hold === hold && was.items !== items && was.items?.length > 0 && typeof requestAnimationFrame === "function";
@@ -68,7 +71,8 @@ export function useWhenStill(items, hold) {
     let id = 0;
     const look = () => {
       const a = at.current, y = a.el ? a.el.scrollTop : window.scrollY;
-      a.same = y === a.y && Date.now() - a.last >= STILL_MS ? a.same + 1 : 0; a.y = y;
+      if (y !== a.y) { if (a.y !== null) a.last = Date.now(); a.y = y; }
+      a.same = !(Date.now() - a.finger < FINGER_MS) && Date.now() - a.last >= STILL_MS ? a.same + 1 : 0;
       if (a.same < STILL_FRAMES) { id = requestAnimationFrame(look); return; }
       a.same = 0; go.current = true;
       flushSync(draw);
@@ -106,7 +110,7 @@ export class KeepPlace extends React.Component {
     this.ahead();
     if (was.sig === this.props.sig) return;
     const cards = cardsOf(this.box.current);
-    measureNew(cards);
+    measureNew(cards, at ? 200 : PER_FRAME);   // a place to keep: all of them, or it is lost by the guesses
     if (backInPlace()) return;
     const by = at ? movedBy(at.seen, cards) : 0;
     if (Math.abs(by) < 1) return;

@@ -57,6 +57,7 @@ describe("KeepPlace: a card that came in has its real height at once", () => {
     const a = card("kp-a", 154), old = card("kp-old", 300); measureNew([a, old]);
     expect(a.style).toEqual({ contentVisibility: "auto", containIntrinsicSize: "auto 154px" }); expect(roomFor("kp-old")).toBe("auto 90px");
     measureNew(names(11).map((n) => card(`kp-${n}`, 100))); expect(isLearned("kp-o1")).toBe(false);
+    measureNew(names(13, 50).map((n) => card(`kp-${n}`, 100)), 200); expect(roomFor("kp-o62")).toBe("auto 100px");   // a place to keep: all of them
   });
 });
 
@@ -77,19 +78,25 @@ describe("DayCollapsible: a card's name does not change with its place", () => {
 describe("while the page is moving nothing comes in", () => {
   it("a new item waits until the page stands still in three frames, also when no scroll events come; another view comes at once", async () => {
     vi.useFakeTimers();
-    let scroll, pos = 0, frames = [];
+    let pos = 0, frames = [];
+    const on = {};
     vi.stubGlobal("document", {});
-    vi.stubGlobal("window", { get scrollY() { return pos; }, addEventListener: (n, f) => { if (n === "scroll") scroll = f; }, removeEventListener: () => {} });
+    vi.stubGlobal("window", { get scrollY() { return pos; }, addEventListener: (n, f) => { on[n] = f; }, removeEventListener: () => {} });
     vi.stubGlobal("requestAnimationFrame", (f) => frames.push(f)); vi.stubGlobal("cancelAnimationFrame", () => { frames = []; });
-    const frame = async (by = 0) => { pos += by; await act(async () => { vi.advanceTimersByTime(16); const f = frames; frames = []; f.forEach((x) => x()); }); };
+    const scroll = () => on.scroll();
+    const frame = async (n = 1, by = 0) => { for (let i = 0; i < n; i++) { pos += by; await act(async () => { vi.advanceTimersByTime(16); const f = frames; frames = []; f.forEach((x) => x()); }); } };
     const Seen = ({ items, hold }) => useWhenStill(items, hold).join();
+    const enough = Math.ceil(STILL_MS / 16) + 3;
     let r; await act(async () => { r = TestRenderer.create(<Seen items={["a"]} hold="all" />); });
     scroll(); await act(async () => { vi.advanceTimersByTime(STILL_MS + 100); });   // the page is busy: it moves and says nothing
     await act(async () => { r.update(<Seen items={["n", "a"]} hold="all" />); }); expect(r.toJSON()).toBe("a");
-    for (let i = 0; i < 10; i++) await frame(60);
+    await frame(10, 60); await frame(4); await frame(3, 60); await frame(4);           // four equal frames inside the flick are not the end of it
     expect(r.toJSON()).toBe("a");
-    await frame(); await frame(); expect(r.toJSON()).toBe("a");
-    await frame(); expect(r.toJSON()).toBe("n,a"); expect(frames).toEqual([]);
+    on.touchstart({}); await frame(40); expect(r.toJSON()).toBe("a");                  // a finger on the glass: the next stroke is coming
+    on.touchend({ touches: [] }); await frame(4); expect(r.toJSON()).toBe("a");
+    await frame(enough); expect(r.toJSON()).toBe("n,a"); expect(frames).toEqual([]);
+    on.touchstart({}); await act(async () => { r.update(<Seen items={["m", "n", "a"]} hold="all" />); });
+    await frame(320); expect(r.toJSON()).toBe("m,n,a");                                // its lifting was never told
     scroll(); await act(async () => { r.update(<Seen items={["x"]} hold="returned" />); }); expect(r.toJSON()).toBe("x");
     await act(async () => { r.update(<Seen items={["y"]} hold={null} />); }); expect(r.toJSON()).toBe("y");
     vi.useRealTimers();
