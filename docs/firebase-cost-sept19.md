@@ -597,3 +597,141 @@ Either is fine. Leaving a check that always fails is the one option that is not.
 
 The deploy key added in §9 can be revoked at any time from Settings → Deploy
 keys. Revoking it stops the Monday capture delivering; it breaks nothing else.
+
+---
+
+## Trading-hours capture — Monday 28 December 2026, 11:05 SAST
+
+Captured unattended by `com.marathon.costcapture` on the Mac mini,
+via `scripts/cost/trading-hours-capture.sh`. This is the weekday-trading
+counterpart to the after-hours floor above: the same 60 minutes of raw
+profiler output, analysed by `scripts/cost/analyse-profile.mjs`.
+
+The raw capture stays on the mini at `/Users/marathonclub/costfix/trading-20261228-1000.jsonl`.
+
+## Capture: /Users/marathonclub/costfix/trading-20261228-1000.jsonl
+records: 478,369
+window: 2026-12-28T08:00:08.268Z → 2026-12-28T09:00:08.025Z (60.0 min)
+downloaded: 1,719,984,273 B = 1719.98 MB
+annualised: 38.45 GiB/day = $37.53/day at $0.97604/GiB
+
+### By path
+
+| Path | Bytes | Share | Reads | Largest single read |
+|---|---:|---:|---:|---:|
+| `/bf_campaign_2026` | 316,661,867 | 18.4% | 3,220 · 782 ranged | 1,342,861 B |
+| `/products` | 300,576,669 | 17.5% | 83,957 · 24622 ranged | 15,291,255 B |
+| `/orders` | 253,929,931 | 14.8% | 12,552 · 10559 ranged | 8,874,629 B |
+| `/online_orders` | 157,021,769 | 9.1% | 22,760 · 20890 ranged | 873,837 B |
+| `/stock` | 126,985,060 | 7.4% | 37,670 · 26124 ranged | 4,883,232 B |
+| `/refill_requests` | 103,844,643 | 6.0% | 4,972 · 4369 ranged | 33,743,096 B |
+| `/restock_log` | 96,527,436 | 5.6% | 592 · 562 ranged | 3,436,878 B |
+| `/customers` | 94,516,845 | 5.5% | 1,100 · 983 ranged | 3,769,659 B |
+| `/stock_movements` | 92,847,070 | 5.4% | 886 · 785 ranged | 36,830,977 B |
+| `/settings` | 55,035,151 | 3.2% | 3,983 · 1415 ranged | 5,105,470 B |
+| `/pos` | 34,239,885 | 2.0% | 1,678 · 1399 ranged | 307,986 B |
+| `/shopify_publish` | 17,226,837 | 1.0% | 50,932 · 34624 ranged | 5,415,527 B |
+| `/eft_pool` | 13,333,851 | 0.8% | 45 · 45 ranged | 1,107,418 B |
+| `/returns_log` | 9,009,408 | 0.5% | 32 | 750,784 B |
+| `/new_arrivals` | 6,527,259 | 0.4% | 38,221 · 368 ranged | 11,843 B |
+| `/restock_requests` | 6,271,298 | 0.4% | 30 · 30 ranged | 579,172 B |
+| `/mirror_changes` | 5,614,040 | 0.3% | 1,933 · 1247 ranged | 581,310 B |
+| `/online_exchange_pipeline` | 5,494,026 | 0.3% | 39 · 39 ranged | 141,590 B |
+| `/laybys` | 4,457,882 | 0.3% | 40 | 342,914 B |
+| `/laybyPulls` | 4,111,835 | 0.2% | 45 | 316,295 B |
+| `/insights_log` | 3,058,180 | 0.2% | 666 · 482 ranged | 336,651 B |
+| `/stock_targets` | 3,041,305 | 0.2% | 1 | 3,041,305 B |
+| `/refill_engine` | 2,170,227 | 0.1% | 188 · 2 ranged | 641,530 B |
+| `/online_reservations` | 1,203,319 | 0.1% | 25,140 · 23043 ranged | 487 B |
+| `/shopify_sync` | 1,200,436 | 0.1% | 1,665 · 1608 ranged | 8,081 B |
+| `/bf_sales_2026` | 752,850 | 0.0% | 224 · 176 ranged | 6,480 B |
+| `/online_order_agent` | 502,104 | 0.0% | 1,458 · 1437 ranged | 54,335 B |
+| `/push_bursts` | 428,928 | 0.0% | 495 · 67 ranged | 2,479 B |
+| `/locations` | 422,517 | 0.0% | 2,927 · 192 ranged | 1,020 B |
+| `/mirror_devices` | 366,610 | 0.0% | 118 · 5 ranged | 73,577 B |
+
+### By client
+
+| Client (tag os/browser/version) | Bytes | Share | Reads | Largest single read |
+|---|---:|---:|---:|---:|
+| `client-4e09 unknown/unknown/unknown` | 213,377,731 | 12.4% | 940 | 1,342,861 B |
+| `client-4e09 admin_node/firebase/12_7_0` | 197,415,881 | 11.5% | 166,707 | 5,415,527 B |
+| `client-bd61 ios/unknown/27_2` | 179,477,904 | 10.4% | 2,286 | 8,874,629 B |
+| `client-8763 windows/chrome/159` | 115,626,564 | 6.7% | 1,480 | 15,291,255 B |
+| `client-07a0 admin_node/firebase/12_7_0` | 114,359,459 | 6.6% | 1,788 | 36,830,977 B |
+| `client-e0f2 android/unknown/148_0_0_0` | 95,509,959 | 5.6% | 662 | 15,291,255 B |
+| `client-bd61 android/chrome/159` | 91,793,767 | 5.3% | 2,830 | 15,291,255 B |
+| `client-9a5c os_x/unknown/26_6` | 87,313,050 | 5.1% | 766 | 15,291,255 B |
+| `client-e9dd unknown/unknown/unknown` | 86,216,468 | 5.0% | 338 | 1,342,861 B |
+| `client-8763 android/unknown/159_0_0_0` | 80,124,845 | 4.7% | 223 | 15,291,255 B |
+| `client-bd61 linux/chrome/159` | 70,638,406 | 4.1% | 536 | 15,291,255 B |
+| `client-8763 android/unknown/4_0` | 56,848,272 | 3.3% | 943 | 15,291,255 B |
+| `client-8763 android/chrome/159` | 46,378,304 | 2.7% | 3,043 | 15,291,255 B |
+| `client-5f2a android/chrome/159` | 46,177,420 | 2.7% | 792 | 15,291,255 B |
+| `client-a469 android/unknown/159_0_0_0` | 33,293,118 | 1.9% | 1,063 | 15,291,255 B |
+| `client-4e09 admin_node/firebase/13_10_0` | 33,236,476 | 1.9% | 50,847 | 1,342,861 B |
+| `client-f5b6 android/unknown/159_0_0_0` | 25,656,943 | 1.5% | 1,045 | 15,291,255 B |
+| `client-bd61 android/unknown/159_0_0_0` | 23,671,975 | 1.4% | 930 | 3,436,388 B |
+| `client-6627 android/unknown/159_0_0_0` | 18,807,768 | 1.1% | 605 | 15,291,255 B |
+| `client-e9dd admin_node/firebase/12_7_0` | 17,894,392 | 1.0% | 52,784 | 548,336 B |
+| `client-8763 linux/chrome/159` | 17,369,810 | 1.0% | 207 | 15,291,255 B |
+| `client-c4b4 android/unknown/159_0_0_0` | 16,870,775 | 1.0% | 399 | 15,291,255 B |
+| `client-8763 os_x/unknown/26_6` | 16,056,805 | 0.9% | 50 | 3,767,714 B |
+| `client-bd61 windows/chrome/159` | 6,505,584 | 0.4% | 675 | 335,353 B |
+| `client-603a unknown/unknown/unknown` | 5,552,940 | 0.3% | 120 | 84,730 B |
+| `client-3b58 android/unknown/159_0_0_0` | 4,016,648 | 0.2% | 1,302 | 342,914 B |
+| `client-1781 admin_node/firebase/12_7_0` | 3,126,615 | 0.2% | 2,367 | 753,972 B |
+| `client-ba36 admin_node/firebase/12_7_0` | 2,551,432 | 0.1% | 33 | 2,044,825 B |
+| `client-a9b9 ios/unknown/27_2` | 2,342,130 | 0.1% | 1,283 | 342,914 B |
+| `client-db0e admin_node/firebase/12_7_0` | 2,241,390 | 0.1% | 10,108 | 27,774 B |
+
+### By client × path (top pairs)
+
+| Client | Path | Bytes | Share |
+|---|---|---:|---:|
+| `client-4e09 unknown/unknown/unknown` | `/bf_campaign_2026` | 211,438,596 | 12.3% |
+| `client-4e09 admin_node/firebase/12_7_0` | `/online_orders` | 150,324,422 | 8.7% |
+| `client-bd61 ios/unknown/27_2` | `/orders` | 89,288,365 | 5.2% |
+| `client-e9dd unknown/unknown/unknown` | `/bf_campaign_2026` | 86,047,988 | 5.0% |
+| `client-e0f2 android/unknown/148_0_0_0` | `/stock_movements` | 53,102,206 | 3.1% |
+| `client-bd61 ios/unknown/27_2` | `/stock` | 50,131,519 | 2.9% |
+| `client-bd61 linux/chrome/159` | `/products` | 45,873,765 | 2.7% |
+| `client-bd61 ios/unknown/27_2` | `/customers` | 37,702,804 | 2.2% |
+| `client-07a0 admin_node/firebase/12_7_0` | `/stock_movements` | 36,863,639 | 2.1% |
+| `client-8763 windows/chrome/159` | `/orders` | 36,596,136 | 2.1% |
+| `client-bd61 android/chrome/159` | `/refill_requests` | 33,850,615 | 2.0% |
+| `client-9a5c os_x/unknown/26_6` | `/refill_requests` | 33,824,017 | 2.0% |
+| `client-07a0 admin_node/firebase/12_7_0` | `/refill_requests` | 33,772,571 | 2.0% |
+| `client-8763 windows/chrome/159` | `/products` | 31,192,955 | 1.8% |
+| `client-8763 android/unknown/159_0_0_0` | `/products` | 30,582,510 | 1.8% |
+| `client-8763 android/unknown/159_0_0_0` | `/orders` | 26,627,023 | 1.5% |
+| `client-8763 android/unknown/4_0` | `/orders` | 21,854,039 | 1.3% |
+| `client-8763 windows/chrome/159` | `/pos` | 21,631,821 | 1.3% |
+| `client-bd61 android/unknown/159_0_0_0` | `/restock_log` | 20,723,468 | 1.2% |
+| `client-8763 windows/chrome/159` | `/customers` | 18,835,452 | 1.1% |
+| `client-4e09 admin_node/firebase/13_10_0` | `/bf_campaign_2026` | 18,778,696 | 1.1% |
+| `client-bd61 android/chrome/159` | `/restock_log` | 18,143,394 | 1.1% |
+| `client-8763 android/unknown/4_0` | `/restock_log` | 18,131,975 | 1.1% |
+| `client-9a5c os_x/unknown/26_6` | `/restock_log` | 18,131,181 | 1.1% |
+| `client-5f2a android/chrome/159` | `/restock_log` | 18,117,733 | 1.1% |
+| `client-e0f2 android/unknown/148_0_0_0` | `/orders` | 18,085,093 | 1.1% |
+| `client-6627 android/unknown/159_0_0_0` | `/products` | 15,300,062 | 0.9% |
+| `client-a469 android/unknown/159_0_0_0` | `/products` | 15,296,333 | 0.9% |
+| `client-07a0 admin_node/firebase/12_7_0` | `/products` | 15,291,255 | 0.9% |
+| `client-e0f2 android/unknown/148_0_0_0` | `/products` | 15,291,255 | 0.9% |
+
+### Operation verbs (billed as download unless marked)
+
+| Verb | Records | Bytes | Counted? |
+|---|---:|---:|---|
+| `listener-listen` | 149,062 | 889,901,890 | yes |
+| `realtime-read` | 161,294 | 512,310,534 | yes |
+| `rest-read` | 3,905 | 306,858,263 | yes |
+| `realtime-write` | 3,868 | 125,479,998 | no — not a download |
+| `listener-broadcast` | 5,476 | 10,913,586 | yes |
+| `realtime-transaction` | 4,039 | 3,537,969 | no — not a download |
+| `rest-write` | 5 | 566,060 | no — not a download |
+| `realtime-update` | 1,408 | 345,357 | no — not a download |
+| `listener-unlisten` | 147,867 | 0 | no — not a download |
+| `concurrent-disconnect` | 720 | 0 | no — not a download |
+| `concurrent-connect` | 725 | 0 | no — not a download |
