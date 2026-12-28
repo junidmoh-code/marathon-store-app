@@ -16,6 +16,7 @@ import { ref, onValue, query, orderByKey, startAt, endAt } from "firebase/databa
 import { useActiveStore } from "./utils/activeStore";
 import { signInWithPopup, signOut } from "firebase/auth";
 import { database, auth, googleProvider } from "./firebase";
+import { inPhoneApp } from "./utils/phoneApp.js";
 import { REACTIVATED_EVENT } from "./utils/deactivation";
 import { photoReplacementQueue } from "./utils/photoReplacement";
 import { replaceProductPhotoInApp, keepProductPhotoInApp, staffName } from "./utils/photoReplacementBrowser";
@@ -885,6 +886,7 @@ function AdminSignInScreen({ onCancel }) {
   const [error, setError] = useState(null);
 
   async function handleSignIn() {
+    if (inPhoneApp()) { setError("Google sign-in does not work inside the phone app. Go back and sign in with your username and PIN."); return; }
     setBusy(true); setError(null);
     try {
       const result = await signInWithPopup(auth, googleProvider);

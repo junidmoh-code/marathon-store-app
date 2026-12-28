@@ -4,7 +4,7 @@ const pick = () => { try { const q = new URLSearchParams(location.search).get("a
 const make = (n) => { const p = PROFILES[n]; if (!p) return null; return { uid: p.uid, email: p.email, isAnonymous: !!p.anonymous, displayName: p.displayName || null, getIdToken: async () => "qa", getIdTokenResult: async () => ({ claims: {} }) }; };
 const auth = { currentUser: make(pick()) };
 const cbs = new Set(); const fire = () => cbs.forEach((f) => f(auth.currentUser));
-export const getAuth = () => auth;
+export const getAuth = () => auth, initializeAuth = getAuth, indexedDBLocalPersistence = {}, browserLocalPersistence = {}, browserSessionPersistence = {};
 export class GoogleAuthProvider { setCustomParameters() {} }
 export const onAuthStateChanged = (_a, cb) => { cbs.add(cb); setTimeout(() => cb(auth.currentUser), 0); return () => cbs.delete(cb); };
 export const onIdTokenChanged = onAuthStateChanged;
