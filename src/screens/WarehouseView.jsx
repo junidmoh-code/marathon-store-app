@@ -2023,6 +2023,7 @@ useOpenAtTop(storedHub);
               // every render, so a date key would remount its card each tick and
               // drop a half-typed reject reason (CodeRabbit, #830).
               keyOf={(o) => (o.isLayby ? `layby:${o._pull?.pullId || o._pull?.key || o.id}` : `${queueDateOf(o) || ""}:${o.id}`)}
+              hold={filter}
               overflowing={(o) => menuOpenId === o.id || pickerOpenId === o.id}
               emptyMessage="No orders in the last 3 days."
               loading={liveOrders.settled === false}

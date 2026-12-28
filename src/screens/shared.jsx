@@ -461,7 +461,7 @@ export function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMes
     );
   }
 
-  // hold (Returns, Display Refills): the card on view stays where it is when one above it comes or goes (KeepPlace.jsx), not when a day is opened or closed.
+  // hold (Returns, Display Refills, CR history, the queue): the card on view stays where it is when one above it comes or goes (KeepPlace.jsx), not when a day is opened or closed.
   const sig = hold == null || !keyOf ? "" : sections.map(s => (openMap[s.key] ? s.items.map(keyOf).join("|") : "")).join("||");
   return (
     <KeepPlace hold={hold == null ? null : `${hold}|${JSON.stringify(openMap)}`} sig={sig} style={{ display:"flex", flexDirection:"column", gap:10 }}>
