@@ -13,7 +13,7 @@ function Over({ onClose }) {
     <div role="dialog" aria-modal="true" aria-label="Privacy policy" style={{ position: "fixed", inset: 0, zIndex: 9000, overflowY: "auto", WebkitOverflowScrolling: "touch", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div className="sky-bg" aria-hidden="true" />
       <div style={{ position: "relative", zIndex: 1 }}><PrivacyPage /></div>
-      <button type="button" className="sky-round" aria-label="Close" onClick={onClose} style={{ position: "fixed", zIndex: 2, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 10px)" }}>
+      <button type="button" className="sky-round sky-glass" aria-label="Close" onClick={onClose} style={{ position: "fixed", background: "var(--sky-glass-solid)", zIndex: 2, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 10px)" }}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
     </div>, document.getElementById("root"));
