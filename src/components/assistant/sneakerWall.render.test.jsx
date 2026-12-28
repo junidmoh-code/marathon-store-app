@@ -12,6 +12,7 @@
 //      mirrored 300px thumbnail only as the offline fallback (item 2)
 //   6. the order pill and drawer still follow the cart
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi } from "vitest";
 import React, { useMemo, useState } from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -24,9 +25,10 @@ vi.mock("../../offline/MirroredImg.jsx", () => ({
 vi.mock("../stock/locations", () => ({ labelFor: (id) => ({ pe: "Marathon PE", pine: "Pine", trophy: "Trophy" }[id] || id) }));
 
 const { default: SneakerWall, tilePhotoSrc, TilePhoto } = await import("./SneakerWall.jsx");
+const { cardPhotoSteps } = await import("../../utils/cardPhoto.js");
 const { groupOrderLines, orderLinesTotal } = await import("./assistantOrderModel");
 const WALL = readFileSync(new URL("./SneakerWall.jsx", import.meta.url), "utf8");
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 const PAIR = readFileSync(new URL("./WallPair.jsx", import.meta.url), "utf8");
 
 const KOBE = { id: "pKobe", name: "Air Force 1 Low QS Kobe Yellow", brand: "Nike", retailPrice: 750, sizes: ["6", "7", "8", "10"], photoUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/products%2FpKobe%2Fphoto.jpg?alt=media&token=t" };
@@ -108,18 +110,18 @@ describe("a single tap opens the popup", () => {
 
 describe("the popup's own behaviour", () => {
   it("Escape closes it; the wall's Escape yields while it is open", () => {
-    expect(APP).toContain('if (e.key === "Escape") setQv(null);');
+    expect(APP).toMatch(/if \(e\.key === "Escape"\) \{ setQv\(null\);/);
     expect(APP).toContain("modalOpen={!!qv || coOpen || !!pendingShop} popupOpen={!!qv}");
     // Tab stays inside the wall's popup.
-    expect(APP).toContain('{...(wall ? { role: "dialog", "aria-modal": "true", "aria-label": qv.name, onKeyDown: trapQvTab } : {})}>');
+    expect(APP).toContain('role="dialog" aria-modal="true" aria-label={qv.name} onKeyDown={trapQvTab}');
     expect(WALL).toContain('if (e.key !== "Escape" || modalOpen) return;');
   });
   it("its large photo opens the full-screen lightbox", () => {
     // Since the generated tiles (2026-11-05) the list is generated-first when the product has one (wallTiles.render.test).
-    expect(APP).toContain('<div className="ad-svimg" onClick={() => { const ph = wall ? wallPhotoList(qv, productPhotos(qv), wallManifest) : productPhotos(qv); if (ph.length) onViewPhoto(ph); }}');
+    expect(APP).toContain('<div className="ad-svimg" onClick={() => { const ph = wall ? wallPhotoList(qv, productPhotos(qv), wallManifest) : qv.photoUrl ? withStudioFirst(qv, productPhotos(qv)) : []; if (ph.length) onViewPhoto(ph); }}');
   });
   it("the deactivate / merge ⋯ sits in its header, on the wall", () => {
-    expect(APP).toContain('{wall && <div className="ad-svacts"><ProductActionsButton product={qv} products={products} /></div>}');
+    expect(APP).toContain('<div className="ad-svacts"><ProductActionsButton product={qv} products={products} /></div>');
   });
 });
 
@@ -131,32 +133,27 @@ describe("full-resolution tile photos (item 2)", () => {
     // The lightbox's list starts with the same URL.
     expect(APP).toContain("if (p?.photoUrl) out.push(p.photoUrl);");
   });
-  it("the rendered <img> loads it directly — lazy, async — not through the photo mirror", () => {
+  // Junid, 26 Dec 2026: a tile draws the small photo; the popup and the lightbox keep the full one.
+  it("the rendered <img> starts at the first small address: lazy, async, not through the photo mirror", () => {
     const img = tile(mount(), KOBE.name).find(n => n.type === "img");
-    expect(img.props.src).toBe(KOBE.photoUrl);
+    expect(img.props.src).toBe(cardPhotoSteps(KOBE)[0]);
     expect(img.props["data-mirrored"]).toBeUndefined();
     expect(img.props.loading).toBe("lazy");
     expect(img.props.decoding).toBe("async");
   });
-  it("offline: a failed original drops to the cached thumbnail, then to the name", () => {
+  it("when every address fails and the device holds nothing, the name shows", async () => {
     let tr;
     act(() => { tr = TestRenderer.create(<TilePhoto p={KOBE} />); });
-    act(() => { tr.root.find(n => n.type === "img").props.onError(); });
-    const thumb = tr.root.find(n => n.type === "img");
-    expect(thumb.props["data-mirrored"]).toBe("pKobe");
-    act(() => { thumb.props.onError(); });
+    for (let k = 0; k < cardPhotoSteps(KOBE).length; k++) await act(async () => { tr.root.find(n => n.type === "img").props.onError(); });
     expect(tr.root.findAll(n => n.type === "img")).toHaveLength(0);
     expect(textIn(tr.root.find(n => n.props.className === "sw-noimg"))).toBe(KOBE.name);
   });
-  it("a new photo on the same instance starts at the original again", () => {
+  it("a new photo on the same instance starts at the new photo", () => {
     let tr;
     act(() => { tr = TestRenderer.create(<TilePhoto p={KOBE} />); });
     act(() => { tr.root.find(n => n.type === "img").props.onError(); });
-    expect(tr.root.find(n => n.type === "img").props["data-mirrored"]).toBe("pKobe");
     act(() => { tr.update(<TilePhoto p={{ ...KOBE, photoUrl: "https://x/new.jpg" }} />); });
-    const img = tr.root.find(n => n.type === "img");
-    expect(img.props.src).toBe("https://x/new.jpg");
-    expect(img.props["data-mirrored"]).toBeUndefined();
+    expect(tr.root.find(n => n.type === "img").props.src).toBe("https://x/new.jpg");
   });
   it("the popup's photo is full-resolution too", () => {
     // WallPair draws the original through the same HiResPhoto (and the generated tile first when there is one).

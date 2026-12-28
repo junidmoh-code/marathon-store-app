@@ -9,6 +9,7 @@
 // wiring pin that the call sites are actually wired — because a call site that
 // quietly loses its productId fails nothing, the photo still shows, every test
 // still passes, and the only symptom is a bill.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -125,7 +126,7 @@ describe("the call sites are wired", () => {
   // A site that loses its productId fails nothing: the photo still renders,
   // from the network, for ever. So the wiring is pinned, not trusted — the
   // same argument productThumbCallSites.pin.test.js makes about the WRITE side.
-  const app = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const app = appSource();
 
   it("App.jsx's shared ProductPhoto helper takes a productId and uses it", () => {
     expect(app).toContain("function ProductPhoto({ productId = null,");

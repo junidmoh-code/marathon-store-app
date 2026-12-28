@@ -72,11 +72,7 @@ export default function CategoryFirstStep({
         </div>
       )}
 
-      <button type="button" disabled={!chosen} onClick={onContinue}
-        style={{ background: chosen ? BLUE : "rgba(74,127,255,.14)", border: "none",
-                 color: chosen ? "#fff" : "rgba(233,238,255,.35)", borderRadius: 13,
-                 padding: "16px 28px", fontSize: 15, fontWeight: 800,
-                 cursor: chosen ? "pointer" : "not-allowed", minHeight: 54 }}>
+      <button type="button" className="id-main" style={{ display: "flex", margin: "0 auto" }} disabled={!chosen} onClick={onContinue}>
         {configReady ? "Continue" : "Loading…"}
       </button>
       <button type="button" onClick={onCancel}

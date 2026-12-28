@@ -42,7 +42,7 @@ describe("OnlineOrdersSettingsCard", () => {
 
   it("a non-owner gets nothing and reads nothing", async () => {
     const tree = await render({ uid: "s", email: "rashid@marathon.internal" });
-    expect(text(tree)).toMatch(/Junid only/);
+    expect(text(tree)).toMatch(/for owners only/);
     expect(onValueMock).not.toHaveBeenCalled();
   });
 

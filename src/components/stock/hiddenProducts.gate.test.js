@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -13,7 +14,7 @@ const HIDDEN = readFileSync(join(here, "HiddenProducts.jsx"), "utf8");
 const NETWORK = readFileSync(join(here, "NetworkTransfer.jsx"), "utf8");
 const SCREEN = readFileSync(join(here, "MissingProductsScreen.jsx"), "utf8");
 const CARD = readFileSync(join(here, "MissingCard.jsx"), "utf8");
-const APP = readFileSync(join(here, "../../App.jsx"), "utf8");
+const APP = appSource();
 
 // 22 Nov 2026: Missing Products left Inventory Health for its own screen
 // (MissingProductsScreen.jsx). The same decisions, pinned where they now live.
@@ -88,7 +89,7 @@ describe("HoldSpot — deliberate, invisible, accident-proof", () => {
     expect(SCREEN).toMatch(/const \[view, setView\] = useState\("list"\);/);
     expect(SCREEN).toMatch(/onClick=\{\(\) => \{ setPick\(sec\); setView\("list"\); \}\}/);
     expect(SCREEN).toMatch(/onClick=\{\(\) => \{ setKind\(k\); setView\("list"\); \}\}/);
-    expect(APP).toMatch(/<MissingProductsScreen products=\{products\} onExit=\{\(\) => setRole\(null\)\} \/>/);
+    expect(APP).toMatch(/<MissingProductsScreen products=\{products\} onExit=\{leaveScreen\}\s/);
   });
 });
 

@@ -208,7 +208,7 @@ export default function InTransit({ products = [], registry: registryProp, actor
       {actorRole === "admin" && (
         <div style={{ ...GLASS, padding: "13px 16px", marginBottom: 12, display: "flex", alignItems: "center", gap: 12 }}>
           <button
-            onClick={flipTransit} disabled={switching} aria-label="Toggle transit lanes"
+            data-switch={transitOn ? "on" : "off"} onClick={flipTransit} disabled={switching} aria-label="Toggle transit lanes"
             style={{
               width: 46, height: 26, borderRadius: 999, border: "none", cursor: "pointer", flexShrink: 0,
               background: transitOn ? GREEN : "rgba(255,255,255,.18)", position: "relative",

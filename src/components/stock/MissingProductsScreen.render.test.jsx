@@ -3,9 +3,14 @@
 // is a fixed box whose destination buttons ARE the solve. Only what a tap
 // would send for is on the list; the order never changes after a solve; a
 // toast confirms with Undo.
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import React from "react";
+import { closeFirst } from "../sky/innerBack.js";
 import TestRenderer, { act } from "react-test-renderer";
+// A screen left standing by one test would take the next test's Back.
+const standing = [], create = TestRenderer.create;
+TestRenderer.create = (...a) => { const t = create(...a); standing.push(t); return t; };
+afterEach(() => act(() => { standing.splice(0).forEach((t) => t.unmount()); }));
 
 const NOW = Date.parse("2026-11-22T10:00:00.000Z");
 const paths = {};
@@ -555,7 +560,7 @@ describe("no shake: the order is frozen and NOTHING leaves under his finger (Jun
     expect(doneLabel(tree, SHOE_C)).toBe("Off the list");
     expect(cardUndo(tree, SHOE_C)).toBeUndefined();
     expect(flat(newBar(tree).children)).toBe("1 new, tap to show");
-    expect(newBar(tree).props.style.position).toBe("absolute"); // laid over the list — it pushes nothing
+    expect(newBar(tree).props.style.position).toBeUndefined(); // beside the search field: over no card, pushing none (Junid, 27 Dec 2026)
     // the bar is not a slot and sits outside the list
     expect(host(tree, "data-list")[0].findAll((n) => n.props && n.props["data-action"] === "show-new").length).toBe(0);
     await tapBar(tree);
@@ -620,6 +625,16 @@ describe("no shake: the order is frozen and NOTHING leaves under his finger (Jun
     expect(allCardsOf(tree)).toEqual(before);
     expect(doneLabel(tree, SHOE_B)).toBe("Sent ✓");
     expect(cardUndo(tree, SHOE_B)).toBeDefined();
+  });
+
+  it("Back (header, edge swipe, Android) goes from History to the list, not out of the screen", async () => {
+    const tree = await mount();
+    expect(closeFirst()).toBe(false);                          // on the list nothing is open: Back leaves the screen
+    await act(async () => { host(tree, "data-action", "history")[0].props.onClick(); });
+    expect(host(tree, "data-list").length).toBe(0);
+    await act(async () => { expect(closeFirst()).toBe(true); });
+    expect(host(tree, "data-list").length).toBeGreaterThan(0);
+    expect(closeFirst()).toBe(false);
   });
 
   it("after an Undo the card waits as 'Restoring…' (not 'Off the list', no bar) until the data lists it again; a refresh meanwhile keeps it", async () => {
@@ -745,6 +760,25 @@ describe("complete and accurate on first load (Junid, 10 Dec 2026 — S52-SOLVEF
     expect(allCardsOf(tree)).not.toContain("Samba OG");
     expect(allCardsOf(tree)).toEqual(cardsOf(tree));             // every slot live: nothing greyed, nothing 'Off the list'
     expect(cardsOf(tree).filter((n) => n !== "Brand New Runner")).toEqual(before.filter((n) => n !== "Samba OG"));
+  });
+
+  it("untouched but far down (come back to with Back): the list follows the data, the cards on view stay where they stand", async () => {
+    let tree = null; const w = globalThis.window, d = globalThis.document;
+    const keysNow = () => allSlots(tree).map((n) => n.props["data-slot"]);
+    const topOf = (k) => 200 + keysNow().indexOf(k) * 100 - w.scrollY;
+    w.scrollY = 0; w.scrollBy = (_x, y) => { w.scrollY += y; };
+    d.querySelectorAll = (q) => (q === "[data-slot]" && tree ? keysNow().map((k) => ({ getAttribute: () => k, getBoundingClientRect: () => ({ top: topOf(k), bottom: topOf(k) + 100 }) })) : []);
+    try {
+      tree = await mount(); w.scrollY = 350;
+      const on = keysNow().find((k) => topOf(k) + 100 > 0), was = topOf(on), n = keysNow().indexOf(on);
+      const s2 = baseStock(); s2.central[NEW] = { 8: cell(4), 9: cell(4) };
+      await act(async () => { tree.update(<MissingProductsScreen products={[...PRODUCTS, NEW_P]} onExit={() => {}} />); });
+      await act(async () => { emit("stock", s2); });
+      await settle();
+      expect(allCardsOf(tree)).toContain("Brand New Runner");
+      expect(keysNow().indexOf(on)).toBe(n + 1);                 // it came in above
+      expect(topOf(on)).toBe(was);
+    } finally { delete w.scrollY; delete w.scrollBy; delete d.querySelectorAll; }
   });
 
   it("a product solved elsewhere (its request lands) leaves an untouched list", async () => {

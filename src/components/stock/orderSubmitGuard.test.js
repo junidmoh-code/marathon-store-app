@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { findSubmitShortfall, submitShortfallMessage } from "./orderSubmitGuard";
@@ -150,7 +151,7 @@ describe("submit-time stock guard — the edges", () => {
 // The screen wiring: the guard runs inside placeOrders, BEFORE any write, on
 // the same hub the write uses, and a refusal keeps the sheet open.
 describe("placeOrders wiring", () => {
-  const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const APP = appSource();
   const body = APP.slice(APP.indexOf("const placeOrders = async"), APP.indexOf("const placeRefillRequests"));
   it("the guard runs before the first write and before the customer is resolved", () => {
     const guard = body.indexOf("findSubmitShortfall(");
@@ -180,7 +181,7 @@ describe("placeOrders wiring", () => {
 // (2026-10-03: 7 footwear units at Hub 3, 94 of 119 Pine orders filled).
 describe("the guarded lines are the grid's gated lines", async () => {
   const { gatedSneakerHub } = await import("./availabilityCore");
-  const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const APP = appSource();
   it("footwear is guarded through gatedSneakerHub on the line's own placed hub", () => {
     expect(APP).toContain("return !!gatedSneakerHub(item.product, placedHubFor(item));");
   });
@@ -209,7 +210,7 @@ describe("one-size clothing reads the '_' cell the grid greys on", () => {
 
 describe("the desktop panel cannot hide a refusal", () => {
   it("a refusal reopens the checkout panel (destination-confirm path closes it first)", () => {
-    const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const APP = appSource();
     expect(APP).toContain("useEffect(() => { if (submitRefusal) setCoOpen(true); }, [submitRefusal]);");
   });
 });
@@ -234,7 +235,7 @@ describe("offline: a cached positive cell is never trusted (CodeRabbit, #671)", 
     expect(await findSubmitShortfall({ lines: [line("hub1", "7")], readCell: reader(liveDb()), isOnline: () => Promise.resolve(true) })).toBe(null);
   });
   it("the screen passes the .info/connected check", () => {
-    const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const APP = appSource();
     expect(APP).toContain('unsub = onValue(ref(database, ".info/connected"), (snap) => { if (snap.val() === true) finish(true); }, () => finish(false));');
   });
 });
@@ -294,7 +295,7 @@ describe("S117-CHECKOUTBLOCK: a dropped connection or a failed hold read does no
     expect(reconnects).toBe(0);
   });
   it("the screen passes a reconnect", () => {
-    const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const APP = appSource();
     expect(APP).toContain("reconnect: () => { bounceSocket(); },");
   });
 });
@@ -309,7 +310,7 @@ describe("promises are netted like the grid nets them (CodeRabbit, #671)", () =>
     expect(await findSubmitShortfall({ lines: [line("hub1", "7")], readCell: reader(liveDb()), promisedFor: () => 1 })).toBe(null);
   });
   it("the screen passes the grid's own promised maps, footwear hubs only", () => {
-    const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const APP = appSource();
     expect(APP).toContain("? (sneakerPromisedMap(hub)[promisedKey(pid, size)] || 0) : 0),");
   });
 });

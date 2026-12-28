@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -26,10 +27,10 @@ beforeAll(() => {
   globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activeElement: null };
 });
 
-const { AssistantDesktop } = await import("../../App.jsx");
+const { AssistantDesktop } = await import("../../screens/AssistantView.jsx");
 import { emptySplit } from "./splitSearchCore";
 import { SplitBar, SplitButton, toggledSplit } from "./SplitSearch.jsx";
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 
 const mk = (id, brand = "Nike") => ({ id, name: `Shoe ${id}`, brand, retailPrice: 450, sizes: ["8"], photoUrl: `https://x/${id}.jpg` });
 const ALL = [mk("a"), mk("b", "Jordan")];
@@ -55,13 +56,13 @@ function mount(over = {}, ui = {}) {
 const OPEN = () => ({ ...emptySplit(), open: true });
 
 describe("S104 desktop", () => {
-  it("ONE button in the main bar (sliders icon + 'Size · R'); the camera is no longer there", () => {
+  it("ONE button in the main bar (sliders icon, spoken name); the camera stays one tap away beside it (sky layout)", () => {
     const r = mount();
     expect(byId(r, "filter-button").length).toBe(1);
     expect(byId(r, "filter-panel").length).toBe(0);
     expect(byId(r, "filter-chips").length).toBe(0);
-    expect(text(r)).toContain("Size · R");
-    expect(r.root.findAll((n) => n.props?.["aria-label"] === "Find by the tongue label").length).toBe(0);
+    expect(byId(r, "filter-button")[0].props["aria-label"]).toBe("Show the brand, size and price search");
+    expect(r.root.findAll((n) => n.type === "button" && n.props["aria-label"] === "Find by the tongue label").length).toBe(1);
     expect(text(r)).not.toMatch(/Show \d+ (shoe|item)/);
     expect(text(r)).not.toContain("Clear all");
   });
@@ -125,9 +126,11 @@ describe("S104 phone wiring and removal (AssistantView holds these; pinned in so
     for (const w of ["FilterPanel", "FilterChips", "ProductFilter", "productFilterCore", "applyProductFilter", "Show N", "filter-clear-all"]) expect(APP).not.toContain(w);
   });
   it("the phone bar: ONE button, the camera moved into the second bar, which sits right under it; not in Clothing Refill", () => {
-    expect(APP).toContain("<SplitButton split={split} onToggle={() => setSplit(toggledSplit(split))} />");
-    expect(APP).toContain("{!isRefillMode && <SplitBar split={split} setSplit={setSplit} onLabelFind={() => setLabelFinderOpen(true)} variant=\"phone\" style={{ marginTop: 8 }} />}");
-    expect(APP).toMatch(/isRefillMode \? \(\s*\/\/ Clothing Refill keeps its camera button exactly as it was\./);
+    expect(APP).toContain("split={isRefillMode ? null : { split, setSplit }}");
+    const PHONE = readFileSync(new URL("../sky/AssistantPhone.jsx", import.meta.url), "utf8");
+    expect(PHONE).toContain("onClick: () => split.setSplit(toggledSplit(split.split))");
+    expect(PHONE).toContain("{split ? <SplitBar split={split.split} setSplit={split.setSplit} onLabelFind={onScan} variant=\"phone\"");
+    expect(PHONE).toContain('{ icon: "camera", label: "Find by the tongue label", onClick: onScan }');
   });
   it("both halves empty (or Refill): `filtered` is the typed-search list itself", () => {
     expect(APP).toContain("const splitOn = !isRefillMode && isSplitActive(split);");
@@ -136,7 +139,8 @@ describe("S104 phone wiring and removal (AssistantView holds these; pinned in so
   });
   it("it clears after an order, on a shop change and on a category change", () => {
     expect(APP).toContain("setSplit(emptySplit());   // S104: the second bar clears after an order");
-    expect(APP).toContain("useEffect(() => { setSplit(emptySplit()); }, [effectiveShop, mode, wantsClothing]);");
+    // useOnChange, not useEffect: a change by the person clears it; opening the screen by Back does not (wayBack.js).
+    expect(APP).toContain("useOnChange(() => { setSplit(emptySplit()); }, [effectiveShop, mode, wantsClothing]);");
   });
   it("it reads only what the screen holds: no listener or read in its block", () => {
     const block = APP.slice(APP.indexOf("// ── S104-SPLITSEARCH"), APP.indexOf("const filtered = splitShown.list;"));
@@ -149,9 +153,6 @@ describe("S104 phone wiring and removal (AssistantView holds these; pinned in so
   it("a price keeps nearest-first on the phone grid and the desktop grid", () => {
     expect(APP).toContain("splitShown.priceOrder ? filtered : unavailableLast(ordered, unavailableIds)");
     expect(APP).toContain("splitUi?.priceOrder && sort === \"feat\" ? list : unavailableLast(list, unavailableIds)");
-  });
-  it("the wall preview drops a second bar left open", () => {
-    expect(APP).toContain("splitUi.setSplit(emptySplit())");
   });
 });
 

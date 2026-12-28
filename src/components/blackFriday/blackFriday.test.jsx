@@ -1,5 +1,8 @@
 // Black Friday card v3 — one row per product, two tabs, reject persists,
 // Approve all 30+, under-13 switch, the posting brain's plan on the Approved tab.
+// Was the app itself reloaded on this screen (iOS closed it there), or was the tab opened from Home?
+const boot = vi.hoisted(() => ({ onThisScreen: false }));
+vi.mock("../sky/openAtTop.js", async (real) => { const m = await real(); return { ...m, reloadedOn: (re) => boot.onThisScreen || m.reloadedOn(re) }; });
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -47,7 +50,8 @@ function fakeApi(over = {}) {
 }
 // The card keeps its place on the device (cardState.js): every test starts from a fresh device.
 beforeEach(() => { try { globalThis.localStorage && globalThis.localStorage.clear(); globalThis.sessionStorage && globalThis.sessionStorage.clear(); } catch { /* none */ } });
-async function mount(api) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} />); }); await flush(); return r; }
+// headerTools: House Styles and Select are off the screen (26 Dec 2026); what they do is kept and tested through them.
+async function mount(api, headerTools = true) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} headerTools={headerTools} />); }); await flush(); return r; }
 
 describe("Black Friday card v3", () => {
   it("row buttons: Approve never greyed out on a generated photo; Generate on EVERY row, every kind, every tab (no category-look gate, Junid 20 Nov)", () => {
@@ -67,7 +71,7 @@ describe("Black Friday card v3", () => {
 
   it("short totals; two tabs with counts; 30+ block first with Approve all 30+, then 13–29; no badges, no chips, no schedule on the main view", async () => {
     const r = await mount(fakeApi());
-    expect(text(byId(r, "totals"))).toBe("To review 4605 · Approved 1 · AI spend R12.50");
+    expect(text(byId(r, "totals"))).toBe("To review 4605 · Approved 1");
     expect(text(byId(r, "tab-review"))).toBe("To review (4605)");
     expect(text(byId(r, "tab-approved"))).toBe("Approved (1)");
     expect(text(byId(r, "block-big"))).toContain("30+ on hand (2)");
@@ -477,13 +481,32 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
   });
   const api = (over = {}) => fakeApi({ list: vi.fn(async () => naView()), generateNa: vi.fn(async () => ({ ok: true })), repost: vi.fn(async (pids) => ({ ok: true, done: pids, refused: [] })), selSave: vi.fn(async () => ({ ok: true })), ...over });
 
+  it("the screen itself has no House Styles, no Select and no line about New Arrivals (Junid, 26 Dec 2026); the totals stay", async () => {
+    const r = await mount(api(), false);
+    expect(has(r, "house-styles-link")).toBe(false);
+    expect(has(r, "select-toggle")).toBe(false);
+    expect(has(r, "refresh")).toBe(true);
+    expect(text(byId(r, "totals"))).toBe("To review 3 · Approved 2 · Posted 4");
+    expect(text(byId(r, "block-na"))).not.toMatch(/received at Central|newest first|New Arrivals/);
+    expect(has(r, "row-n1")).toBe(true);
+    expect(has(r, "sel-n1")).toBe(false);
+  });
+  it("ticks the server kept still show the select bar without the button, and Clear leaves no tick boxes behind", async () => {
+    const r = await mount(api({ list: vi.fn(async () => ({ ...naView(), selection: { at: Date.now(), sigs: { n1: "current" } } })) }), false);
+    expect(byId(r, "sel-n1").props["aria-checked"]).toBe(true);
+    expect(has(r, "select-bar")).toBe(true);
+    await act(async () => { byId(r, "bulk-clear").props.onClick(); });
+    expect(has(r, "select-bar")).toBe(false);
+    expect(has(r, "sel-n1")).toBe(false);
+  });
+
   it("opens on New Arrivals (four tabs with counts); each row shows its upload date; a new 13+ product is not in To review", async () => {
     const r = await mount(api());
-    expect(text(byId(r, "tab-new"))).toBe("New Arrivals (3)");
+    expect(text(byId(r, "tab-new"))).toBe("New (3)");
     expect(text(byId(r, "tab-approved"))).toBe("Approved (2)");
     expect(text(byId(r, "tab-posted"))).toBe("Posted (4)");
     expect(byId(r, "tab-new").props["aria-pressed"]).toBe(true);
-    expect(text(byId(r, "block-na"))).toContain("(3)");
+    expect(["n1", "n2", "n3"].map((p) => has(r, `row-${p}`))).toEqual([true, true, true]); // the count is on the New tab; the line over the list is gone (26 Dec)
     expect(text(byId(r, "uploaded-n1"))).toMatch(/^Uploaded 18 Nov/);
     expect(has(r, "block-big")).toBe(false);
   });
@@ -531,7 +554,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(stages.save).not.toHaveBeenCalled();
     // No "trial — can't be used" notice any more; what the run cost is on the result.
     expect(text(byId(r, "note"))).not.toMatch(/trial/i);
-    expect(text(byId(r, "note"))).toMatch(/photo made\. Cost: R4\.33\.$/);
+    expect(text(byId(r, "note"))).toMatch(/photo made\.$/);
   });
 
   it("Approved holds only products waiting to post (a Repost queued stays there); a posted product is under Posted with 'Posted 2× · last' (Junid, 30 Nov); multi-select Repost queues it", async () => {
@@ -712,12 +735,19 @@ describe("Black Friday card stays alive on Junid's iPhone (21 Nov)", () => {
       globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "approved", selectMode: true, scrollY: 0,
         sel: { at: Date.now(), sigs: { d: "current" } }, viewer: { pid: "d", id: "g1795100000000" }, heights: { d: 180 } }));
       const api = fakeApi({ list: vi.fn(() => new Promise(() => {})), selSave: vi.fn(async () => ({ ok: true })) }); // the server never answers
+      boot.onThisScreen = true;
       const r = await mount(api);
       expect(byId(r, "tab-approved").props["aria-pressed"]).toBe(true);
       expect(byId(r, "select-toggle").props["aria-pressed"]).toBe(true);
       expect(byId(r, "sel-d").props["aria-checked"]).toBe(true);
       expect(text(byId(r, "viewer-label"))).toContain("AI");
-    } finally { delete globalThis.localStorage; delete globalThis.sessionStorage; }
+      // Opened from Home instead (Junid, 25 Dec: a tab opens at its top): the list, with his ticks, and no photo over it.
+      boot.onThisScreen = false;
+      const h = await mount(api);
+      expect(byId(h, "tab-approved").props["aria-pressed"]).toBe(true);
+      expect(byId(h, "sel-d").props["aria-checked"]).toBe(true);
+      expect(has(h, "viewer-label")).toBe(false);
+    } finally { boot.onThisScreen = false; delete globalThis.localStorage; delete globalThis.sessionStorage; }
   });
 
   it("the device's ticks win when newer than the server's (a tick just before iOS closed the tab)", async () => {
@@ -728,7 +758,7 @@ describe("Black Friday card stays alive on Junid's iPhone (21 Nov)", () => {
   });
 
   it("only the rows near the screen are drawn", async () => {
-    const { visibleRange } = await import("./BlackFridayScreen");
+    const { visibleRange } = await import("../shared/stillRows");
     const offs = Array.from({ length: 1001 }, (_, i) => i * 150); // 1000 rows of 150 px
     expect(visibleRange(offs, 1000, -1000, 1844)).toEqual([0, 13]);
     const [s, e] = visibleRange(offs, 1000, 60000 - 1000, 60000 + 1844);

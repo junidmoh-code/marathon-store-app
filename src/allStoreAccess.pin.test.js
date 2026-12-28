@@ -1,9 +1,10 @@
 // ─── ALL-STORE ACCESS — pins on App.jsx behaviour that has no export ─────────
 // Run: npx vitest run src/allStoreAccess.pin.test.js
+import { appSource } from "./testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
-const APP = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 const fnBody = (name, end) => APP.slice(APP.indexOf(name), APP.indexOf(end, APP.indexOf(name)));
 
 describe("a shop switch never shows the previous shop's orders", () => {

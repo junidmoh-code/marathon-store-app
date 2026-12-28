@@ -23,6 +23,7 @@
 // the checked-in seed (offline / rules / not seeded), everything renders
 // read-only: a write layered on the fallback could fork the live registry.
 
+import { useKept } from "../sky/wayBack.js";
 import { useMemo, useState } from "react";
 import { ref, runTransaction, update, serverTimestamp } from "firebase/database";
 import { database } from "../../firebase.js";
@@ -50,7 +51,7 @@ export default function TaxonomyTab({ registry, source }) {
   // ── The component's OWN permission gate (layer 2 — see header) ────────────
   const { hasPermission, isSuperAdmin } = usePermissions();
   const allowed = isSuperAdmin || hasPermission("product_admin");
-  const [panel, setPanel] = useState("sizes");
+  const [panel, setPanel] = useKept("TaxonomyTab.panel", "sizes");
 
   if (!allowed) {
     return (
@@ -65,7 +66,7 @@ export default function TaxonomyTab({ registry, source }) {
 
   const live = source === "live";
   return (
-    <div>
+    <div style={{ padding: "0 var(--id-edge)" }}>
       {!live && (
         <div style={{ ...card, borderColor: "rgba(251,191,36,.4)" }}>
           <div style={{ fontSize: 13, fontWeight: 800, color: "#FBBF24" }}>Read-only — live registry not loaded</div>
@@ -76,18 +77,10 @@ export default function TaxonomyTab({ registry, source }) {
         </div>
       )}
       {/* Panel switch: Sizes ↔ Categories */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-        {[["sizes", "Size runs"], ["categories", "Categories"]].map(([key, label]) => {
-          const on = panel === key;
-          return (
-            <button key={key} onClick={() => setPanel(key)}
-              style={{ flex: "0 0 auto", background: on ? "#4A7FFF" : "rgba(255,255,255,.05)", color: on ? "#fff" : "rgba(255,255,255,.6)",
-                       border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.1)"), borderRadius: 10, padding: "9px 16px",
-                       fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-              {label}
-            </button>
-          );
-        })}
+      <div className="id-row" role="group" aria-label="Panel" style={{ marginBottom: 14 }}>
+        {[["sizes", "Size runs"], ["categories", "Categories"]].map(([key, label]) => (
+          <button key={key} type="button" className="id-chip" aria-pressed={panel === key} onClick={() => setPanel(key)}>{label}</button>
+        ))}
       </div>
       {panel === "sizes"
         ? <SizesPanel registry={registry} live={live} />
@@ -117,7 +110,7 @@ function SizesPanel({ registry, live }) {
 
   return (
     <div>
-      <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.5)", lineHeight: 1.55, marginBottom: 14 }}>
+      <div className="sky-small" style={{ fontSize: 12.5, color: "rgba(233,238,255,.5)", lineHeight: 1.55, marginBottom: 14 }}>
         A size run is the size breakdown a category offers on the Add Product form. Adding a size here makes it
         available to every category on that run, immediately, on every device. Existing sizes can never be renamed,
         reordered or removed — they are live stock keys.

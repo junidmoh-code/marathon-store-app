@@ -20,7 +20,7 @@
 //   unresolved/{hub}/{codeKey}      { code, at, by, context }
 
 import { ref, child, get, update, runTransaction } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, auth, functions } from "../../firebase";
 import { applyMovement } from "./applyMovement";
 import { stockSizeKey } from "../../utils/sizeKey";

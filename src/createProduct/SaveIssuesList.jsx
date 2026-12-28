@@ -7,7 +7,7 @@
 // asked when the Add Product screen opens and every 10 minutes while it is
 // open and in front (never while the app is hidden).
 import { memo, useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { functions } from "../firebase";
 
 const FONT = "'Inter', -apple-system, sans-serif";
@@ -40,17 +40,17 @@ function SaveIssuesList({ onOpen = null }) {
   if (!issues.length) return null;
   return (
     <div data-save-issues={issues.length} style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "#FBBF24", margin: "0 2px 6px" }}>NEEDS A PERSON · {issues.length}</div>
+      <div style={{ fontSize: 14, fontWeight: 500, color: "var(--sky-ink-deep)", margin: "0 2px 6px" }}>Needs a person · {issues.length}</div>
       {issues.map((x) => (
-        <div key={x.productId} style={{ background: "rgba(251,191,36,.07)", border: "1px solid rgba(251,191,36,.35)", borderRadius: 12, padding: "10px 12px", marginBottom: 8, fontFamily: FONT }}>
+        <div key={x.productId} className="si-card" style={{ background: "var(--id-card)", border: "1px solid var(--id-line)", borderRadius: 24, padding: "14px 16px", marginBottom: 8, fontFamily: FONT }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</div>
+              <div style={{ fontSize: 15, fontWeight: 500, color: "#fff", lineHeight: 1.25, overflowWrap: "anywhere" }}>{x.name}</div>
               <div style={{ fontSize: 11, color: "rgba(255,255,255,.5)", marginTop: 2 }}>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}</div>
             </div>
             {onOpen && <button onClick={() => onOpen(x.productId)} style={{ background: "rgba(255,255,255,.1)", color: "#fff", border: "none", borderRadius: 9, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>Open</button>}
           </div>
-          <div style={{ fontSize: 12, color: "#FBBF24", marginTop: 6 }}>Saved, but {issueText(x.missing)}.</div>
+          <div style={{ fontSize: 13, fontWeight: 400, lineHeight: 1.4, color: "var(--sky-ink-deep, #FBBF24)", marginTop: 8 }}>Saved, but {issueText(x.missing)}.</div>
         </div>
       ))}
     </div>

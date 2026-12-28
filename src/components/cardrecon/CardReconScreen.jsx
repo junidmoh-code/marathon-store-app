@@ -72,9 +72,10 @@
 // route, and independently by the callable. Everything money-shaped happens in
 // functions/cardRecon/cardRecon.js; this file is capture UX only.
 
+import { roleWords } from "../../utils/roleWords.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ref as dbRef, onValue, query, orderByChild, limitToLast, startAt } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, functions, auth } from "../../firebase";
 import { isSuperAdmin as isSuperAdminEmail } from "../../config/superAdmins";
 import { describeCallableError } from "./captureFailure";
@@ -121,19 +122,19 @@ const T = {
   section: { fontSize: 12.5, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase",
              color: "rgba(233,238,255,.42)", margin: "10px 2px -2px" },
   day: { fontSize: 14, color: "rgba(233,238,255,.42)", marginTop: 5, letterSpacing: "-0.1px" },
-  list: { marginTop: 30, display: "grid", gap: 12 },
+  list: { marginTop: 22, display: "grid", gap: 8 },
   card: { position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between",
-          gap: 14, minHeight: 78, padding: "0 20px", borderRadius: 18, cursor: "pointer",
+          gap: 14, minHeight: 58, padding: "0 18px", borderRadius: 20, cursor: "pointer",
           background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.075)",
           WebkitTapHighlightColor: "transparent" },
-  cardDone: { background: "rgba(52,199,89,.07)", border: "1px solid rgba(52,199,89,.22)" },
+  cardDone: { opacity: 1, background: "rgba(52,199,89,.07)", border: "1px solid rgba(52,199,89,.22)" },
   cardBusy: { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.06)", cursor: "default" },
-  name: { fontSize: 17.5, fontWeight: 600, letterSpacing: "-0.2px", color: "#E9EEFF" },
+  name: { fontSize: 17, fontWeight: 500, color: "var(--sky-ink-deep, #E9EEFF)" },
   // The line under the date: "Waiting for 4 · 2 clean" / "All 6 clean".
   summary: { fontSize: 15, fontWeight: 600, color: "rgba(233,238,255,.72)", marginTop: 10, letterSpacing: "-0.1px" },
   summaryDone: { color: "#54D97F" },
   // Under a card whose till took no card today.
-  noCard: { fontSize: 13, color: "rgba(233,238,255,.45)", margin: "-4px 4px 0" },
+  noCard: { fontSize: 13, color: "var(--id-quiet, rgba(233,238,255,.45))", margin: "-4px 4px 0" },
   tick: { width: 27, height: 27, borderRadius: 999, background: "rgba(52,199,89,.16)", color: "#54D97F",
           display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 },
   camera: { opacity: 0.3, display: "block" },
@@ -181,7 +182,7 @@ const T = {
   // Words rather than a glyph: there is no icon for "type a number" that a
   // manager reads correctly at arm's length, and the quiet grey keeps it at the
   // same weight as the camera it stands in for — a prompt, never an alarm.
-  typedHint: { fontSize: 13, fontWeight: 600, color: "rgba(233,238,255,.4)", whiteSpace: "nowrap" },
+  typedHint: { fontSize: 13, fontWeight: 500, color: "var(--id-quiet)", whiteSpace: "nowrap" },
 };
 
 /**
@@ -193,13 +194,13 @@ const T = {
  * rather than an answer about the slip.
  */
 const reasonOf = (r) => (typeof r?.reason === "string" && r.reason.trim())
-  ? r.reason
+  ? roleWords(r.reason)
   : "The slip was not recorded, and no reason came back. Try again.";
 
 /** The only ornament on the screen: a quiet camera on a till with nothing in. */
 function CameraGlyph() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9EEFF"
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--sky-ink-deep, #E9EEFF)"
          strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
          style={T.camera} aria-hidden="true">
       <path d="M4 8.5h3l1.5-2h7L17 8.5h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z" />
@@ -522,16 +523,15 @@ export default function CardReconScreen({ onExit }) {
 
   return (
     <div style={T.page}>
-      <button onClick={onExit} style={T.back}>← Home</button>
+      <button className="b2-dup" onClick={onExit} style={T.back}>← Home</button>
       <div style={T.titleRow}>
-        <h1 style={T.h1}>Card machines</h1>
+        <h1 className="cr-day" style={T.h1}><span className="b2-dup">Card machines</span><span className="cr-date" style={T.day}>{dayLabel(nowMs)}</span></h1>
         {isOwner && !settingsOpen && (
           <button style={T.gear} aria-label="Terminal settings" onClick={() => setSettingsOpen(true)}>
             <GearGlyph />
           </button>
         )}
       </div>
-      <div style={T.day}>{dayLabel(nowMs)}</div>
       {!settingsOpen && summary.line && (
         <div style={{ ...T.summary, ...(summary.waiting === 0 ? T.summaryDone : null) }} aria-live="polite">{summary.line}</div>
       )}
@@ -553,7 +553,7 @@ export default function CardReconScreen({ onExit }) {
             setup that is already done. */}
         {terminals !== null && terminalList.length === 0 && captureableCards(terminals).length > 0 && (
           <div style={T.quiet}>
-            There are no card machines in your section yet. Junid adds them in Card machines → settings.
+            There are no card machines in your section yet. The owner adds them in Card machines → settings.
           </div>
         )}
         {terminalList.map((t) => {
@@ -592,27 +592,27 @@ export default function CardReconScreen({ onExit }) {
                 /* A typed-total till says what it wants, because a camera
                    glyph would be a lie and a blank card reads as "nothing to
                    do here" — the one thing it must not say. */
-                : typedOnly ? <span style={T.typedHint}>{isOwner ? "Type total" : "Junid enters this"}</span> : null}
+                : typedOnly ? <span style={T.typedHint}>{isOwner ? "Type total" : "The owner enters this"}</span> : null}
             </>
           );
           return (
             <React.Fragment key={t.tid}>
               {group && group.name && <div style={T.section} data-section-heading={group.section}>{group.name}</div>}
               {camera ? (
-                <button type="button" style={{ ...cardStyle, ...T.cardButton }} disabled={busy}
+                <button type="button" className="cr-till" style={{ ...cardStyle, ...T.cardButton }} disabled={busy}
                         aria-expanded={chooserFor === t.tid}
                         onClick={() => { setTyped(null); setChooserFor(chooserFor === t.tid ? null : t.tid); }}>
                   {face}
                 </button>
               ) : typedOnly && isOwner ? (
-                <button type="button" style={{ ...cardStyle, ...T.cardButton }} disabled={busy}
+                <button type="button" className="cr-till" style={{ ...cardStyle, ...T.cardButton }} disabled={busy}
                         aria-expanded={!!typed && typed.tid === t.tid}
                         onClick={() => { setChooserFor(null);
                           setTyped((prev) => (prev && prev.tid === t.tid ? null : { tid: t.tid, photo: null, text: "" })); }}>
                   {face}
                 </button>
               ) : (
-                <div style={{ ...cardStyle, ...T.cardStatic }}>{face}</div>
+                <div className="cr-till" style={{ ...cardStyle, ...T.cardStatic }}>{face}</div>
               )}
               {noCard && !busy && state.phase !== "failed" && (
                 <div style={T.noCard}>No card sales in POS today — its report still counts (R0 is fine).</div>

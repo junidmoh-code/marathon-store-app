@@ -19,6 +19,9 @@
 // windowed, because a row's height changes when it expands into size rows and a
 // windowed list would have to re-measure on every tap.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { get, ref } from "firebase/database";
 import { database } from "../../firebase";
@@ -72,7 +75,7 @@ function PhotoLightbox({ url, onClose }) {
   return (
     <div onClick={onClose}
       style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.9)",
-               display: "flex", alignItems: "center", justifyContent: "center", padding: 18, cursor: "zoom-out" }}>
+               display: "flex", alignItems: "center", justifyContent: "center", padding: 18, cursor: "zoom-out" }}><SheetBack onClose={onClose} />
       <img src={url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 14 }} />
     </div>
   );
@@ -117,14 +120,15 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
   const [loadError, setLoadError] = useState("");
 
   const [seeded, setSeeded] = useState([]);         // manually added rows (no cell at this hub)
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept("HubSneakerCount.query", "");
   const [addQuery, setAddQuery] = useState("");
-  const [page, setPage] = useState(0);
-  const [openRow, setOpenRow] = useState("");
+  const [page, setPage] = useKept("HubSneakerCount.page", 0);
+  const [openRow, setOpenRow] = useKept("HubSneakerCount.openRow", "");
   const [inputs, setInputs] = useState({});         // { "pid::sizeKey": "3" }
   const [busyCell, setBusyCell] = useState("");
   const [toast, setToast] = useState(null);
-  const [tab, setTab] = useState("count");
+  const [tab, setTab] = useKept("HubSneakerCount.tab", "count");
+  useOpenAtTop(tab);
   const [photo, setPhoto] = useState(null);           // tapped product photo, full-screen
   // Cells the counter has chosen to re-count. A recorded cell is otherwise
   // read-only; this is the escape hatch for a mistyped quantity.
@@ -422,17 +426,17 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
   return (
     <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, padding: "14px 12px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-        <button onClick={onExit} style={{ ...bGray, padding: "7px 12px" }}>← Back</button>
+        <button className="id-chip id-chip--icon one-back" aria-label="Back" onClick={onExit}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{countsAllCategories(hub) ? "Hub Count — every category" : "Hub Sneaker Count"}</div>
-          <div style={{ fontSize: 11, color: GRAY }}>Temporary stock-take · counts are recorded, corrections are ledgered</div>
+          <div style={{ fontSize: 20, fontWeight: 500, lineHeight: 1.2, color: "var(--sky-ink-deep, #fff)" }}>{countsAllCategories(hub) ? "Hub Count — every category" : "Hub Sneaker Count"}</div>
+          <div style={{ fontSize: 12.5, color: "var(--id-quiet, #9aa4c0)" }}>Temporary stock-take · counts are recorded, corrections are ledgered</div>
         </div>
       </div>
 
       <Card>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
           {hubs.map((h) => (
-            <button key={h.id} onClick={() => setHub(h.id)} style={hub === h.id ? tabOn : tabOff}>{h.label}</button>
+            <button key={h.id} className="id-chip" aria-pressed={hub === h.id} onClick={() => setHub(h.id)} style={hub === h.id ? tabOn : tabOff}>{h.label}</button>
           ))}
         </div>
         {hub && (

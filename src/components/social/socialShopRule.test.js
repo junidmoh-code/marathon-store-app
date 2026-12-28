@@ -260,7 +260,7 @@ describe("a post on its way out says so", () => {
 
   it("the queue shows a chip and polls only while something is sending", () => {
     const view = readFileSync(fileURLToPath(new URL("./SocialView.jsx", import.meta.url)), "utf8");
-    expect(view).toMatch(/GOING OUT/);
+    expect(view).toMatch(/going out…/);
     expect(view).toMatch(/isSendingSoon\(post\)\s*&&\s*<SendingChip/);
     // The poll must be conditional. An unconditional interval would keep a
     // screen nobody is looking at hitting the database for ever.

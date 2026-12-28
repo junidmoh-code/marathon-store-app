@@ -243,7 +243,8 @@ test("GUARD: every function that builds the card's list is named on the deploy l
 test("GUARD: the card shows the receive line and the restock window", () => {
   const card = fs.readFileSync(path.join(__dirname, "../../src/components/blackFriday/BlackFridayScreen.jsx"), "utf8");
   assert.match(card, /receiveText\(r\.receive\)/, "Black Friday row: 'Received again … Central now N'");
-  assert.match(card, /naTitle\(d\?\.restockWindowDays\)/, "New Arrivals title names the restock window");
+  // The line over the list went on 26 Dec 2026 (Junid): the empty list is where the window is named now.
+  assert.match(card, /received at Central in the past \$\{d\.restockWindowDays\} days/, "an empty New Arrivals names the restock window");
   const view = fs.readFileSync(path.join(__dirname, "../../src/components/newArrivals/newArrivalsView.js"), "utf8");
   assert.match(view, /Received again/);
   assert.match(view, /Central now/);

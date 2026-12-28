@@ -18,6 +18,7 @@
 // immutable /stock_movements ledger. Admin-only (the rule layer also gates these
 // types by stockRole).
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useState, useMemo } from "react";
 import { applyMovement } from "./applyMovement";
 import { useStockCells } from "./useStock";
@@ -51,9 +52,9 @@ const INTENTS = [
 ];
 
 export default function SetQuantity({ products, registry, actorRole, isAdmin, canStock = isAdmin }) {
-  const [productId, setProductId] = useState("");
-  const [q, setQ] = useState("");
-  const [loc, setLoc] = useState(RECEIVING_DEFAULT);
+  const [productId, setProductId] = useKept("SetQuantity.productId", "");
+  const [q, setQ] = useKept("SetQuantity.q", "");
+  const [loc, setLoc] = useKept("SetQuantity.loc", RECEIVING_DEFAULT);
   const [targets, setTargets] = useState({});      // { size: "n" }
   const [intentKey, setIntentKey] = useState("received");
   const [note, setNote] = useState("");            // optional detail appended to the chip reason

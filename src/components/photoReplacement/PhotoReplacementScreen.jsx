@@ -8,6 +8,7 @@
 // The list is derived from the catalogue this device already holds
 // (photoReplacementQueue) — no listener of its own. A finished product leaves
 // at once (optimistically), and the mirror's change feed confirms it.
+import { useKept } from "../sky/wayBack.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto";
 import { FONT, BG, GRAY, GREEN, RED, AMBER, BLUE, BLUE_L, bGray, bGreen } from "../stock/ui";
@@ -86,7 +87,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
   // product — never to whichever one happens to be first by then.
   const targetRef = useRef(null);
   const [skipped, setSkipped] = useState([]);
-  const [pickedId, setPickedId] = useState(null);
+  const [pickedId, setPickedId] = useKept("PhotoReplacementScreen.pickedId", null);
   const [busy, setBusy] = useState(null);       // "replace" | "keep" | null
   const [error, setError] = useState(null);
   const [flash, setFlash] = useState(null);
@@ -183,9 +184,9 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "12px 14px 48px" }}>
       <div style={{ maxWidth: 620, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button type="button" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
+          <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: "1.1rem" }}>📷 Photo Replacement</div>
+            <div className="b2-dup" style={{ fontWeight: 800, fontSize: "1.1rem" }}>📷 Photo Replacement</div>
             <div data-testid="pr-counts" style={{ color: GRAY, fontSize: "0.8rem" }}>
               {queue.length} to go · {totalDone} done · you today {mineToday}
             </div>
@@ -242,13 +243,13 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
               )}
               <button type="button" data-testid="pr-camera" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (cameraRef.current) cameraRef.current.click(); }}
                 style={{ ...big, background: BLUE, border: "none", color: "#fff" }}>
-                📷 {canKeep ? "Replace" : current && reason === "no-photo" ? "Take photo" : "Take new photo"}
+                {canKeep ? "Replace" : current && reason === "no-photo" ? "Take photo" : "Take new photo"}
               </button>
-              <div style={{ display: "flex", gap: 10 }}>
+              <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                 <button type="button" data-testid="pr-library" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (libraryRef.current) libraryRef.current.click(); }}
-                  style={{ ...bGray, flex: 1, minHeight: 48 }}>Choose from library</button>
+                  style={{ ...bGray, minHeight: 42, padding: "0 16px" }}>Choose from library</button>
                 <button type="button" data-testid="pr-skip" disabled={!!busy || queue.length < 2} onClick={skip}
-                  style={{ ...bGray, flex: 1, minHeight: 48 }}>Skip for now</button>
+                  style={{ ...bGray, minHeight: 42, padding: "0 16px" }}>Skip for now</button>
               </div>
             </div>
             {/* capture="environment": the iPhone opens its REAR camera directly. */}

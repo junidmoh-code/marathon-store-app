@@ -17,9 +17,14 @@
 //      colourway) still ASKS via the choose panel — no auto-pick.
 //   7. None of these paths writes a product record — no register, no adjust,
 //      no merge: an alias row is the only write.
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import React from "react";
+import { closeFirst } from "../sky/innerBack.js";
 import TestRenderer, { act } from "react-test-renderer";
+// A screen left standing by one test would take the next test's Back.
+const standing = [], create = TestRenderer.create;
+TestRenderer.create = (...a) => { const t = create(...a); standing.push(t); return t; };
+afterEach(() => act(() => { standing.splice(0).forEach((t) => t.unmount()); }));
 
 // ── The callable boundary, captured ──────────────────────────────────────────
 const lookupStyleClaim = vi.fn(async () => null);
@@ -245,5 +250,28 @@ describe("the count's unresolved-scan link panel", () => {
     for (const write of [registerDisplayUnit, addExtraDisplayUnit, confirmCell, adjustCell, flagCell]) {
       expect(write).not.toHaveBeenCalled();
     }
+  });
+
+  it("Back goes from inside a hub to the choice of hubs, not out of the screen", async () => {
+    const tr = await mountOnCountTab();
+    expect(textOf(tr)).not.toContain("Choose hub");
+    await act(async () => { expect(closeFirst()).toBe(true); });
+    expect(textOf(tr)).toContain("Choose hub"); expect(closeFirst()).toBe(false);
+  });
+
+  it("Back does not close a count that is being saved; when it is saved the panel closes, once", async () => {
+    lookupCodeAlias.mockImplementation(async () => "pAud");
+    let done; confirmCell.mockImplementationOnce(() => new Promise((r) => { done = () => r({ ok: true, record: {} }); }));
+    const tr = await mountOnCountTab();
+    await act(async () => { await readerProps.onCode("CT8527-999", null); });
+    const size = tr.root.findAll((n) => n.type === "button" && /^6/.test(textIn(n).trim()))[0];
+    await act(async () => { size.props.onClick(); });
+    await act(async () => { buttonWith(tr, "SHELF MATCHES").props.onClick(); });
+    expect(confirmCell).toHaveBeenCalledTimes(1);
+    await act(async () => { expect(closeFirst()).toBe(true); expect(closeFirst()).toBe(true); });   // used up, and nothing closes
+    expect(textOf(tr)).toContain("SHELF MATCHES");
+    await act(async () => { done(); });
+    expect(textOf(tr)).not.toContain("SHELF MATCHES"); expect(textOf(tr)).not.toContain("Choose hub");
+    expect(confirmCell).toHaveBeenCalledTimes(1);
   });
 });

@@ -25,7 +25,7 @@
 // has to be a decision somebody made.
 
 import React, { useEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { LabelCamera } from "../stock/TongueLabelReader";
 import { prepareLabelPhoto } from "../../utils/labelPhoto";
@@ -191,7 +191,9 @@ export default function PrintedBarcodeCapture({
       if (digits.ok) {
         await accept(digits.code, token, {
           tone: "amber",
-          text: "The bars would not read, so this came from the printed number under them — check it against the box before continuing.",
+          text: decoded.reason === "reader_not_loaded"
+            ? "The barcode reader could not be loaded, so this came from the printed number under the bars — check it against the box before continuing."
+            : "The bars would not read, so this came from the printed number under them — check it against the box before continuing.",
         });
         return;
       }

@@ -1,0 +1,65 @@
+/* ── EVERY SHEET REACHES THE BOTTOM EDGE (Junid, 26 Dec 2026: "it's not out completely, it's cut") ──
+   One rule for the three sheet shells (DragSheet, SkyOverlay's sheet, SkySheet). Loaded by sheetDrag.js.
+   • The fill goes on 400px BELOW the sheet's own box: drawn as plain copies of the box under it (no blur), so it is part
+     of the one layer that moves, and is not cut by the sheet's own scrolling. Pulled up, springing back, an address bar
+     that folds away, a home bar, a keyboard that slides off: there is always sheet under the sheet.
+   • The safe gap is inside the sheet, after its content: the home bar, or the phone keyboard while it is up (--sheet-kb,
+     written by sheetKeyboard.js on the sheet itself). No sheet adds its own, and nothing outside a sheet may. */
+/* :is(body, #s#s) is still just "in the body", but counts as two ids: the old look's rules for a dark background with an
+   id in them (sky-theme.css) had put their own shadow on "Assign category" and "Refill required", and their fill was gone. */
+html[data-sky="on"] :is(body, #s#s) :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl.sky-ovl--sheet, .sky-sheet.sky-sheet--v3) {
+  --sheet-gap: max(env(safe-area-inset-bottom, 0px), var(--sheet-kb, 0px));
+  border-bottom: 0 !important; border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important;
+  box-shadow: 0 80px 0 0 var(--id-pop), 0 160px 0 0 var(--id-pop), 0 240px 0 0 var(--id-pop), 0 320px 0 0 var(--id-pop), 0 400px 0 0 var(--id-pop) !important; }
+html[data-sky="on"] body :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl.sky-ovl--sheet, .sky-sheet.sky-sheet--v3)::after { content: ""; display: block; flex: 0 0 auto; height: var(--sheet-gap); }
+html[data-sky="on"] body .sky-ovl.sky-ovl--sheet { padding-bottom: 16px; }
+html[data-sky="on"] body .sky-sheet.sky-sheet--v3 { padding-bottom: 18px; }
+html[data-sky="on"] body .id-sheet__foot { bottom: var(--sheet-gap, 0px); }
+/* The dimming goes past the bottom edge too. */
+.sky-sheetdim, .sky-dsheetdim, .sky-ovl-root[data-variant="sheet"] .sky-ovl-scrim { bottom: -400px; }
+
+/* A PULL IS THE SHEET'S, NOT A SCROLL (Junid, 26 Dec 2026): with nothing in it to scroll (data-fits, sheetDrag.js) only sideways
+   rows and a pinch are the browser's. A longer sheet scrolls as always; its handle is the whole strip above its first line. */
+html[data-sky="on"] :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl--sheet, .sky-sheet--v3)[data-fits] { touch-action: pan-x pinch-zoom; }
+.sky-dsheet__handle { position: relative; }
+.sky-dsheet__handle::before { content: ""; position: absolute; left: -24px; right: 0; top: -24px; bottom: 0; }
+
+/* The Day / Night / Automatic tiles (LookSwitch), on Settings and in the Account sheets. :not(#_) lets one rule win in both places:
+   inside #root, where the app's button rules would dim a press, and in a sheet that stands outside it. */
+.lk-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+html .lk-row > button.lk-tile:not(#_) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-width: 0; min-height: 96px; margin: 0; padding: 14px 4px 12px; box-sizing: border-box; border: 1.5px solid var(--sky-rim); border-radius: 22px; background: var(--id-ctl-bg); color: var(--sky-ink-deep); font: 500 14.5px/1.15 var(--sky-font); cursor: pointer; opacity: 1; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .12s ease-out, filter .12s ease-out; }
+html .lk-row > button.lk-tile[aria-checked="true"]:not(#_) { background: var(--sky-fill); border-color: var(--sky-fill); color: var(--sky-on-fill); font-weight: 600; }
+html .lk-row > button.lk-tile:active:not(#_) { transform: scale(.97); filter: brightness(1.2); }
+html .lk-row > button.lk-tile:focus-visible:not(#_) { outline: 2px solid var(--sky-ink-deep); outline-offset: 2px; }
+.lk-tile__ic { width: 32px; height: 32px; }
+.lk-tile__tick { position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: var(--sky-on-fill); color: var(--sky-fill); }
+@media (hover: hover) and (pointer: fine) { html .lk-row > button.lk-tile:hover:not(:active):not(#_) { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { html .lk-row > button.lk-tile:not(#_) { transition: none !important; transform: none !important; } }
+
+/* The box of a small message, a list or a label whose words follow the look. Only with the sky look: --id-pop itself is set for every
+   page, so the code asks for this one, and keeps its old dark box where there is no sky look (TV screens, printed labels). */
+html[data-sky="on"] { --r3-box: var(--id-pop); --r3-box-line: currentColor; }
+
+/* Checkout: the deals tick is a row as wide as the boxes above it, not a button as wide as its words. */
+html[data-sky="on"] #root#root label.ck-deals { display: flex !important; justify-content: flex-start; width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 22px !important; }
+
+/* "Refill required" swiped away: this bar stands until its sizes are done. Under every sheet, above a screen's own bottom bar. */
+html[data-sky="on"] #root#root button.r3-refillbar { position: fixed; z-index: 48; left: 50%; transform: translateX(-50%); bottom: calc(var(--sky-bar-space) + 8px); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); min-height: 44px; padding: 8px 18px; box-sizing: border-box;
+  border: 1px solid transparent; border-radius: 999px; background: var(--sky-fill); color: var(--sky-on-fill); font: 500 14.5px/1.2 var(--sky-font); cursor: pointer; }
+.r3-refillbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r3-refillbar > b { flex: 0 0 auto; font-weight: 500; text-decoration: underline; }
+
+/* ── A TAP ANSWERS AT ONCE (Junid, 26 Dec 2026) ── The browser itself draws the pressed look on touch-down: no script, no
+   state. :where() counts for nothing, so any button that already has a pressed look of its own keeps it. */
+:where(html[data-sky="on"]) :where(button, a, label, summary, select, [role="button"], [role="tab"], .r3-press) { touch-action: manipulation; }
+@media (hover: none) { :where(html[data-sky="on"]) :where(button:not(:disabled), summary, [role="button"], [role="tab"], .r3-press):where(:active) { opacity: .72; } }
+
+/* ── THE ORDER WALL IS NEVER BARE (Junid, 27 Nov and 26 Dec 2026) ── Cards far from the screen are not built; their place shows
+   their shapes: one card picture, repeated by the browser with the wall's own gaps ("space"), same size and corners
+   (--pc-gap, --pc-row), day and night: by day a bare photo place, by night the dark card. An svg with no size of its own takes the size it is given, so its corners stay round.
+   (.1px off: "space" counts whole pictures that fit, and a rounding error must not cost a column.) */
+.ap-chunk { --cols: 2; }
+@media (min-width: 600px) { .ap-chunk { --cols: 3; } }
+@media (min-width: 820px) { .ap-chunk { --cols: 4; } }
+.ap-chunk[aria-hidden="true"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg viewBox='0 0 160 160' preserveAspectRatio='xMidYMin meet' width='100%25' height='100%25'%3E%3Crect width='160' height='160' rx='28' fill='%23486a8f' fill-opacity='.62'/%3E%3C/svg%3E%3C/svg%3E") 0 0 / calc((100% - (var(--cols) - 1) * var(--pc-gap)) / var(--cols) - .1px) calc((100% - (var(--rows) - 1) * var(--pc-row)) / var(--rows) - .1px) space content-box; }
+html[data-theme="night"] .ap-chunk[aria-hidden="true"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='26' fill='%2314161c' fill-opacity='.88'/%3E%3Crect width='100%25' height='100%25' rx='26' fill='none' stroke='%23f6ac5c' stroke-opacity='.45' stroke-width='2'/%3E%3Csvg viewBox='0 0 176 176' preserveAspectRatio='xMidYMin meet' width='100%25' height='100%25'%3E%3Crect x='9' y='9' width='158' height='158' rx='19' fill='white' fill-opacity='.07'/%3E%3C/svg%3E%3C/svg%3E"); }

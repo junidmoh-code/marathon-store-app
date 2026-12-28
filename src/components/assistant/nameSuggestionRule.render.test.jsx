@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer from "react-test-renderer";
@@ -23,7 +24,7 @@ beforeAll(() => {
   globalThis.window ??= { addEventListener() {}, removeEventListener() {}, location: { search: "", hash: "" } };
   globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activeElement: null };
 });
-const { CustomerSuggestionDropdown } = await import("../../App.jsx");
+const { CustomerSuggestionDropdown } = await import("../../screens/AssistantView.jsx");
 
 const customers = [{ name: "Ahmed Khan", phone: "0711111111", orderCount: 2 }, { name: "Ahmed Ali", phone: "0722222222", orderCount: 1 }];
 const draw = (props) => JSON.stringify(TestRenderer.create(<CustomerSuggestionDropdown customers={customers} onPick={() => {}} onAddNew={() => {}} {...props} />).toJSON());
@@ -55,7 +56,7 @@ describe("S97 name suggestions follow the phone box (both forms share this compo
 });
 
 describe("S97 both order forms pass the phone box to the name dropdown", () => {
-  const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const APP = appSource();
   it("desktop Confirm order (nameDD) and phone/tablet Checkout (nameDropdownOpen)", () => {
     const names = [...APP.matchAll(/<CustomerSuggestionDropdown[^>]*mode="name"[^>]*>/g)].map((m) => m[0]);
     const withNl = [...APP.matchAll(/<CustomerSuggestionDropdown\s[^>]*?mode="name"[\s\S]*?\/>/g)].map((m) => m[0]);

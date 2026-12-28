@@ -3,6 +3,7 @@
 // trail — newest first. This is the source of truth from which balances are
 // re-derived; nothing here is editable.
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useState, useMemo, useEffect } from "react";
 import { ref, onValue } from "firebase/database";
 import { database } from "../../firebase";
@@ -64,8 +65,8 @@ function oldNew(m, registry) {
 }
 
 export default function MovementHistory({ products, registry }) {
-  const [productId, setProductId] = useState("");
-  const [q, setQ] = useState("");
+  const [productId, setProductId] = useKept("MovementHistory.productId", "");
+  const [q, setQ] = useKept("MovementHistory.q", "");
   const movements = useMovements(productId || undefined);
   const product = useMemo(() => products.find(p => p.id === productId), [products, productId]);
   const userNames = useUserNames();

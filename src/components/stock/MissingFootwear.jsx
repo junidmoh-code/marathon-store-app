@@ -51,7 +51,7 @@ import { effectiveCategoryKey } from "../../utils/productTaxonomy.js";
 import { serverNowIso } from "../../utils/serverTime";
 import { footwearSolveReason, footwearConfirmReason } from "./actionReasons";
 import { computeMissingFootwear, footwearSolvePlan, footwearPairPlan, sizeKeyOf } from "./missingFootwearCore";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { DIVISION_HUB, SNEAKER_SOLVE_HUBS, sneakerSolvePairAllowed, otherMarathonHub, marathonHubSeated, marathonSolveRefusal } from "./concreteDivision";
 import { trustStamp } from "./stockTrust";

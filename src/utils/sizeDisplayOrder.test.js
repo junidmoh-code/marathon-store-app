@@ -1,3 +1,4 @@
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { orderSizesForDisplay } from "./sizeDisplayOrder";
@@ -22,7 +23,7 @@ describe("orderSizesForDisplay — the size picker's order (2026-10-03)", () => 
   // Both Place Order size surfaces — the desktop grid/quick-view (sizesOf) and
   // the phone sheet (selectedSizes) — must go through it, or the two disagree.
   it("both order-screen size lists use it", () => {
-    const app = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+    const app = appSource();
     // sizesOf moved to the shared order model (2026-10-19, the sneaker wall).
     const model = readFileSync(new URL("../components/assistant/assistantOrderModel.js", import.meta.url), "utf8");
     expect(app).toMatch(/import \{[^}]*\bsizesOf\b[^}]*\} from "\.\/components\/assistant\/assistantOrderModel"/);

@@ -168,3 +168,31 @@ describe("readPrintedDigits — the OCR fallback faces the SAME gate", () => {
     expect(out.message).toMatch(/type it/i);
   });
 });
+
+describe("the reader's own file did not come (weak line, or a release removed it)", () => {
+  const gone = async () => { throw new TypeError("Failed to fetch dynamically imported module"); };
+  it("is said as that, and never as 'no barcode'", async () => {
+    const { loadScanner } = await import("./scannerLib.js");
+    const { decodeBlob } = await import("./barcodeDecode.js");
+    const out = await decodeFrames([{ blob: {} }, { blob: {} }], { decode: (b) => decodeBlob(b, { library: () => loadScanner(gone) }) });
+    expect(out).toMatchObject({ ok: false, reason: "reader_not_loaded" });
+    expect(out.message).toMatch(/reader could not be loaded/i);
+    expect(out.message).toMatch(/try again/i);
+    expect(out.message).not.toMatch(/no barcode/i);
+  });
+  it("ends the burst at once: one try of the library, not one for each frame; the next capture tries again", async () => {
+    const { decodeBlob } = await import("./barcodeDecode.js");
+    let asked = 0;
+    const library = async () => { asked += 1; const e = new Error("x"); e.scannerNotLoaded = true; throw e; };
+    const shoot = () => decodeFrames([{ blob: {} }, { blob: {} }, { blob: {} }], { decode: (b) => decodeBlob(b, { library }) });
+    await shoot(); expect(asked).toBe(1);
+    await shoot(); expect(asked).toBe(2);
+  });
+  it("every screen that scans tells it apart from a camera that will not start", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const f of ["../components/layby/QrScanner.jsx", "../components/stock/CameraScanner.jsx", "../pages/DisplayChecks/AvailabilityView.jsx", "../components/stock/TongueLabelReader.jsx"]) {
+      const src = readFileSync(new URL(f, import.meta.url), "utf8");
+      expect([f, /err\?\.scannerNotLoaded/.test(src) && src.includes("${SCANNER_NOT_LOADED}, or ")]).toEqual([f, true]);
+    }
+  });
+});

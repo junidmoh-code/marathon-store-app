@@ -20,16 +20,14 @@ export const GLOW   = "0 0 12px rgba(60,110,255,.15)";
 // Glass finish — subtle translucent surface for the reworked Stock screens.
 export const GLASS = {
   background: "linear-gradient(180deg, rgba(255,255,255,.02), transparent 55%), rgba(255,255,255,.022)",
-  backdropFilter: "blur(14px)",
-  WebkitBackdropFilter: "blur(14px)",
   border: "1px solid rgba(255,255,255,.08)",
   borderRadius: RADIUS,
-  boxShadow: "0 10px 30px -18px rgba(0,0,0,.6)",
+  boxShadow: "0 10px 24px -12px rgba(0,0,0,.6)",
 };
 
 // OPAQUE variant for floating overlays/sheets — the translucent GLASS lets the list
 // behind bleed through and become unreadable. Same finish, solid background.
-export const GLASS_SOLID = { ...GLASS, background: "#0a0e18", backdropFilter: "none", WebkitBackdropFilter: "none", boxShadow: "0 30px 80px -20px rgba(0,0,0,.8)" };
+export const GLASS_SOLID = { ...GLASS, background: "#0a0e18", backdropFilter: "none", WebkitBackdropFilter: "none", boxShadow: "0 12px 24px -6px rgba(0,0,0,.8)" };
 
 export const GREEN = "#4ADE80";
 export const RED   = "#F87171";

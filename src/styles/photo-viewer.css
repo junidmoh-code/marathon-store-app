@@ -1,0 +1,7 @@
+/* The full-screen photo: the same dark ground day and night, and it says when the photo is still coming. */
+html[data-sky="on"] #root#root#root [data-photo-viewer][data-photo-viewer] { background: rgba(0, 0, 0, .94) !important; }
+.pv-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 40px; text-align: center; font: 500 16px/1.4 var(--sky-font); color: #fff; pointer-events: none; }
+.pv-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #fff; animation: pv-turn .9s linear infinite; }
+@keyframes pv-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pv-spin { animation-duration: 3s; } }
+html[data-sky="on"] #root#root#root [data-photo-viewer] button { color: #fff !important; background: rgba(255, 255, 255, .16) !important; }

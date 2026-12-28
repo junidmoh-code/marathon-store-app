@@ -9,6 +9,7 @@
 // a website order's Central request is a manual online_escalation row to a HUB.
 // Central sees website orders in the "Website orders" strip mounted above every
 // tab, and the escalation rows on the Hub 1 / Hub 2 tabs. Both are pinned here.
+import { appSource } from "./testing/appSource.cjs";
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -26,7 +27,7 @@ const { SEED_REGISTRY, canSeeLocation } = await import("./utils/networkRegistry"
 const { sourceQueueLists, countsTowardSourceQueue } = await import("./components/stock/firstBatchCore");
 const { default: WebsiteOrdersStrip } = await import("./pages/DisplayChecks/WebsiteOrdersStrip.jsx");
 
-const APP = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 const code = (src) => src.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const SOURCE = (() => {
   const i = APP.indexOf("function SourceView(");

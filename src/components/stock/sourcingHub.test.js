@@ -24,6 +24,7 @@
 // right hub, a real cell, subtracted by a stale ready order — fixed by
 // READY_PROMISE_MAX_AGE_MS. Here the promised term is zero and the cell is
 // absent. Same ✕, unrelated cause; both are pinned, in their own files.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { resolveSneakerSourcingHub, cellAvailability, promisedKey } from "./availabilityCore";
 import { decodeSizeKey } from "../../utils/sizeKey";
@@ -255,7 +256,7 @@ import { readFileSync } from "fs";
 // The order screen's size gate and ✕ note moved to
 // components/assistant/assistantOrderModel.js (2026-10-19, the sneaker wall);
 // the pins read it alongside App.jsx so they keep guarding the same text.
-const appSrc = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8")
+const appSrc = appSource()
   + "\n" + readFileSync(new URL("../assistant/assistantOrderModel.js", import.meta.url), "utf8");
 
 describe("the both-hubs-empty note", () => {

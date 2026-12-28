@@ -296,6 +296,13 @@ export function createSharedLiveReads({
   const isUnconfirmed = (key) => !!entries.get(key)?.unconfirmed;
   const isInUse = (key) => (entries.get(key)?.subs.size ?? 0) > 0;
 
+  /** The snapshot a subscriber to `key` would be handed at once, or null. Opens nothing. Exactly subscribe()'s own
+   *  rule: the listener is still open, has answered, and was read under whoever is signed in now. */
+  function peek(key) {
+    const e = entries.get(key);
+    return e && e.has && e.stop && !e.dead && !noReplay(e) ? e.snap : null;
+  }
+
   /** Release every listener nobody is subscribed to, now. */
   function releaseIdle() {
     for (const e of [...entries.values()]) if (e.subs.size === 0) drop(e);
@@ -320,6 +327,7 @@ export function createSharedLiveReads({
 
   function reset() {
     hidden = false;
+    capPending = false;
     for (const e of [...entries.values()]) drop(e);
   }
 
@@ -329,7 +337,7 @@ export function createSharedLiveReads({
     keys: [...entries.keys()],
   });
 
-  return { subscribe, releaseIdle, connectionLost, identityChanged, setHidden, markUnconfirmed, confirmAll, isUnconfirmed, isInUse, reset, stats };
+  return { subscribe, peek, releaseIdle, connectionLost, identityChanged, setHidden, markUnconfirmed, confirmAll, isUnconfirmed, isInUse, reset, stats };
 }
 
 // ─── HELD THROUGH A HIDE, NOT DROPPED AT ONCE (Junid, 27 Nov 2026) ───────────

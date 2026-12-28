@@ -31,6 +31,7 @@
 // file input straight away when there is not) and the always-present "Choose
 // from photos". Staff never type anything here.
 
+import { SheetBack } from "../sky/innerBack.js";
 import React, { useEffect, useRef, useState } from "react";
 import { GUIDE_STROKE, containRect, placeOutline } from "./photoGuides.js";
 import { drawScaled } from "../../utils/productPhotoEncode.js";
@@ -167,7 +168,7 @@ export default function GuidedPhotoCamera({ step, onCapture, onFallback, onClose
   const frameH = rect ? rect.height : 400;
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.96)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.96)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={() => { stopStream(); onClose(); }} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 18px", color: "#fff" }}>
         <div style={{ fontWeight: 800, fontSize: 15 }}>{step.title}</div>
         <button type="button" onClick={() => { stopStream(); onClose(); }} style={ghostBtn}>Close</button>

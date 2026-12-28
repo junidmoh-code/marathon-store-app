@@ -6,10 +6,11 @@
 //  2. useTvOrders really queries by key with the shared range constants;
 //  3. both TV mounts hand the live specials to the board, and the board
 //     draws the specials rail only when specials exist.
+import { appSource } from "./testing/appSource.cjs";
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
-const app = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+const app = appSource();
 const tv = readFileSync(new URL("./components/TvDisplayMockup.jsx", import.meta.url), "utf8");
 
 test("TvOnlyShell subscribes via the key-ranged useTvOrders, not useOrders", () => {

@@ -32,14 +32,12 @@ const STRIP_CSS = `
   .alt-tile{position:relative;flex:0 0 110px;width:110px;height:88px;scroll-snap-align:start;border-radius:12px;overflow:hidden;background:#0a0a0a;border:0;padding:0;cursor:pointer;display:block}
   .alt-tile::after{content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;z-index:3;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .12s}
   .alt-tile:hover::after{box-shadow:inset 0 0 0 2px #5b63ff}
-  .alt-tile img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:0;transition:opacity .2s}
-  .alt-tile img.ok{opacity:1}
+  .alt-tile img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
   .alt-tile .sw-noimg{font-size:10.5px;padding:8px}
   .alt-tile:focus-visible{outline:2px solid #b9beff;outline-offset:2px}
   /* The size the customer asked for — the strip's green, on every tile. */
   .alt-sz{position:absolute;top:5px;left:5px;z-index:2;padding:1px 6px;border-radius:999px;background:rgba(16,185,129,.92);color:#04150E;font-size:10.5px;font-weight:900;font-variant-numeric:tabular-nums}
   .alt-none{border:1px dashed rgba(255,255,255,.16);border-radius:10px;padding:10px 12px;color:#8b8b95;font-size:12px;font-weight:700}
-  @media(prefers-reduced-motion:reduce){.alt-tile img{transition:none}}
 `;
 
 // The quiet line above the strip — one grey sentence, the short form of
@@ -82,7 +80,7 @@ export default function WallAlternatives({ rows, requestedSize, line, onShown, o
           it:" over nothing is a claim the screen cannot make yet. */}
       <div className="alt-line" role="status">{line && answered ? line : ""}</div>
       {!answered ? null : !shown.length ? (
-        <div className="alt-none">Nothing in size {formatSize(requestedSize)} is available anywhere right now</div>
+        <div className="alt-none">Nothing else in size {formatSize(requestedSize)} is available here right now</div>
       ) : (
         <div className="alt-row" data-testid="alt-row">
           {shown.map(r => {

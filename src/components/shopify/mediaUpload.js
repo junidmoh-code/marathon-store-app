@@ -27,7 +27,7 @@
 // filenames never carry user text (a brand word in a path would trip the
 // compliance validator).
 import { ref as storageRef, uploadBytes, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { storage, functions } from "../../firebase";
 import { serverNowMs } from "../../utils/serverTime";
 import { isAcceptedImageFile, describePickedFile } from "./imageDecode";

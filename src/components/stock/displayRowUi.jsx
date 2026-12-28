@@ -9,6 +9,8 @@
 import React, { useState } from "react";
 import { rowTimeline, OPEN_VIA_TEXT, closeEffectLine, rowSizeText } from "./displayRowCore";
 import { labelFor } from "./locations";
+import { useKept } from "../sky/wayBack.js";
+import { CardPhoto } from "../shared/CardPhoto.jsx";
 import { formatSize } from "../../utils/sizeLabel";
 import { CARD, BORDER, BLUE, BLUE_L, GREEN, GRAY, AMBER, FONT, bGray } from "./ui";
 
@@ -24,7 +26,7 @@ const actorText = (by) => (String(by).startsWith("system:")
 /** Product thumbnail, with the same shoe fallback DuplicatesTab uses. */
 export function Photo({ url, size = 54 }) {
   if (url) {
-    return <img src={url} alt="" loading="lazy"
+    return <CardPhoto snapshot={url}
       style={{ width: size, height: size, borderRadius: 10, objectFit: "cover", background: "rgba(255,255,255,.05)", flexShrink: 0 }} />;
   }
   return (
@@ -124,7 +126,7 @@ export function RowHistory({ row }) {
 
 /** A collapsible "history" affordance — clause 6 asks for it on both tabs. */
 export function HistoryToggle({ row }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept(`displayRow.history.${row?.rowId}`, false);
   return (
     <div style={{ marginTop: 6 }}>
       <button type="button" onClick={() => setOpen((v) => !v)}

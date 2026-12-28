@@ -68,7 +68,7 @@ describe("the store app is capture-only", () => {
     // "the string is still in there somewhere" is satisfied by a file with half
     // its inputs deleted. Ten files under src/ carry that string.
     const count = (t, needle) => t.split(needle).length - 1;
-    for (const file of ["src/components/cardrecon/CardReconScreen.jsx", "src/App.jsx"]) {
+    for (const file of ["src/components/cardrecon/CardReconScreen.jsx", "src/screens/AdminView.jsx"]) {
       const raw = readFileSync(resolve(root, file), "utf8");
       expect(count(stripComments(raw), 'accept="image/*"'),
         `${file}: stripping must not consume an accept="image/*"`).toBe(count(raw, 'accept="image/*"'));

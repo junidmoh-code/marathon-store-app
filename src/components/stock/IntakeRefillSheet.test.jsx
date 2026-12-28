@@ -2,7 +2,8 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, auth: { currentUser: null, onAuthStateChanged: () => () => {} } }));
 vi.mock("../../device/deviceStamp", () => ({ deviceStamp: () => ({ deviceId: "d1" }) }));
-import { sheetSteps, mineAndPending, newestFirst, newestRestocks, putBackNotices, putBackKey, needsHubChoice, visibleSteps, canCancelStep } from "./IntakeRefillSheet";
+import { sheetSteps, mineAndPending, newestFirst, newestRestocks, putBackNotices, putBackKey, needsHubChoice, visibleSteps, canCancelStep, showingKey } from "./IntakeRefillSheet";
+import { readFileSync } from "node:fs";
 
 const rec = {
   kind: "sneaker", status: "pending", by: { uid: "u1", deviceId: "d1" },
@@ -127,5 +128,19 @@ describe("S131 the X on a location", () => {
     expect(putBackNotices({ p1: c }, { uid: "u1", nowMs: Date.parse("2026-12-21T10:01:00Z") })).toEqual([]);
     const moved = { ...r, done: { "marathon-pe": { S: { qty: 1, at: Date.parse("2026-12-21T10:00:00Z") } } } };
     expect(putBackNotices({ p1: moved }, { uid: "u1", nowMs: Date.parse("2026-12-21T10:01:00Z") })).toHaveLength(1);
+  });
+});
+
+describe("swiped away (Junid, 26 Dec 2026)", () => {
+  it("the same record stays away; a restock of it, or another product, comes up", () => {
+    const r = { at: 5000, round: 1 };
+    expect(showingKey("p5", { ...r, done: { hub1: { 7: { qty: 1 } } } })).toBe(showingKey("p5", r));
+    expect(showingKey("p5", { ...r, round: 2, restock: { at: 9000 } })).not.toBe(showingKey("p5", r));
+    expect(showingKey("p6", r)).not.toBe(showingKey("p5", r));
+  });
+  it("hiding saves nothing", () => {
+    const src = readFileSync("src/components/stock/IntakeRefillSheet.jsx", "utf8"), i = src.indexOf("const hide = ()"), line = src.slice(i, src.indexOf("\n", i));
+    expect(line).toContain("setShut"); expect(line).not.toMatch(/update\(|httpsCallable|leave|ack|doCancel/i);
+    expect(src).toContain("canClose: !busy");
   });
 });

@@ -30,7 +30,7 @@ async function toBannerWebp(file) {
 }
 
 const who = () => auth.currentUser?.email || auth.currentUser?.uid || "unknown";
-const card = { background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 };
+const card = { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 18, padding: 16 };
 const muted = { fontSize: 12.5, color: "rgba(255,255,255,0.5)" };
 
 export default function TvPromoSection() {

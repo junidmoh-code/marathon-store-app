@@ -1,3 +1,4 @@
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // A stand-in for the database that applies the live /orders read rule
@@ -92,7 +93,7 @@ describe("tracking live read for a shop-pinned account (S148)", () => {
 describe("the tracker reads through it (wiring)", () => {
   it("CustomerView passes its shop to the live read, and never reads the key directly", async () => {
     const { readFileSync } = await import("node:fs");
-    const app = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+    const app = appSource();
     const view = app.slice(app.indexOf("function CustomerView("), app.indexOf("const pickOrder = (o)"));
     expect(view).toContain("readTypedOrder(database, k, shop)");
     expect(view).not.toContain("`orders/${k}`");

@@ -1,0 +1,8 @@
+/* A photo arriving (CardPhoto.jsx). data-ph is set on the <img> itself, never
+   through React state: "wait" until it loads, "in" while it fades. A photo already
+   on the phone gets neither, so it is simply there. */
+img[data-ph="wait"] { opacity: 0; }
+img[data-ph="in"] { transition: opacity .18s ease-out; }
+/* A bare thumbnail with no box behind it: its own quiet block, no fade. */
+img[data-ph="block"] { background-color: var(--id-ctl-bg, rgba(127, 145, 170, .16)); }
+@media (prefers-reduced-motion: reduce) { img[data-ph="in"] { transition: none; } }

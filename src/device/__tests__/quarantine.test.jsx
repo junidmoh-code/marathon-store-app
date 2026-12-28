@@ -100,7 +100,7 @@ async function mount(props) {
   return tree;
 }
 const text = (tree) => JSON.stringify(tree.toJSON() ?? "");
-const showing = (tree) => /Show this screen to Junid/.test(text(tree));
+const showing = (tree) => /Show this screen to the owner/.test(text(tree));
 
 beforeEach(() => {
   store.clear();

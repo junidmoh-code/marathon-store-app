@@ -55,7 +55,7 @@ function Label({ children, required, hint }) {
 function Panel({ children, accent }) {
   return (
     <div style={{
-      background: PANEL, backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
+      background: PANEL,
       border: `1px solid ${accent ? "rgba(74,127,255,.30)" : "rgba(120,150,255,.16)"}`,
       borderRadius: 16, padding: "16px 16px 18px",
       boxShadow: accent ? "inset 0 1px 0 rgba(255,255,255,.05), 0 0 22px rgba(74,127,255,.08)" : "inset 0 1px 0 rgba(255,255,255,.05)",

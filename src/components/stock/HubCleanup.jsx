@@ -30,6 +30,9 @@
 // catalogue arrives as a prop (already filtered of merged-away products at the
 // useProducts chokepoint).
 
+import { SheetBack, useInnerBack } from "../sky/innerBack.js";
+import { useKept, useOnChange } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy } from "../../update/updateChecker";
 import { searchProducts } from "../../utils/productSearch";
@@ -39,7 +42,7 @@ import { Toast } from "./widgets";
 import { labelFor } from "./locations";
 import { installBarcodeListener, subscribeBarcode } from "./barcodeListener";
 import { canAdjustHubCount } from "../../config/hubSneakerCount";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { formatStyleCodeForDisplay, normaliseStyleCode } from "../../utils/styleCode";
 import { perSizeAutoCandidate } from "../../utils/perSizeStyleCode";
@@ -221,10 +224,10 @@ function LeftoverExits({ product, twin, busy, onMerge, onDeactivate }) {
 // One overlay to rule the flow: everything for the tapped product happens HERE —
 // scan result, size, quantity, photo — never as a separate step at the bottom
 // of the screen (the defect this rebuild removes).
-function Panel({ title, onClose, children }) {
+function Panel({ title, onClose, busy = false, children }) {
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", overflowY: "auto",
-                  fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+                  fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={onClose} can={!busy} />
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "14px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 14px" }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L, letterSpacing: ".02em" }}>{title}</div>
@@ -252,10 +255,12 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
     const h = rememberedHub();
     return isCountCardHub(h) ? h : "";
   });
-  const [tab, setTab] = useState(() => (countsAllCategories(rememberedHub()) ? "count" : "register"));
+  const [tab, setTab] = useKept("HubCleanup.tab", () => (countsAllCategories(rememberedHub()) ? "count" : "register"));
+  useOpenAtTop(tab);
   const setHub = useCallback((id) => { rememberHub(id); setHubRaw(id); if (countsAllCategories(id)) setTab("count"); }, []);
 
   const [busy, setBusy] = useState(false);
+  useInnerBack(hub ? () => setHub("") : null, "Hubs", { can: !busy }); // inside a hub, Back goes to the choice of hubs first
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const flash = useCallback((kind, text, ms = 4000) => {
@@ -374,6 +379,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   const [panel, setPanel] = useState(null);   // { mode, product, size, code } | { mode:"duplicate", ... }
   const [merge, setMerge] = useState(null);   // { loser, other } — the merge overlay
   const [fullList, setFullList] = useState(false);
+  useInnerBack(fullList ? () => setFullList(false) : null, "Hub count"); // the full list: Back closes it first, as its own button does
 
   const handleCode = useCallback(async (raw) => {
     const code = String(raw ?? "").trim();
@@ -999,14 +1005,14 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   }, [handleCode]);
 
   // Secondary path: type a name/code. Scan stays primary.
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept("HubCleanup.query", "");
   // UNCAPPED (owner fix: the old { limit: 12 } silently truncated name
   // searches — the full set only ever appeared via a barcode hit). Every match
   // is reachable; RENDERING is paged (SEARCH_PAGE at a time) so a broad query
   // cannot stall the phone.
   const SEARCH_PAGE = 60;
-  const [searchShown, setSearchShown] = useState(SEARCH_PAGE);
-  useEffect(() => { setSearchShown(SEARCH_PAGE); }, [query, tab]);
+  const [searchShown, setSearchShown] = useKept("HubCleanup.searchShown", SEARCH_PAGE);
+  useOnChange(() => { setSearchShown(SEARCH_PAGE); }, [query, tab]);
   const searchHits = useMemo(() => {
     if (!query.trim()) return [];
     // The REGISTER search lists footwear ONLY — sneakers, soccer boots and the
@@ -1304,17 +1310,15 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   }
 
   const header = (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 16px 10px" }}>
-      <div onClick={() => (hub ? setHub("") : onExit && onExit())}
-           style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)",
-                    borderRadius: 10, padding: "9px 15px", fontSize: 13, color: "rgba(255,255,255,.7)", cursor: "pointer" }}>
-        ← {hub ? "Hubs" : "Back"}
+    <div className="hc-head" style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px var(--id-edge, 16px)" }}>
+      <div className="id-chip id-chip--icon b2-dup" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") { if (hub) setHub(""); else if (onExit) onExit(); } }} onClick={() => (hub ? setHub("") : onExit && onExit())}
+           >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg><span className="id-sr">{hub ? "Hubs" : "Back"}</span>
       </div>
-      <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: ".5px" }}>Hub Stock Cleanup</div>
-        <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L }}>{hub ? cleanupHubLabel(hub) : "Choose hub"}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 12.5, color: "var(--id-quiet, rgba(255,255,255,.6))" }}>Hub Stock Cleanup</div>
+        <div style={{ fontSize: 20, fontWeight: 500, lineHeight: 1.2, color: "var(--sky-ink-deep, #fff)" }}>{hub ? cleanupHubLabel(hub) : "Choose hub"}</div>
       </div>
-      <div style={{ width: 78 }} />
     </div>
   );
 
@@ -1323,15 +1327,13 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
     return (
       <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
         {header}
-        <div style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="id-bento" style={{ maxWidth: 560, margin: "0 auto", padding: "16px 16px 20px" }}>
           {countCardHubs().map((h) => (
-            <button key={h} type="button" onClick={() => setHub(h)}
-              style={{ minHeight: 96, borderRadius: 18, fontSize: 26, fontWeight: 900, fontFamily: FONT, cursor: "pointer",
-                       background: "rgba(74,127,255,.14)", border: "2px solid rgba(74,127,255,.5)", color: "#D7E3FF" }}>
-              {cleanupHubLabel(h)}
+            <button key={h} type="button" className="id-tile sky-stock-hub" onClick={() => setHub(h)}>
+              <span className="id-tile__n">{cleanupHubLabel(h)}</span>
             </button>
           ))}
-          <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.55, padding: "4px 2px" }}>
+          <div className="id-quiet" style={{ gridColumn: "1 / -1", padding: "4px 2px" }}>
             Displays on the shop floor ARE hub stock. Register them here, then count the hub.
           </div>
         </div>
@@ -1901,7 +1903,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
         const cand = aliasConfirm.candidates[aliasConfirm.index];
         if (!cand) return null;
         return (
-          <Panel title="Is this the shoe?" onClose={() => setAliasConfirm(null)}>
+          <Panel busy={busy} title="Is this the shoe?" onClose={() => setAliasConfirm(null)}>
             <div style={{ textAlign: "center" }}>
               <Photo product={cand} size={220} radius={20} full />
               <div style={{ fontSize: 22, fontWeight: 900, margin: "16px 0 6px", lineHeight: 1.3 }}>{cand.name}</div>
@@ -2060,7 +2062,7 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
   const everything = !!panel.everything;
 
   return (
-    <Panel title={everything ? "Everything close to this label" : "Nothing owns this label — link it"} onClose={onClose}>
+    <Panel busy={busy} title={everything ? "Everything close to this label" : "Nothing owns this label — link it"} onClose={onClose}>
       <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.5, marginBottom: 6 }}>
         {everything
           ? <>Every product close to this label's numbers — the ones that own them, and the ones that nearly do.</>
@@ -2294,7 +2296,7 @@ function ChoosePanel({ panel, tab, busy, onPick, onNone, onMerge, onShowAll, onC
   });
 
   return (
-    <Panel title={siblings ? "Which colourway is it?"
+    <Panel busy={busy} title={siblings ? "Which colourway is it?"
                  : panel.multiToken ? "This label's numbers name more than one product"
                  : "One code, more than one product"} onClose={onClose}>
       <div style={{ fontSize: 14.5, color: siblings ? "#CFE0FF" : "#FDE9B0", lineHeight: 1.5, marginBottom: 14 }}>
@@ -2522,7 +2524,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
   };
 
   return (
-    <Panel title="Register display" onClose={onClose}>
+    <Panel busy={busy || siblingBusy} title="Register display" onClose={onClose}>
       {/* The shoe the operator selected — photo, name, where its stock is. */}
       <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 10 }}>
         <Photo product={product} size={84} />
@@ -2925,7 +2927,7 @@ function CountPanel({ panel, hub, hubStock, counted, busy, canAdjust, offSources
   });
 
   return (
-    <Panel title="Count" onClose={onClose}>
+    <Panel busy={busy} title="Count" onClose={onClose}>
       <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 18 }}>
         <Photo product={product} size={84} />
         <div style={{ minWidth: 0 }}>

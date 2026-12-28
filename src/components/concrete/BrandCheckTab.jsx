@@ -4,6 +4,7 @@
 // first. One tap confirms what it is (Concrete on or off); flipping the chip
 // first then confirming is ONE write. Junid or a stockRole admin only: the
 // AdminView hides the tab from anyone else and this component refuses too.
+import { useKept } from "../sky/wayBack.js";
 import React, { useMemo, useState } from "react";
 import { isOnConcrete, needsBrandCheck } from "../../utils/concreteListing";
 import { confirmBrand } from "./concreteStore";
@@ -24,9 +25,9 @@ export default function BrandCheckTab({ products, ProductPhoto, canVerify, liveO
   const [draft, setDraft] = useState({}); // pid → on (a flip not yet confirmed)
   const [busy, setBusy] = useState(null);
   const [err, setErr] = useState(null);
-  const [shown, setShown] = useState(40);
+  const [shown, setShown] = useKept("BrandCheckTab.shown", 40);
 
-  if (!canVerify) return <div style={{ padding: 20, color: "rgba(255,255,255,.6)" }}>Brand Check is for Junid or a stock admin.</div>;
+  if (!canVerify) return <div style={{ padding: 20, color: "rgba(255,255,255,.6)" }}>Brand Check is for an owner or a stock admin.</div>;
   if (!queue.length) return <div style={{ padding: 20, color: "#4ADE80", fontWeight: 700 }}>Nothing to check — every new product is confirmed.</div>;
 
   return (
@@ -36,7 +37,7 @@ export default function BrandCheckTab({ products, ProductPhoto, canVerify, liveO
       {queue.slice(0, shown).map((p) => {
         const on = draft[p.id] ?? isOnConcrete(p);
         return (
-          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.07)" }}>
+          <div key={p.id} className="prow" style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.07)" }}>
             {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={64} /> : null}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{p.name || p.id}</div>

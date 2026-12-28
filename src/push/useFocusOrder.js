@@ -29,6 +29,7 @@
 
 import { useEffect, useState } from "react";
 import { orderCardKey, takeFocusOrder } from "./deepLink";
+import { letGoOfTop } from "../components/sky/openAtTop.js";
 
 // How long the ring stays. Long enough to be seen after a scroll settles,
 // short enough that it does not become a permanent-looking state on a card
@@ -78,6 +79,7 @@ export function useFocusOrder(ready) {
         el = null;
       }
       if (el) {
+        letGoOfTop();
         try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch { /* ignored */ }
         return;
       }

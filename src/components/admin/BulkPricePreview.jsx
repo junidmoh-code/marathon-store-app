@@ -6,6 +6,7 @@
 // plan verbatim; Cancel writes nothing. The skip-vs-overwrite choice for
 // already-priced products lives here too, defaulting to skip.
 
+import { SheetBack } from "../sky/innerBack.js";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
@@ -49,7 +50,7 @@ export default function BulkPricePreview({ title, subtitle, plan, busy = false,
   const nothing = rows.length === 0;
   return (
     <div style={S.backdrop} onClick={busy ? undefined : onCancel}
-      onKeyDown={(e) => { if (e.key === "Escape" && !busy) onCancel(); }}>
+      onKeyDown={(e) => { if (e.key === "Escape" && !busy) onCancel(); }}><SheetBack onClose={onCancel} can={!busy} />
       <div role="dialog" aria-modal="true" aria-label={title} style={S.sheet} onClick={(e) => e.stopPropagation()}>
         <div style={S.title}>{title}</div>
         <div style={S.sub}>

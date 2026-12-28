@@ -135,7 +135,7 @@ export default function IntroduceExisting({ products = [] }) {
       </div>
 
       {migratable.slice(0, 60).map((i) => (
-        <ProductCard key={i.pid} photo={byId.get(i.pid)?.photoUrl} name={byId.get(i.pid)?.name || i.pid}
+        <ProductCard key={i.pid} photo={byId.get(i.pid)?.photoUrl} productId={i.pid} name={byId.get(i.pid)?.name || i.pid}
           badges={<Badge tone={BLUE_L}>AWAITING ENGINE</Badge>}
           sub={`${Object.entries(i.byLoc).filter(([, u]) => u > 0).map(([l, u]) => `${nameOf(l, network)} ${u}`).join(" · ")} — sizes ${i.standardSizes.join(", ")}`} />
       ))}

@@ -13,13 +13,14 @@
 //      select-only; the finder must never write an alias (assistants have no
 //      write role, and the surface is documented read-only).
 
+import { appSource } from "./testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const app = readFileSync(join(here, "App.jsx"), "utf8");
+const app = appSource();
 const finder = readFileSync(join(here, "components", "assistant", "AssistantLabelFinder.jsx"), "utf8");
 
 describe("the assistant finder's wiring", () => {

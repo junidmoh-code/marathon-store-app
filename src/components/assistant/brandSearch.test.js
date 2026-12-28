@@ -1,6 +1,7 @@
 // Brand-name search (sneaker wall, 2026-10-19): the dropdown went, so typing
 // a brand name must filter by brand. Unit tests on the matcher, plus a pin
 // that AssistantView's one search path actually calls it.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { buildBrandIndex, matchBrandQuery, productInBrand, brandResults } from "./brandSearch";
@@ -64,7 +65,7 @@ describe("brandResults — the brand first, then names that carry it", () => {
 });
 
 describe("AssistantView's search uses it", () => {
-  const app = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const app = appSource();
   it("the one search path consults the brand index before Fuse", () => {
     const shared = readFileSync(new URL("./assistantTextSearch.js", import.meta.url), "utf8");   // shared with the Display Registration card
     expect(app).toContain("assistantTextSearch({ base, fuse, brandIndex, q })");
@@ -78,7 +79,7 @@ describe("AssistantView's search uses it", () => {
 // S129 emergency: products with no name must not make the search throw (it stopped the list part-way).
 const fs = { readFileSync };
 describe("assistant search is safe on a product with no name", () => {
-  const src = fs.readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const src = appSource();
   it("the 1-character and brand-rest filters never call .toLowerCase() on a bare p.name", () => {
     expect(src).not.toMatch(/\bp\.name\.toLowerCase\(\)/);
     expect(readFileSync(new URL("./assistantTextSearch.js", import.meta.url), "utf8")).not.toMatch(/\bp\.name\.toLowerCase\(\)/);

@@ -40,7 +40,7 @@ function ItemRow({ item, liveProduct, onOpenPhoto }) {
     <div data-testid="layby-item" style={{ display:"flex", alignItems:"center", gap:12, minWidth:0 }}>
       <button type="button" onClick={open || undefined} disabled={!open} aria-label={open ? `Show ${item.name || "product"} photo full screen` : "No photo"}
               style={{ width:LAYBY_PHOTO_PX, height:LAYBY_PHOTO_PX, flexShrink:0, padding:0, border:"1px solid rgba(255,255,255,.12)", borderRadius:12, overflow:"hidden",
-                       background:"rgba(255,255,255,.92)", cursor: open ? "zoom-in" : "default", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                       background:"var(--sky-img-bg, rgba(255,255,255,.92))", cursor: open ? "zoom-in" : "default", display:"flex", alignItems:"center", justifyContent:"center" }}>
         {product ? (
           <PrimaryPhoto product={product} productId={item.productId} size="thumb" alt={item.name || ""}
                         style={{ width:"100%", height:"100%", objectFit:"contain" }} fallback={<ShoeGlyph/>}/>

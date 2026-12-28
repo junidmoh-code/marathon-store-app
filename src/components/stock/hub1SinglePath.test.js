@@ -11,6 +11,7 @@
 //
 // Mutation-proofed by scripts/mutation-proof-hub1-single-path.mjs.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { REACTIVE_REFILL_HUBS, isReactiveRefillHub } from "./reactiveRefillHubs.js";
 import { onHoldRefillPlan } from "./onHoldRefill.js";
@@ -71,7 +72,7 @@ describe("CHANGE 1 — every reactive writer is off at hub1, untouched at hub2",
     expect(mf).toContain("RESERVING_HUBS.includes(r.requestingLocation)");
   });
   it("sale-driven rows and badges iterate REACTIVE hubs only (source pins)", () => {
-    const app = src("../../App.jsx");
+    const app = appSource();
     expect(app.split("REACTIVE_REFILL_HUBS.forEach").length - 1).toBe(3);
     expect(app).toContain("activeHub && isReactiveRefillHub(activeHub) ? saleRowsFor(activeHub, activeCellFilter) : []");
     expect(app).toContain("activeHub && isReactiveRefillHub(activeHub) ? completedSaleFor(activeHub, activeCellFilter) : []");

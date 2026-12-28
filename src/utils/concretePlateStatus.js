@@ -1,7 +1,7 @@
 // The Concrete plates' readiness for the house-style chooser (LookAsk): one concretePlates "get", kept a minute.
 // Unknown (null) when it cannot be read — e.g. a staff account that is not an owner: the chooser then leaves
 // Concrete open and the server refuses a Concrete photo with no approved plate in plain words.
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./callable.js";
 import { functions } from "../firebase";
 import { plateReadiness } from "./genLook";
 

@@ -24,6 +24,9 @@
 // an actioned row does not come back. Photos come from the products list App
 // already streams, so a picture costs the snapshot nothing.
 
+import { useKept } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
+import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useState } from "react";
 import { FONT } from "./ui";
 import { usePathState } from "./useStock";
@@ -55,44 +58,23 @@ const shell = {
   WebkitFontSmoothing: "antialiased",
 };
 
-const seg = (on) => ({
-  flex: 1, padding: "9px 0", borderRadius: 8, border: "none", cursor: "pointer",
-  fontFamily: "inherit", fontSize: 13.5, fontWeight: on ? 700 : 500,
-  letterSpacing: "-.01em",
-  background: on ? "rgba(255,255,255,.10)" : "transparent",
-  color: on ? INK : DIM,
-  transition: "background .15s ease, color .15s ease",
-});
 
-const chip = (on) => ({
-  padding: "6px 13px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit",
-  fontSize: 12.5, fontWeight: on ? 700 : 500, letterSpacing: "-.01em",
-  border: `1px solid ${on ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.09)"}`,
-  background: on ? "rgba(255,255,255,.08)" : "transparent",
-  color: on ? INK : DIM,
-});
 
-const fixBtn = (busy) => ({
-  padding: "7px 15px", borderRadius: 999, cursor: busy ? "default" : "pointer",
-  fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, letterSpacing: "-.01em",
-  border: `1px solid ${busy ? "rgba(255,255,255,.12)" : "rgba(74,127,255,.42)"}`,
-  background: busy ? "transparent" : "rgba(74,127,255,.13)",
-  color: busy ? FAINT : ACCENT_SOFT,
-  whiteSpace: "nowrap",
-});
 
 // ── the two answers a hub can give ───────────────────────────────────────────
 // Short words. Staff need the shelf and the number, not a description of the
 // mechanism.
-const ANSWER = { out_of_stock: "Sold out", coming_tomorrow: "Tomorrow" };
+const ANSWER = { out_of_stock: "Sold out", coming_tomorrow: "Tomorrow", no_stock: "No stock" };
+// A code this list does not know yet is still read as words, never as a raw key.
+const answerWords = (code) => ANSWER[code] || String(code || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 // A product picture, or the space one would have taken. The fixed box keeps
 // every row's text on the same left edge whether the photo loads, fails, or was
 // never there — a list that shifts under the eye is hard to walk.
 function Photo({ url, productId }) {
   return (
-    <div style={{
-      width: 38, height: 46, flexShrink: 0, borderRadius: 7, overflow: "hidden",
+    <div className="sg-ph" style={{
+      width: 46, height: 46, flexShrink: 0, borderRadius: 13, overflow: "hidden",
       background: "rgba(255,255,255,.045)",
     }}>
       {url ? <PrimaryPhoto product={{ id: productId, photoUrl: url }} alt=""
@@ -109,9 +91,10 @@ function Empty({ text }) {
 // own shop's Audit list; the hubs are shared back stock and stay as they are.
 export default function StockAuditView({ onExit, products = [], myShop = null }) {
   const stores = auditStoresForViewer(AUDIT_STORES, myShop);
-  const [tab, setTab] = useState("oos");
-  const [hub, setHub] = useState(AUDIT_HUBS[0].id);
-  const [picked, setStore] = useState(stores[0]?.id ?? null);
+  const [tab, setTab] = useKept("StockAuditView.tab", "oos");
+  useOpenAtTop(tab);
+  const [hub, setHub] = useKept("StockAuditView.hub", AUDIT_HUBS[0].id);
+  const [picked, setStore] = useKept("StockAuditView.picked", stores[0]?.id ?? null);
   // Derived, not frozen at mount: a grant that lands mid-session (AuthGate
   // streams /users/{uid}) moves the screen onto the new shop at once, and a
   // shop that is no longer in scope is never read or written.
@@ -177,8 +160,8 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
   const stale = data && data.saDate && data.saDate !== saDate;
 
   return (
-    <div style={shell}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+    <div className="b2 sa-page" style={shell}>
+      <div className="b2-dup" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
         <div style={{ fontSize: 21, fontWeight: 700, letterSpacing: "-.02em" }}>Stock Audit</div>
         <button onClick={onExit}
           style={{ background: "transparent", border: "none", color: DIM, fontSize: 14, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>
@@ -188,14 +171,14 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
 
       {/* One segmented control, full width — the iOS shape, not a row of pills
           competing with the chips below it. */}
-      <div style={{ display: "flex", gap: 2, padding: 2, borderRadius: 10, background: "rgba(255,255,255,.045)", marginBottom: 16 }}>
-        <button onClick={() => setTab("oos")} style={seg(onHubs)}>Out of Stock</button>
-        <button onClick={() => setTab("rot")} style={seg(!onHubs)}>Audit</button>
+      <div className="id-join sa-seg">
+        <button type="button" aria-pressed={onHubs} onClick={() => setTab("oos")}>Out of Stock</button>
+        <button type="button" aria-pressed={!onHubs} onClick={() => setTab("rot")}>Audit</button>
       </div>
 
       <div style={{ display: "flex", gap: 7, marginBottom: 18 }}>
         {chips.map((x) => (
-          <button key={x.id} onClick={() => (onHubs ? setHub(x.id) : setStore(x.id))} style={chip(scope === x.id)}>
+          <button type="button" className="id-chip id-chip--sm" aria-pressed={scope === x.id} key={x.id} onClick={() => (onHubs ? setHub(x.id) : setStore(x.id))}>
             {x.label}
           </button>
         ))}
@@ -255,29 +238,27 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
 // number the system believed; a shop row is the sizes standing on the floor.
 function hubDetail(r) {
   const bits = [
-    `${ANSWER[r.r] || r.r} · ${formatSize(r.s)}`,
+    `${answerWords(r.r)} · size ${formatSize(r.s)}`,
     `${locationLabel(r.w)} says ${r.q}`,
   ];
   if (r.c > 1) bits.push(`${r.c} customers`);
-  return bits.join("  ·  ");
+  return bits.join(" · ");
 }
 
 function rotationDetail(r) {
-  const sizes = (r.z || []).map((z) => `${formatSize(z.s)} ${z.q}`).join("   ");
-  return r.slow ? `${sizes}   ·   slow` : sizes;
+  const sizes = (r.z || []).map((z) => `${formatSize(z.s)} ×${z.q}`).join(" · ");
+  return `Sizes ${sizes}${r.slow ? " · slow" : ""}`;
 }
 
 function Row({ photo, productId, name, detail, busy, onFix }) {
   return (
-    <div style={{ display: "flex", gap: 13, alignItems: "center", padding: "13px 0", borderBottom: LINE }}>
+    <div className="prow" style={{ display: "flex", gap: 13, alignItems: "center", padding: "12px 14px", marginBottom: 10, borderRadius: 18, border: "1px solid rgba(255,255,255,.08)", background: "rgba(255,255,255,.024)" }}>
       <Photo url={photo} productId={productId} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-.01em", color: INK,
-                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-        <div style={{ fontSize: 12.5, color: DIM, marginTop: 3,
-                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{detail}</div>
+        <div style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-.01em", color: INK, lineHeight: 1.3 }}>{name}</div>
+        <div style={{ fontSize: 12.5, color: DIM, marginTop: 3, lineHeight: 1.35 }}>{detail}</div>
       </div>
-      <button onClick={onFix} disabled={busy} style={fixBtn(busy)}>Fixed</button>
+      <button type="button" className="id-btn" onClick={onFix} disabled={busy}>Fixed</button>
     </div>
   );
 }

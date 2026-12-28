@@ -9,6 +9,7 @@
 // REJECTED, exactly as the deployed rule does. If the production code ever goes
 // back to reading-then-writing, the concurrency test here fails.
 
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -288,7 +289,7 @@ describe("writeProductThenClaim — a failed save leaves no claim behind", () =>
   });
 
   it("Add Product goes through this order: App.jsx has no second route to either write", () => {
-    const app = fs.readFileSync(path.join(process.cwd(), "src/App.jsx"), "utf8");
+    const app = appSource();
     expect(app.match(/\baddProductToFirebase\(/g)).toHaveLength(2);       // definition + the one call
     expect(app.match(/\bclaimStyleCode\(/g)).toHaveLength(1);
     expect(app).toMatch(/writeProductThenClaim\(\{\s*writeProduct: \(\) => addProductToFirebase\(newProduct\)/);

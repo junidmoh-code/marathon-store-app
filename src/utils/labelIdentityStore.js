@@ -35,7 +35,7 @@
 // stores told us nothing", which degrades each screen to the style-code field
 // alone — the behaviour before this change.
 
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./callable.js";
 import { useEffect, useState } from "react";
 import { functions } from "../firebase";
 

@@ -8,13 +8,14 @@
 // This pins the app half: every Reject stamps the signed-in account, the same
 // auth.currentUser the Central queue records, and every path that UNDOES a
 // refusal (a later fulfil, an undo) clears it with the timestamp.
+import { appSource } from "./testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(HERE, "App.jsx"), "utf8");
+const SRC = appSource();
 const Q = readFileSync(join(HERE, "components/stock/RefillQueue.jsx"), "utf8");
 const calls = (re) => SRC.split("\n").filter((l) => re.test(l));
 

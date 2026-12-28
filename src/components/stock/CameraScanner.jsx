@@ -4,8 +4,9 @@
 // unmount-before-start), but not layby-specific and with a wider scan box that
 // suits 1D barcodes on shoe labels. First good read wins, then it stops itself.
 
+import { SheetBack } from "../sky/innerBack.js";
 import { useEffect, useRef, useState } from "react";
-import { Html5Qrcode } from "html5-qrcode";
+import { loadScanner, SCANNER_NOT_LOADED } from "../../utils/scannerLib.js";
 
 const READER_ID = "stock-camera-reader";
 
@@ -21,7 +22,7 @@ export default function CameraScanner({ title = "Scan", hint = "Point the camera
 
   useEffect(() => {
     let cancelled = false;
-    const instance = new Html5Qrcode(READER_ID, /* verbose */ false);
+    let instance = null;   // the reader is fetched on demand (utils/scannerLib.js)
 
     const stop = () => {
       if (!liveRef.current) return Promise.resolve();
@@ -29,8 +30,10 @@ export default function CameraScanner({ title = "Scan", hint = "Point the camera
       return instance.stop().then(() => instance.clear()).catch(() => {});
     };
 
-    instance
-      .start(
+    loadScanner().then(({ Html5Qrcode }) => {
+      if (cancelled) return undefined;
+      instance = new Html5Qrcode(READER_ID, /* verbose */ false);
+      return instance.start(
         { facingMode: "environment" },
         // Wide, short box — barcodes are wide; QR still fits.
         { fps: 10, qrbox: { width: 300, height: 180 } },
@@ -40,14 +43,15 @@ export default function CameraScanner({ title = "Scan", hint = "Point the camera
           stop().finally(() => { if (!cancelled) onScanRef.current(decodedText); });
         },
         () => { /* per-frame miss — expected */ }
-      )
-      .then(() => { if (cancelled) { stop(); } else { liveRef.current = true; } })
+      );
+    })
+      .then(() => { if (!instance) return; liveRef.current = true; if (cancelled) stop(); })
       .catch((err) => {
         if (!cancelled) {
           setError(
             err?.name === "NotAllowedError"
               ? "Camera permission denied. Allow camera access, or type the code instead."
-              : "Could not start the camera. Type the code instead."
+              : err?.scannerNotLoaded ? `${SCANNER_NOT_LOADED}, or type the code instead.` : "Could not start the camera. Type the code instead."
           );
         }
       });
@@ -56,7 +60,7 @@ export default function CameraScanner({ title = "Scan", hint = "Point the camera
   }, []);
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.94)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.94)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={onClose} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 18px", color: "#fff" }}>
         <div style={{ fontWeight: 800, fontSize: 16, letterSpacing: ".04em" }}>{title}</div>
         <button onClick={onClose}

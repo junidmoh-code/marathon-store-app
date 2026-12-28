@@ -43,6 +43,7 @@ import { MIRROR_LEGS } from "./nodes";
 import { confirmPending } from "./pendingWrites";
 import { FEED_CURSOR_META, CHANGES_ROOT, msFromPushKey } from "./changeFeed";
 import { primePhotoCachePass, isPhotoCacheApiAvailable, openPhotoCache, heldPhotoCount } from "./photoCache";
+import { clearTileCache } from "./tilePhotoCache";
 import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
 import { legVerdict, getLegHealth, vouchingRecord } from "./health";
@@ -440,6 +441,7 @@ export async function startOfflineMirror({
     if (photosRunning || !isPhotoCacheApiAvailable() || !storage) return;
     photosRunning = true;
     try {
+      await clearTileCache();   // the order wall's old full-photo cache: up to 300 MB back
       const products = await readWholeLeg(db, "products");
       if (products === MISS || !products) return;
       const list = Object.values(products).filter((p) => p && p.id);

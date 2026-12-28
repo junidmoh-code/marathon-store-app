@@ -85,8 +85,8 @@ function Thumb({ item, index, selected, dim, line, onSelect, fallbackPoster = nu
         )}
       </button>
       {index === 0 && (
-        <div style={{ position: "absolute", left: 3, bottom: 3, fontSize: 8, fontWeight: 800, color: GREEN,
-                      background: "rgba(0,0,0,.62)", borderRadius: 5, padding: "1px 4px", pointerEvents: "none" }}>
+        <div className="sp-tag" style={{ position: "absolute", left: 3, bottom: 3, fontSize: 9.5, fontWeight: 600, color: "#fff",
+                      background: "rgba(0,0,0,.72)", borderRadius: 7, padding: "2px 6px", pointerEvents: "none" }}>
           PRIMARY
         </div>
       )}
@@ -264,10 +264,10 @@ export default function MediaStrip({ product, node, onChanged }) {
           ＋ From gallery
         </button>
         <button type="button" disabled={busy} onClick={() => photoCamRef.current?.click()} style={{ ...bGray, padding: "8px 12px", fontSize: "0.74rem" }}>
-          📷 Take photo
+          Take photo
         </button>
         <button type="button" disabled={busy} onClick={() => videoCamRef.current?.click()} style={{ ...bGray, padding: "8px 12px", fontSize: "0.74rem" }}>
-          🎥 Record video
+          Record video
         </button>
       </div>
 

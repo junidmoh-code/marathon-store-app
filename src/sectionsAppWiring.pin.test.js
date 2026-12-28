@@ -3,10 +3,11 @@
 // utils/sectionRouting.test.js, utils/orderNumbering.test.js,
 // utils/orderCounter.test.js. This file only proves App.jsx CALLS it, at the
 // places where a literal used to route a Section 1 record into Section 2.
+import { appSource } from "./testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
-const APP = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 const between = (a, b) => { const i = APP.indexOf(a); const j = APP.indexOf(b, i); return i > -1 && j > -1 ? APP.slice(i, j) : null; };
 
 describe("order placement", () => {
@@ -47,7 +48,7 @@ describe("order placement", () => {
   });
 
   it("the counters are the shared module's — no second copy of either transaction in App.jsx", () => {
-    expect(APP).toContain('import { getTodayKey, getNextOrderNumber, getNextRefillNumber } from "./utils/orderCounter";');
+    for (const n of ["getNextOrderNumber", "getNextRefillNumber"]) expect(APP).toMatch(new RegExp(`import \\{[^}]*\\b${n}\\b[^}]*\\} from "\\./utils/orderCounter";`));
     expect(APP).not.toMatch(/ref\(database, "refillCounter"\)/);
     expect(APP).not.toMatch(/ref\(database, "orderCounter"\)/);
   });

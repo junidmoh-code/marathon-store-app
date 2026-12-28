@@ -160,7 +160,7 @@ export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, idl
     const prev = shownRef.current;
     if (prev === key) return;
     shownRef.current = key;
-    if (prev !== null) writeScroll(scrollerOf(markerRef.current), scrollRef.current.get(key) || 0);
+    if (prev !== null) writeScroll(scrollerOf(markerRef.current), 0);
     for (const k of [...scrollRef.current.keys()]) if (!panes.has(k)) scrollRef.current.delete(k);
   });
 

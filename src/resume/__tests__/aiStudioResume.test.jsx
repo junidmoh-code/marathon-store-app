@@ -26,7 +26,7 @@ globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activ
 const mem = new Map();
 globalThis.localStorage ??= { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
-const { useNameProposals, usePhotoProposals } = await import("../../App.jsx");
+const { useNameProposals, usePhotoProposals } = await import("../../screens/AiStudioView.jsx");
 const live = await import("../../utils/sharedLiveRead.js");
 
 // AI Studio mounts the name list once and the photo list twice (the view and

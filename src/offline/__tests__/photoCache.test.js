@@ -6,7 +6,7 @@ import {
   primePhotoCachePass, evictOldestUntil, clearPhotoCache, heldPhotoCount,
   readCachedPhotoUrl, fetchFullPhoto, photoCacheRequest, fullPhotoCacheRequest,
   isObjectNotFound, PHOTO_CACHE_BYTE_BUDGET, PHOTO_MISSING_RETRY_MS,
-  PHOTO_CACHE_INDEX_META_KEY,
+  PHOTO_CACHE_INDEX_META_KEY, PHOTO_CONCURRENCY, PHOTO_NO_ANSWER_WAIT_MS, _resetPhotoNoAnswerForTests,
 } from "../photoCache";
 
 // Node has a real URL.createObjectURL that insists on a real Blob. The blobs
@@ -134,6 +134,32 @@ describe("the thumbnail trickle", () => {
     expect(summary.failed).toBe(1);
     const index = await db.getMeta(PHOTO_CACHE_INDEX_META_KEY);
     expect(index?.p0).toBeUndefined();      // nothing suppressed
+  });
+
+  test("Storage refusing this page (a preview address) stops the pass after one batch, and it is left alone for a while", async () => {
+    const db = await freshMirrorDb();
+    const cache = fakeCache();
+    const all = products(40);
+    const refused = fakeStorage({}, { transportFail: new Set(all.map((p) => p.id)) });
+    const first = await pass({ db, storage: refused, cache, products: all });
+    expect(first.stopped).toBe("no-answer");
+    expect(refused.calls).toHaveLength(PHOTO_CONCURRENCY);
+    await pass({ db, storage: refused, cache, products: all, now: () => 1000 + PHOTO_NO_ANSWER_WAIT_MS - 1 });
+    expect(refused.calls).toHaveLength(PHOTO_CONCURRENCY);          // not asked again yet
+    const fine = fakeStorage(Object.fromEntries(all.map((p) => [p.id, 10])));
+    const later = await pass({ db, storage: fine, cache, products: all, now: () => 1000 + PHOTO_NO_ANSWER_WAIT_MS });
+    expect(later.cached).toBe(40);                                  // nothing was skipped or marked missing
+    _resetPhotoNoAnswerForTests();
+  });
+
+  test("one photo that failed among answers does not stop the pass", async () => {
+    const db = await freshMirrorDb();
+    const all = products(12);
+    const storage = fakeStorage(Object.fromEntries(all.map((p) => [p.id, 10])), { transportFail: new Set(["p0", "p7"]) });
+    const summary = await pass({ db, storage, cache: fakeCache(), products: all });
+    expect(summary.stopped).toBeNull();
+    expect(summary.cached).toBe(10);
+    expect(summary.failed).toBe(2);
   });
 
   test("a genuinely absent object IS marked missing, and re-checked later", async () => {

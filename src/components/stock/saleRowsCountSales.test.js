@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { soldPairEntries, computeRestockCounts } from "../../utils/insights";
@@ -93,7 +94,7 @@ describe("REPLAY — Mike's 23 Oct triple order at Hub 2", () => {
 });
 
 describe("the queue never counts readies again (source pin)", () => {
-  const app = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const app = appSource();
   it("App.jsx builds no sale row from insights 'ready' events", () => {
     expect(app).not.toMatch(/restockCountsFromLog\s*\(/);
   });

@@ -26,13 +26,16 @@
 // /products in memory) and totals are fetched per product, only for the rows on
 // screen — measured at ~1.2 KB a product, ~44 KB for a page of 25.
 
+import { useKept, keptValue, holdKept } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
+import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePathState } from "./useStock";
 import { DEFAULT_LOCATIONS, labelFor } from "./locations";
 import { Empty } from "./widgets";
 import { FONT, BG, BLUE_L, GRAY, BORDER, input, bGray, tabOn, tabOff } from "./ui";
 import { searchProducts } from "../../utils/productSearch";
-import { sortRows, visibleProducts, countedLocations } from "./networkTotalsCore";
+import { sortRows, visibleProducts, countedLocations, keepPlaces } from "./networkTotalsCore";
 import { loadTotals, cachedTotals, totalsFailed, totalsReadAt, forgetTotals } from "./networkTotalsStore";
 import { onlineUnits } from "../../utils/onlinePool";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
@@ -62,9 +65,10 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
     return countedLocations(Object.keys(map), map);
   }, [reg]);
 
-  const [query, setQuery] = useState("");
-  const [direction, setDirection] = useState("desc");
-  const [pageSize, setPageSize] = useState(PAGE);
+  const [query, setQuery] = useKept("NetworkTotals.query", "");
+  const [direction, setDirection] = useKept("NetworkTotals.direction", "desc");
+useOpenAtTop(direction);
+  const [pageSize, setPageSize] = useKept("NetworkTotals.pageSize", PAGE);
   const [tick, forceRender] = useState(0);
   // Bumped ONLY by Retry and Refresh. Deliberately separate from `tick`: `tick`
   // fires once per row that lands, and if the fetch effect depended on it, every
@@ -108,15 +112,39 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
       .finally(() => { if (mounted.current) { setLoading(false); forceRender(n => n + 1); } });
   }, [shown, locationIds, registryReady, reload]);
 
+  // THE LIST NEVER RE-SORTS UNDER THE FINGER (27 Dec 2026). "Most first" sorts what is loaded, so each new 25 used to
+  // land between and above the rows on screen. Away from the top the rows stand where they are and a new page comes in
+  // below them, sorted, once its own numbers are there; back at the top and at rest, the whole list is sorted again.
+  const box = useRef(null);
+  // Come back to far down (wayBack.js): the rows in the order he left them, or other products stood at his place.
+  const back = useRef(undefined);
+  if (back.current === undefined) back.current = keptValue("NetworkTotals.placed") || null;
+  const placed = useRef(null);
+  if (!placed.current) placed.current = back.current ? { ...back.current } : { key: "", ids: [], settled: false };
+  const [atTop, setAtTop] = useState(!back.current);
+  const topNow = useRef(atTop); topNow.current = atTop;
+  useEffect(() => holdKept("NetworkTotals.placed", { get current() { return topNow.current ? null : { ...placed.current }; } }), []);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.addEventListener || typeof document === "undefined") return undefined;
+    let rest = null;
+    const topOnView = () => !box.current?.getBoundingClientRect || box.current.getBoundingClientRect().top > 0;
+    const on = () => { clearTimeout(rest); if (!topOnView()) setAtTop(false); rest = setTimeout(() => setAtTop(topOnView()), 250); };
+    window.addEventListener("scroll", on, { passive: true, capture: true });
+    return () => { clearTimeout(rest); window.removeEventListener("scroll", on, { capture: true }); };
+  }, []);
+  const pageOf = useMemo(() => { const at = new Map(shown.map((p, i) => [p.id, Math.floor(i / PAGE)])); return (id) => at.get(id); }, [shown]);
   const rows = useMemo(
-    () => sortRows(shown.map(p => ({ id: p.id, name: p.name, product: p, totals: cachedTotals(p.id, locationIds), failed: totalsFailed(p.id, locationIds) })), direction),
+    () => keepPlaces(placed.current, `${query}|${direction}`, atTop, sortRows(shown.map(p => ({ id: p.id, name: p.name, product: p, totals: cachedTotals(p.id, locationIds), failed: totalsFailed(p.id, locationIds) })), direction), pageOf),
     // `tick` is the signal that the totals cache changed under us; shown and
     // direction alone cannot observe a Map mutation.
-    [shown, direction, locationIds, tick], // eslint-disable-line react-hooks/exhaustive-deps
+    [shown, direction, locationIds, tick, atTop], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const pool = query.trim() ? matches.length : catalogue.length;
   const more = pageSize < pool;
+  // How many pages may be on their way at once: one while he stands at the top, two while he scrolls. One after the other, a slow
+  // line kept him 3 s at the end of every 25 rows (27 Dec 2026).
+  const full = atTop ? loading || rows.length < shown.length : shown.length - rows.length >= 2 * PAGE;
   const retry = (productId) => { forgetTotals(productId, locationIds); setReload(n => n + 1); };
   const refresh = () => { forgetTotals(); setReload(n => n + 1); };
 
@@ -136,47 +164,48 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
   const sentinel = useRef(null);
   const hasObserver = typeof IntersectionObserver !== "undefined";
   useEffect(() => {
-    if (!hasObserver || !more || loading) return;
+    if (!hasObserver || !more || full) return;
     const node = sentinel.current;
     if (!node) return;
     const io = new IntersectionObserver(
       (entries) => { if (entries.some(e => e.isIntersecting)) setPageSize(n => n + PAGE); },
-      { rootMargin: "600px 0px" },
+      // Once he is on his way down, a page further ahead: on a slow line he stood 3.5 s at the end of every 25 (27 Dec 2026).
+      // Not at the top: opening the screen reads one page, as before.
+      { rootMargin: atTop ? "600px 0px" : "2200px 0px" },
     );
     io.observe(node);
     return () => io.disconnect();
-  }, [hasObserver, more, loading, pageSize, query]);
+  }, [hasObserver, more, full, atTop, pageSize, query]);
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+    <div className="b2" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
       <style>{`
         .ts-row{transition:border-color .15s,background .15s}
         .ts-row:hover{border-color:rgba(74,127,255,.4);background:rgba(74,127,255,.05)}
       `}</style>
 
-      <div style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div className="b2-dup" style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <button onClick={onExit} style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>← Exit</button>
         <div style={{ fontSize: 15, fontWeight: 700 }}>Total Stock</div>
         <div style={{ minWidth: 40 }} />
       </div>
 
-      <div style={{ maxWidth: 780, margin: "0 auto", padding: "4px 12px 40px" }}>
-        <div style={{ position: "relative", marginBottom: 8 }}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", opacity: .4 }}><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></svg>
-          <input value={query} onChange={e => { setQuery(e.target.value); setPageSize(PAGE); }} placeholder="Search a product…"
-                 style={{ ...input, width: "100%", boxSizing: "border-box", paddingLeft: 40, borderRadius: 13 }} />
+      <div style={{ maxWidth: 780, margin: "0 auto", padding: "6px 18px 40px" }}>
+        <div className="id-search b2-find">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></svg>
+          <input className="id-search__in" value={query} onChange={e => { setQuery(e.target.value); setPageSize(PAGE); }} placeholder="Search a product…" />
         </div>
 
         {/* The scope of the number, in one line. Not a panel, not a warning — but
             never absent: a total whose scope is invisible gets misread. */}
-        <div style={{ fontSize: 11, color: "rgba(233,238,255,.34)", marginBottom: 12, lineHeight: 1.5 }}>
+        <div className="sky-small" style={{ fontSize: 11, color: "rgba(233,238,255,.34)", marginBottom: 12, lineHeight: 1.5 }}>
           All sizes at {counted}. <span style={{ color: "rgba(233,238,255,.5)" }}>Online</span> is what the
           website may sell — the exact number sent to Shopify: the sizes the product lists, never In Transit.
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <button onClick={() => setDirection("desc")} style={direction === "desc" ? tabOn : tabOff}>Most first</button>
-          <button onClick={() => setDirection("asc")} style={direction === "asc" ? tabOn : tabOff}>Least first</button>
+          <button className="ts-sort" aria-pressed={direction === "desc"} onClick={() => setDirection("desc")} style={direction === "desc" ? tabOn : tabOff}>Most first</button>
+          <button className="ts-sort" aria-pressed={direction === "asc"} onClick={() => setDirection("asc")} style={direction === "asc" ? tabOn : tabOff}>Least first</button>
           <div style={{ flex: 1 }} />
           {/* When it was counted. Six characters, and the difference between a
               number he can act on and a number an hour old that looks current. */}
@@ -191,7 +220,7 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
         {rows.length === 0 ? (
           <Empty>{query.trim() ? "No products match." : "No products."}</Empty>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div ref={box} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {rows.map(r => <Row key={r.id} row={r} onRetry={retry} />)}
           </div>
         )}
@@ -233,7 +262,7 @@ function Row({ row, onRetry }) {
         {row.failed && total == null ? (
           <button onClick={() => onRetry(row.id)} style={{ ...bGray, padding: "6px 11px", fontSize: 11.5 }}>Retry</button>
         ) : (
-          <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums", color: total === 0 ? GRAY : "#fff" }}>
+          <div className="ts-n" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums", color: total === 0 ? GRAY : "#fff" }}>
             {total == null ? "·" : total}
           </div>
         )}

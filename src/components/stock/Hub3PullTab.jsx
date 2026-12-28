@@ -22,8 +22,10 @@
 // Hub3PullView is the screen itself, fed plain values (previewable, testable);
 // the default export wires it to the live reads and to hub3PullSend.
 
+import { useKept } from "../sky/wayBack.js";
+import DragSheet from "../sky/DragSheet.jsx";
 import React, { useMemo, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { usePathState, useStockCells } from "./useStock";
 import { FONT, BLUE, GREEN, RED, AMBER } from "./ui";
@@ -60,7 +62,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
   subTabs = HUB3_SUBTABS, dests = HUB3_SUBTABS, intro = HUB3_INTRO, countLabel = "Hub 3 count", fromLabel = "Hub 3", testId = "hub3-pull" }) {
   const [hidden, setHidden] = useState(() => new Set());
   const [tapped, setTapped] = useState(null);
-  const [openKey, setOpenKey] = useState(null);
+  const [openKey, setOpenKey] = useKept("Hub3PullView.openKey", null);
   const [choice, setChoice] = useState({});
   const [notes, setNotes] = useState([]);   // [{ text, tone }]
 
@@ -98,7 +100,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
 
   return (
     <div data-testid={testId} style={{ fontFamily: FONT, margin: "0 -13px" }}>
-      <div style={{ padding: "0 13px 10px", fontSize: 12, color: "rgba(255,255,255,.45)", lineHeight: 1.4 }}>
+      <div className="sky-small" style={{ padding: "0 13px 10px", fontSize: 12, color: "rgba(255,255,255,.45)", lineHeight: 1.4 }}>
         {intro}
       </div>
       {subTabs && <div role="tablist" style={{ display: "flex", gap: 6, padding: "0 13px 10px" }}>
@@ -113,13 +115,13 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
                 setTapped(next);
                 e.currentTarget.parentElement?.querySelector(`#hub3-sub-tab-${next}`)?.focus();
               }}
-              style={{ flex: 1, minWidth: 0, padding: "9px 6px", borderRadius: 999, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
+              style={{ flex: "0 0 auto", padding: "9px 14px", borderRadius: 999, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
                 display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
-                background: on ? "rgba(60,110,255,.16)" : "rgba(255,255,255,.03)",
+                background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
                 border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.08)",
                 color: on ? "#9DBCFF" : "rgba(255,255,255,.45)" }}>
               {DEST_LABEL[d]}
-              <span style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
+              <span className="id-count" style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
                 fontSize: 11, fontWeight: 800, background: counts[d] > 0 ? (on ? "#F59E0B" : "rgba(245,158,11,.85)") : "rgba(255,255,255,.08)", color: counts[d] > 0 ? "#000" : "rgba(255,255,255,.4)" }}>{counts[d]}</span>
             </button>
           );
@@ -134,7 +136,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
       {!settled && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>Loading…</div>}
       {settled && !cards.length && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>{sub ? `Nothing asked of ${fromLabel} for ${DEST_LABEL[sub]} right now.` : `Nothing asked of ${fromLabel} right now.`}</div>}
       {cards.map((card) => (
-        <div key={card.key} onClick={() => open(card)}
+        <div key={card.key} className="pull-row" onClick={() => open(card)}
           style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 13px", cursor: "pointer",
             background: "rgba(60,110,255,.05)", borderTop: "1px solid rgba(60,110,255,.15)", borderBottom: "1px solid rgba(60,110,255,.15)", marginBottom: 6 }}>
           {renderPhoto ? renderPhoto(card.productId, 40) : null}
@@ -151,8 +153,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
       </div>
 
       {openCard && (
-        <div onClick={close} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 1000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#0a0e18", width: "100%", maxWidth: 560, borderRadius: "16px 16px 0 0", padding: "16px 16px 22px", maxHeight: "85vh", overflowY: "auto", border: "1px solid rgba(255,255,255,.08)" }}>
+        <DragSheet zIndex={1000} onDim={close} style={{ background: "#0a0e18", width: "100%", maxWidth: 560, borderRadius: "16px 16px 0 0", padding: "16px 16px 22px", maxHeight: "85vh", overflowY: "auto", border: "1px solid rgba(255,255,255,.08)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
               {renderPhoto ? renderPhoto(openCard.productId, 52) : null}
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -174,7 +175,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
                   <div style={{ flex: 1, fontSize: 11, color: has < n ? AMBER : "rgba(255,255,255,.45)" }}>{countLabel}: {has}</div>
                   <button aria-label="fewer" onClick={() => setChoice((c) => stepChoice(c, l, -1))} disabled={n <= 0}
                     style={stepBtn(n <= 0)}>−</button>
-                  <div style={{ width: 54, textAlign: "center", fontWeight: 800, fontSize: rejected ? 12 : 18, color: rejected ? RED : GREEN }}>{rejected ? "Reject" : n}</div>
+                  <div style={{ width: 54, textAlign: "center", fontWeight: 800, fontSize: rejected ? 12 : 18, color: rejected ? RED : "var(--sky-ink-deep, #4ADE80)" }}>{rejected ? "Reject" : n}</div>
                   <button aria-label="more" onClick={() => setChoice((c) => stepChoice(c, l, +1, has))} disabled={n >= Math.min(l.qty, has)}
                     style={stepBtn(n >= Math.min(l.qty, has))}>+</button>
                   <button onClick={() => setChoice((c) => ({ ...c, [l.requestId]: rejected ? Math.max(0, Math.min(l.qty, has)) : 0 }))}
@@ -187,15 +188,13 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
             {(() => {
               const total = sendLines(openCard, choice).reduce((t, x) => t + x.send, 0);
               return (
-                <button onClick={() => send(openCard)}
-                  style={{ marginTop: 14, width: "100%", padding: "14px 0", borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: "pointer",
-                    background: total > 0 ? "rgba(74,222,128,.18)" : "rgba(248,113,113,.14)", border: `1px solid ${total > 0 ? "rgba(74,222,128,.5)" : "rgba(248,113,113,.4)"}`, color: total > 0 ? GREEN : RED }}>
+                <button className="id-btn id-btn--go id-main" data-reject={total > 0 ? undefined : ""} onClick={() => send(openCard)}
+                  style={{ display: "flex", margin: "16px auto 0", cursor: "pointer", ...(total > 0 ? null : { background: "rgba(248,113,113,.14)", color: RED }) }}>
                   {total > 0 ? `Send ${total} to ${DEST_LABEL[openCard.dest]}` : "Reject all"}
                 </button>
               );
             })()}
-          </div>
-        </div>
+        </DragSheet>
       )}
     </div>
   );

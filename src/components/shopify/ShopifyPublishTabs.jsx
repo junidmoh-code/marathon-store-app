@@ -8,6 +8,8 @@
 // The store's node is chosen by setPublishTarget() BEFORE the view renders, and
 // the view is KEYED by tab, so switching tabs remounts it with empty state —
 // one store's loaded nodes can never be shown or written under the other.
+import { go, useKept } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useEffect, useMemo, useState } from "react";
 import ShopifyPublishView from "./ShopifyPublishView";
 import { setPublishTarget, targetBusy } from "./publishTarget.js";
@@ -18,7 +20,8 @@ const TAB_KEY = "marathon_shopify_tab";
 const readTab = () => { try { return sessionStorage.getItem(TAB_KEY) === "concrete" ? "concrete" : "marathon"; } catch { return "marathon"; } };
 
 export default function ShopifyPublishTabs({ products = [], onExit }) {
-  const [tab, setTab] = useState(readTab);
+  const [tab, setTab] = useKept("ShopifyPublishTabs.tab", readTab);
+  useOpenAtTop(tab);
   const [busyNote, setBusyNote] = useState(null);
   const concreteProducts = useMemo(() => products.filter(isConcreteProduct), [products]);
   const marathonProducts = useMemo(() => products.filter((p) => !isConcreteProduct(p)), [products]);
@@ -31,21 +34,17 @@ export default function ShopifyPublishTabs({ products = [], onExit }) {
     if (targetBusy()) { setBusyNote("A publish is still running — wait for it to finish before switching store."); return; }
     setBusyNote(null);
     try { sessionStorage.setItem(TAB_KEY, t); } catch { /* storage off */ }
-    if (typeof window !== "undefined" && /^#shopify\//.test(window.location.hash || "")) window.location.hash = "";
+    if (typeof window !== "undefined" && /^#shopify\//.test(window.location.hash || "")) go({ hash: "" }, { replace: true });
     setTab(t);
   };
   const btn = (t, label, count) => (
-    <button key={t} type="button" onClick={() => choose(t)}
-      style={{ flex: 1, padding: "10px 8px", borderRadius: 10, fontWeight: 800, fontSize: 13, cursor: "pointer",
-               background: tab === t ? (t === "concrete" ? "#E5E5E5" : "#4A7FFF") : "rgba(255,255,255,.05)",
-               color: tab === t ? (t === "concrete" ? "#000" : "#fff") : "rgba(255,255,255,.6)",
-               border: "1px solid " + (tab === t ? "transparent" : "rgba(255,255,255,.1)") }}>
+    <button key={t} type="button" aria-pressed={tab === t} onClick={() => choose(t)}>
       {label}{count != null ? ` · ${count}` : ""}
     </button>
   );
   const tabs = (
     <div>
-      <div style={{ display: "flex", gap: 8, padding: "0 14px 10px" }}>
+      <div className="id-join" role="group" aria-label="Shop" style={{ margin: "2px 18px 10px" }}>
         {btn("marathon", "Marathon")}
         {btn("concrete", "Concrete", concreteProducts.length)}
       </div>

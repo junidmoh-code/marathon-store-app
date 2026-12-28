@@ -3,13 +3,14 @@
 // RefillQueue with dest passed in), with its own SNEAKERS / CLOTHING toggle.
 // App.jsx cannot be imported in isolation, so this pins the wiring; the split
 // itself is the footwear classifier (isFootwearLine), tested where it lives.
+import { appSource } from "./testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { sourceTabsFor } from "./utils/sectionRouting";
 import { SEED_REGISTRY } from "./utils/networkRegistry";
 import { REACTIVE_REFILL_HUBS } from "./components/stock/reactiveRefillHubs";
 
-const APP = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 const between = (a, b) => { const i = APP.indexOf(a); const j = APP.indexOf(b, i); return i > -1 && j > -1 ? APP.slice(i, j) : null; };
 
 describe("Source → Hub 3 refill screen", () => {

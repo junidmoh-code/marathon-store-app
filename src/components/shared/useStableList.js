@@ -64,14 +64,24 @@ export function pickAnchor(rows, rectOf, top = 0) {
   return null;
 }
 
+// The card to keep in its place. None at the very top: there the newest rows are what he should see (as New Arrivals).
+function anchorOf(box) {
+  const a = pickAnchor(box.rows, (k) => { const el = findRow(k); return el && typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null; }, visibleTop());
+  if (!a) return null;
+  const sc = scrollerOf(findRow(a.key));
+  const y = sc ? sc.scrollTop : typeof window !== "undefined" ? window.scrollY : undefined;
+  return y !== undefined && y < 50 ? null : a;
+}
+
 function makeBox(resetKey) {
   return { resetKey, st: createStable(), done: new Map(), anchor: null, items: [], getKey: defaultKey, rows: [], bump: null };
 }
 
 export function useStableList(items, { getKey = defaultKey, resetKey = null, ready = true } = {}) {
   const ref = useRef(null);
+  const held = useRef(null); // the card kept in its place when the list starts afresh (hold)
   const [, bump] = useReducer((n) => n + 1, 0);
-  if (!ref.current || ref.current.resetKey !== resetKey) ref.current = makeBox(resetKey);
+  if (!ref.current || ref.current.resetKey !== resetKey) { ref.current = makeBox(resetKey); ref.current.anchor = held.current; held.current = null; }
   const box = ref.current;
   if (!ready) box.st = createStable();          // still loading: nothing frozen yet
   const data = ready ? items || [] : [];
@@ -97,11 +107,13 @@ export function useStableList(items, { getKey = defaultKey, resetKey = null, rea
   // Bound to THIS box: a stale capture acts on its own (old) list only.
   const api = useMemo(() => ({
     showNew: () => {
-      box.anchor = pickAnchor(box.rows, (k) => { const el = findRow(k); return el && typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null; }, visibleTop());
+      box.anchor = anchorOf(box);
       mergeStable(box.st, box.items, box.getKey);
       box.done = new Map();
       if (ref.current === box) box.bump();
     },
+    /** Just before the list is started afresh (a new resetKey, the same list): the card he sees stays where it is. */
+    hold: () => { if (ref.current === box) held.current = anchorOf(box); },
     refresh: () => {
       resetStable(box.st, box.items, box.getKey);
       box.done = new Map();

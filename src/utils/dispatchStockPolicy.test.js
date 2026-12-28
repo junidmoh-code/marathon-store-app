@@ -1,5 +1,6 @@
 // A WEBSITE hub order can never deduct twice: Mark as Sent moves no stock for
 // it (clothing or footwear), so the POS Pack is its one deduction.
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +19,7 @@ describe("dispatchSkipsStock", () => {
 });
 
 describe("Mark as Sent consults it FIRST", () => {
-  const app = readFileSync(join(process.cwd(), "src", "App.jsx"), "utf8");
+  const app = appSource();
   const fn = app.match(/const recordDispatchTransfer = async \(order, sentSize\) => \{[\s\S]*?\n {2}\};/)?.[0] || "";
   it("before the footwear gate and before any applyMovement", () => {
     expect(fn).not.toBe("");

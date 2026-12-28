@@ -169,17 +169,17 @@ describe("zoom in the opened photo", () => {
   const touch = async (r, kind, touches, changed) => { await act(async () => { byId(r, "zoom-box").props[kind]({ touches, changedTouches: changed || touches }); }); };
   const k = (r) => Number(byId(r, "zoom-pic").props["data-k"]);
 
-  it("tapping a photo opens it full screen; X closes back to the same product and photo", async () => {
+  it("a photo shows on its own, full screen; X closes back to the same product and photo", async () => {
     const r = await mount(fakeApi());
-    await tap(r, "thumb-b");
+    await tap(r, "thumb-a");
     expect(has(r, "zoom")).toBe(false);
-    await tap(r, "viewer-strip");
+    await tap(r, "viewer-tap-0");
     expect(has(r, "zoom")).toBe(true);
     await tap(r, "zoom-close");
     expect(has(r, "zoom")).toBe(false);
-    expect(text(byId(r, "viewer-sub"))).toContain("2 of 3");
+    expect(text(byId(r, "viewer-sub"))).toContain("1 of 3");
     await swipe(r, -120);
-    expect(text(byId(r, "viewer-sub"))).toContain("3 of 3");
+    expect(text(byId(r, "viewer-sub"))).toContain("2 of 3");
   });
 
   it("with Original | Generated, each side opens on its own photo", async () => {
@@ -193,9 +193,9 @@ describe("zoom in the opened photo", () => {
     expect(has(r, "viewer-approve")).toBe(true);
   });
 
-  it("double-tap zooms in and out; a pinch goes up to 4x and no further", async () => {
+  it("on its own: double-tap zooms in and out; a pinch goes up to 4x and no further", async () => {
     const r = await mount(fakeApi());
-    await tap(r, "thumb-b"); await tap(r, "viewer-strip");
+    await tap(r, "thumb-a"); await tap(r, "viewer-tap-0");
     for (let n = 0; n < 2; n++) { await touch(r, "onTouchStart", [T(100, 100)]); await touch(r, "onTouchEnd", [], [T(100, 100)]); }
     expect(k(r)).toBe(2.5);
     for (let n = 0; n < 2; n++) { await touch(r, "onTouchStart", [T(100, 100)]); await touch(r, "onTouchEnd", [], [T(100, 100)]); }

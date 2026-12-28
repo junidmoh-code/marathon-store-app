@@ -160,3 +160,25 @@ export function visibleProducts(products, matches, query, pageSize) {
   const source = q ? (matches || []) : (products || []);
   return source.slice(0, Math.max(0, pageSize));
 }
+
+/**
+ * The rows to draw. At the top, for another search or direction, or while the first numbers are still landing: `sorted` as
+ * it is. Otherwise every row keeps its place, and new ones follow below, a page at a time (`pageOf`: id → its page), each
+ * page sorted, as soon as all of ITS rows have their number (or failed). Waiting for every page at once, the list stood still
+ * at its end for 3.6 s while the next pages were already being asked for (27 Dec 2026).
+ * `placed` ({ key, ids, settled }) is the caller's memory of the last drawing.
+ */
+export function keepPlaces(placed, key, atTop, sorted, pageOf = () => 0) {
+  const waiting = (r) => r.totals == null && !r.failed;
+  let out = sorted;
+  if (!atTop && placed.key === key && placed.settled) {
+    const by = new Map(sorted.map((r) => [r.id, r])), had = new Set(placed.ids);
+    const fresh = sorted.filter((r) => !had.has(r.id));
+    const pages = new Map();
+    for (const r of fresh) { const p = pageOf(r.id); if (!pages.has(p)) pages.set(p, []); pages.get(p).push(r); }
+    out = placed.ids.map((id) => by.get(id)).filter(Boolean);
+    for (const p of [...pages.keys()].sort((a, b) => a - b)) { if (pages.get(p).some(waiting)) break; out.push(...pages.get(p)); }
+  } else placed.settled = sorted.length > 0 && !sorted.some(waiting);
+  placed.key = key; placed.ids = out.map((r) => r.id);
+  return out;
+}

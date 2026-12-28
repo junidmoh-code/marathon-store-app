@@ -33,6 +33,7 @@
 // while §2 "a real sneaker dispatch … exactly as today" must stay GREEN under
 // both the old and the new gate — that is the no-regression half.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect as expectVi, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { stockCellPath } from "../../utils/sizeKey";
@@ -310,7 +311,7 @@ describe("dispatch through the real applyMovement", () => {
 // file that has no seam to import directly.
 
 describe("App.jsx dispatch call site", () => {
-  const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const APP = appSource();
 
   it("imports the gate", () => {
     expectVi(APP).toMatch(/import \{ dispatchAllowsNegative \} from "\.\/utils\/dispatchNegativeGate"/);

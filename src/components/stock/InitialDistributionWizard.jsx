@@ -35,6 +35,7 @@
 // blocked until the operator trims; the shortage decision is theirs, not
 // the system's. Hubs are offered but never pre-selected.
 // ============================================================================
+import { SheetBack } from "../sky/innerBack.js";
 import { useEffect, useMemo, useState } from "react";
 import { ref, onValue, push, child } from "firebase/database";
 import { database } from "../../firebase";
@@ -226,11 +227,11 @@ export default function InitialDistributionWizard({ product, onClose }) {
   const retryLines = result ? result.failed.filter((f) => f.qty > 0).map(({ dest, size, qty }) => ({ dest, size, qty })) : [];
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,.72)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
-         onClick={() => !busy && onClose()}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+         onClick={() => !busy && onClose()}><SheetBack onClose={onClose} can={!busy} />
       {/* Centered card (owner: middle of the screen, not a bottom sheet). */}
       <div onClick={(e) => e.stopPropagation()}
-           style={{ ...GLASS_SOLID, width: "100%", maxWidth: 560, borderRadius: 20, border: "1px solid rgba(74,127,255,.35)", boxShadow: "0 0 60px -12px rgba(60,110,255,.35), 0 30px 80px -20px rgba(0,0,0,.85)", padding: "18px 18px 16px", maxHeight: "86vh", overflowY: "auto" }}>
+           style={{ ...GLASS_SOLID, width: "100%", maxWidth: 560, borderRadius: 20, border: "1px solid rgba(74,127,255,.35)", boxShadow: "0 0 24px -6px rgba(60,110,255,.35), 0 12px 24px -6px rgba(0,0,0,.85)", padding: "18px 18px 16px", maxHeight: "86vh", overflowY: "auto" }}>
 
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>

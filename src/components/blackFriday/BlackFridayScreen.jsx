@@ -21,12 +21,22 @@
 // photo it has (the app photo is always kept) and pick the one it posts with.
 // A product with no stock price (R0) shows "No price, set price first" instead
 // of Approve, and an approved one with no price is held back from posting.
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { SheetBack, useInnerBack } from "../sky/innerBack.js";
+import DragSheet from "../sky/DragSheet.jsx";
+import PhotoPair, { ViewImg, ZOOM_MAX, ZOOM_DOUBLE, DOUBLE_TAP_MS, TAP_PX, clampZoom, zoomAbout } from "./PhotoPair.jsx";
+import { shownName } from "./shownName.js";
+import "../../styles/new-arrivals.css";
+import { reloadedOn, toTop } from "../sky/openAtTop.js";
+import { keptValue, holdKept, placeMyself, useKept } from "../sky/wayBack.js";
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
-import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
+import { standIn, SHAPES } from "./standIn";
+import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor, offAnchor, stepsTo } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
 import { receiveText } from "../newArrivals/newArrivalsView";
-import { stableView, freeze, barText, settledLabel } from "./stableRows";
+import { stableView, freeze, barText, settledLabel, rowShape } from "./stableRows";
+import { useStillRows, heightLearner, pageMoves, goTo, handCame, settleNow } from "../shared/stillRows";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { totalText, createTotalsStore } from "./stockTotal";
 import { useStageAsk } from "../shared/StageAsk";
 import { usePullToRefresh } from "../shared/usePullToRefresh";
@@ -36,11 +46,10 @@ import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue 
 
 // THE CARD STAYS ALIVE ON JUNID'S IPHONE (21 Nov 2026). iOS throws away a background tab that holds too much
 // memory, and the card held 1,400+ rows with full-size photos. Now: only the rows on screen are drawn
-// (EST_ROW until measured, OVERSCAN above and below), the list shows 360 px thumbnails (api.thumb), the full
+// (EST_ROW until measured; shared/stillRows.js), the list shows 360 px thumbnails (api.thumb), the full
 // photo loads only in the viewer, the card is never reloaded onto a new deploy while open (a banner instead),
 // and its place — tab, row, Select mode, ticks, open photo or popup — is saved on the device and put back.
-const EST_ROW = 150;
-const OVERSCAN = 1000;
+const EST_ROW = 215;         // a card of today; the real heights are learned from the first ones drawn
 const FIRST_ROWS = 30;        // drawn before anything can be measured (and in tests)
 const QUIET_AFTER_HIDDEN_MS = 10 * 60 * 1000; // back after this long: the list is refreshed quietly, in place
 const TAP_REFRESH_MS = 4000;  // after taps: one quiet refresh of totals, this long after the last tap
@@ -66,9 +75,10 @@ export const LIVE_CHECK_MS = 30 * 1000;
 export const IDLE_MS = 10 * 1000;
 const FRESH_LIST_MS = 10 * 60 * 1000; // ↻: the server's ready list is used as it is when no older than this
 export const ERROR_RETRY_MS = 5 * 1000; // a list that could not be loaded is asked for again by itself
-const MORE_AHEAD_PX = 1500;  // the next rows are fetched when the end of the loaded ones is this close
+const MORE_AHEAD_PX = 12_000; // the next rows are fetched when the end of the loaded ones is this close (a few hard flicks)
+const MORE_PAGES = 8;        // pages (25 rows each) asked for at a time (the most the server gives)
+const WHOLE_TAB = 600;       // a tab of up to this many is read to its end at once: scrolling never waits for it
 const SOON_TRIES = 6;        // after a tap: re-check the server's list this many times while it is still being rebuilt
-const rand = (n) => `R${(Number(n) || 0).toFixed(2)}`;
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
 
 /** Approved or Posted: an approved product (Posted = approved and already posted by the brain). Pure. */
@@ -160,7 +170,6 @@ export function viewerApproveKind(r, g, { review = false } = {}) {
   return "gen";
 }
 
-const SWIPE_PX = 50;
 const AHEAD = 6;             // the next products' photos are downloaded before he gets to them
 
 /** The photos of one product's opened view: its generated one (when it has one) and the original. Pure. */
@@ -172,39 +181,8 @@ export function viewPhotos(r) {
 /** The generated photos among rows (with the originals shown beside them), for the background download. Pure. */
 export const generatedPhotos = (rows) => (rows || []).filter((r) => r && ((r.use === "generated" && r.shown) || r.generatedUrl)).flatMap(viewPhotos);
 
-/**
- * One photo of the opened view: from the phone when it is there; else the small one it already has (the list's)
- * while the 1280 px copy arrives; the photo itself only when no copy can be had.
- */
-function ViewImg({ url, photos, thumb, alt, style }) {
-  const [got, setGot] = useState(() => ({ url, src: photos ? photos.peek(url) : url }));
-  useEffect(() => {
-    if (!photos) return undefined;
-    let live = true;
-    photos.get(url).then((src) => { if (live) setGot({ url, src }); }, () => { if (live) setGot({ url, src: url }); });
-    return () => { live = false; };
-  }, [url, photos]);
-  const ready = !photos ? url : got.url === url && got.src ? got.src : photos.peek(url);
-  return <img src={ready || (thumb ? thumb(url) : url)} alt={alt} draggable={false} decoding="async" style={style}
-    onError={(e) => { if (e.currentTarget.src !== url) e.currentTarget.src = url; }} />;
-}
-// ── ZOOM (Junid, 11 Dec 2026): tap a photo in the opened view → full screen; pinch up to 4x, drag to pan, double-tap
-// toggles, ✕ closes back to the same product. Pure maths here; the view below only feeds it touches.
-export const ZOOM_MAX = 4;
-export const ZOOM_DOUBLE = 2.5;
-const DOUBLE_TAP_MS = 320, TAP_PX = 10;
-/** Keep the picture covering the screen: pan limited to what the zoom makes bigger than the box. Pure. */
-export function clampZoom(z, w, h) {
-  const k = Math.min(ZOOM_MAX, Math.max(1, z.k));
-  const mx = (w * (k - 1)) / 2, my = (h * (k - 1)) / 2;
-  return { k, x: k === 1 ? 0 : Math.min(mx, Math.max(-mx, z.x)), y: k === 1 ? 0 : Math.min(my, Math.max(-my, z.y)) };
-}
-/** Zoom to k keeping the point (px, py), measured from the box centre, where it is. Pure. */
-export function zoomAbout(z, k, px, py, w, h) {
-  const nk = Math.min(ZOOM_MAX, Math.max(1, k));
-  const r = nk / z.k;
-  return clampZoom({ k: nk, x: px - (px - z.x) * r, y: py - (py - z.y) * r }, w, h);
-}
+// ── ZOOM (Junid, 11 Dec 2026): the maths and the photo itself live in PhotoPair.jsx; ZoomView shows one photo on its own.
+export { ZOOM_MAX, ZOOM_DOUBLE, clampZoom, zoomAbout };
 function ZoomView({ url, alt, photos, thumb, onClose }) {
   const [z, setZ] = useState({ k: 1, x: 0, y: 0 });
   const box = useRef(null);
@@ -245,23 +223,23 @@ function ZoomView({ url, alt, photos, thumb, onClose }) {
     else if (left === 0) { g.current = { mode: null }; setZ((cur) => (cur.k <= 1.02 ? { k: 1, x: 0, y: 0 } : cur)); }
   };
   return (
-    <div data-testid="zoom" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, background: "#000", zIndex: 70, display: "flex", flexDirection: "column", overscrollBehavior: "contain", ...NO_CALLOUT }}>
+    <div data-testid="zoom" onClick={(e) => e.stopPropagation()} className="npv" style={{ position: "fixed", inset: 0, zIndex: 70, display: "flex", flexDirection: "column", overscrollBehavior: "contain", ...NO_CALLOUT }}><SheetBack onClose={onClose} />
       <div style={{ display: "flex", justifyContent: "flex-end", padding: "calc(10px + env(safe-area-inset-top)) 12px 8px" }}>
-        <button data-testid="zoom-close" onClick={onClose} style={{ ...bGray, minHeight: 44, minWidth: 44, padding: "0 14px" }} aria-label="Close zoom">✕</button>
+        <button data-testid="zoom-close" className="npv-x" onClick={onClose} aria-label="Close zoom">✕</button>
       </div>
       <div ref={box} data-testid="zoom-box" onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd} onDragStart={(e) => e.preventDefault()}
         style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", touchAction: "none", padding: "0 8px calc(8px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
         <div data-testid="zoom-pic" data-k={z.k.toFixed(2)} style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.k})`, transformOrigin: "center", maxWidth: "100%", maxHeight: "100%", display: "flex", willChange: "transform" }}>
-          <ViewImg url={url} photos={photos} thumb={thumb} alt={alt} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", pointerEvents: "none", WebkitUserDrag: "none", ...NO_CALLOUT }} />
+          <ViewImg full url={url} photos={photos} thumb={thumb} alt={alt} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", pointerEvents: "none", WebkitUserDrag: "none", ...NO_CALLOUT }} />
         </div>
       </div>
     </div>
   );
 }
 /**
- * The opened photo: the photo on screen beside the original (alone when there is no other), with Approve,
- * Regenerate and Next. Swipe = next / previous PRODUCT (Junid, 10 Dec 2026); ‹ › = this product's other photos.
- * Nothing here scrolls or drags: the photo opens where it is and stays there.
+ * The opened photo, a screen of its own (Junid, 25 Dec 2026): the original and the photo on screen side by side (one
+ * alone when there is no other), one zoom for both, then Regenerate, Approve and the products either side. Swipe = next /
+ * previous PRODUCT at normal size; ‹ › = this product's other photos.
  */
 export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = null, onPrev = null, onApprove = null, onRegenerate = null, review = false, startId = null, position = "", message = null, photos = null, thumb = null }) {
   const items = r.gallery && r.gallery.length ? r.gallery : (r.shown ? [{ id: "app", url: r.shown, label: "Photo" }] : []);
@@ -298,60 +276,35 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
   const a = rowActions(r);
   const canRegen = !!onRegenerate && (a.generate || a.regenerate || (review && r.tab === "approved"));
   const showUse = !!(use && use.label);
-  const touch = useRef(null);
-  const onTouchStart = (e) => { const t = e.touches && e.touches[0]; touch.current = t && e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; };
-  const onTouchEnd = (e) => {
-    const from = touch.current; touch.current = null;
-    const t = e.changedTouches && e.changedTouches[0];
-    if (!from || !t) return;
-    const dx = t.clientX - from.x, dy = t.clientY - from.y;
-    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy)) return;
-    const f = dx < 0 ? onNext : onPrev;
-    if (f) f();
-  };
-  const img = { objectFit: "contain", pointerEvents: "none", WebkitUserDrag: "none", ...NO_CALLOUT };
+  const panes = !g ? [] : original && g.id !== "app" ? [{ url: original.url, label: "Original" }, { url: g.url, label: g.label || "AI" }] : [{ url: g.url, label: g.label || "Photo" }];
   return (
-    <div data-testid="viewer" onClick={onClose} style={{ position: "fixed", inset: 0, background: "#000", zIndex: 60, display: "flex", flexDirection: "column", overscrollBehavior: "contain" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 8, padding: "calc(10px + env(safe-area-inset-top)) 12px 8px" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
-          <div data-testid="viewer-sub" style={{ fontSize: 11, color: GRAY }}>{price(r.price)}{position ? ` · ${position}` : ""}{r.queued || r.generating ? " · new photo being made" : ""}</div>
+    <div data-testid="viewer" className="npv" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, zIndex: 60, display: "flex", flexDirection: "column", overscrollBehavior: "contain" }}><SheetBack onClose={onClose} />
+      <div className="npv-head">
+        <div className="npv-line">
+          <b>{r.name}</b>
+          <span data-testid="viewer-sub"><b className="sky-money">{price(r.price)}</b>{position ? ` · ${position}` : ""}{r.queued || r.generating ? " · new photo being made" : ""}</span>
         </div>
-        <button data-testid="viewer-close" onClick={onClose} style={{ ...bGray, minHeight: 36, padding: "0 12px" }} aria-label="Close">✕</button>
+        <button data-testid="viewer-close" className="npv-x" onClick={onClose} aria-label="Close">✕</button>
       </div>
-      <div data-testid="viewer-strip" onClick={(e) => { e.stopPropagation(); if (!(original && g && g.id !== "app") && g) setZoom({ url: g.url, alt: g.label }); }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onDragStart={(e) => e.preventDefault()}
-        style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 8, boxSizing: "border-box", overflow: "hidden", touchAction: "none", ...NO_CALLOUT }}>
-        {g && (original && g.id !== "app"
-          // ORIGINAL | GENERATED side by side (Junid, 6 Dec 2026): every other photo is shown beside the original.
-          ? <div data-testid="viewer-compare" style={{ display: "flex", gap: 6, width: "100%", height: "100%" }}>
-              {[{ u: original.url, t: "Original" }, { u: g.url, t: g.label || "Generated" }].map((c, n) => (
-                <div key={`${n}-${c.u}`} data-testid={`viewer-tap-${n}`} onClick={(e) => { e.stopPropagation(); setZoom({ url: c.u, alt: c.t }); }} style={{ flex: "1 1 50%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
-                  <div data-testid={n === 0 ? "compare-original" : "compare-generated"} style={{ fontSize: 11, color: "#fff", opacity: 0.8 }}>{c.t}</div>
-                  <ViewImg key={c.u} url={c.u} photos={photos} thumb={thumb} alt={c.t} style={{ maxWidth: "100%", maxHeight: "calc(100% - 20px)", ...img }} />
-                </div>
-              ))}
-            </div>
-          // key = the address: a new photo never keeps the old one on screen while it loads.
-          : <ViewImg key={g.url} url={g.url} photos={photos} thumb={thumb} alt={g.label} style={{ maxWidth: "100%", maxHeight: "100%", ...img }} />)}
-      </div>
-      <div onClick={(e) => e.stopPropagation()} style={{ padding: "8px 12px calc(12px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 8, touchAction: "manipulation" }}>
-        {message && <div data-testid="viewer-message" style={{ fontSize: 12, color: AMBER, textAlign: "center", maxHeight: 48, overflowY: "auto" }}>{message}</div>}
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <button data-testid="viewer-prev" disabled={i === 0} onClick={() => go(i - 1)} style={{ ...bGray, minHeight: 40, padding: "0 14px" }} aria-label="Previous photo">‹</button>
-          <div data-testid="viewer-label" style={{ flex: 1, textAlign: "center", fontSize: 13 }}>
+      <PhotoPair items={panes} photos={photos} thumb={thumb} onOpen={(c) => setZoom({ url: c.url, alt: c.label })} onSwipe={(n) => { const f = n > 0 ? onNext : onPrev; if (f) f(); }} />
+      <div className="npv-foot">
+        {message && <div data-testid="viewer-message" className="npv-note">{message}</div>}
+        {(items.length > 1 || showUse || (g && g.pageUrl)) && <div className="npv-photos">
+          <button data-testid="viewer-prev" className="npv-b npv-b--i" disabled={i === 0} onClick={() => go(i - 1)} aria-label="Previous photo">‹</button>
+          <div data-testid="viewer-label">
             {g ? g.label : ""} · {i + 1}/{items.length}{g && g.id === showing ? " · showing" : ""}
-            {g && g.pageUrl && <div style={{ fontSize: 11, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.pageUrl}</div>}
+            {g && g.pageUrl && <div className="npv-url">{g.pageUrl}</div>}
           </div>
-          <button data-testid="viewer-next" disabled={i >= items.length - 1} onClick={() => go(i + 1)} style={{ ...bGray, minHeight: 40, padding: "0 14px" }} aria-label="Next photo">›</button>
-        </div>
-        {showUse && <button data-testid="viewer-use" disabled={busy} onClick={() => onUse(r, g, use.kind)} style={{ ...(onApprove ? bGray : bGreen), minHeight: onApprove ? 40 : 48, fontSize: onApprove ? 13 : 15 }}>{use.label}</button>}
-        {onApprove && r.noPrice && <div style={{ fontSize: 12, color: AMBER, textAlign: "center" }}>No price, set price first</div>}
-        {(onApprove || onNext) && <div style={{ display: "flex", gap: 8 }}>
-          {onPrev && <button data-testid="viewer-back-product" onClick={onPrev} style={{ ...bGray, minHeight: 52, padding: "0 14px" }} aria-label="Previous product">‹</button>}
-          {canRegen && <button data-testid="viewer-regenerate" disabled={busy || !!r.generating} onClick={() => onRegenerate(r)} style={{ ...bBlue, flex: 1, minHeight: 52, fontSize: 15 }}>{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}</button>}
-          {kind ? <button data-testid="viewer-approve" disabled={busy || !!r.generating} onClick={() => onApprove(r, g, kind)} style={{ ...bGreen, flex: 1, minHeight: 52, fontSize: 15 }}>Approve</button>
-            : isApprovedRow(r) ? <div data-testid="viewer-approved" style={{ flex: 1, alignSelf: "center", textAlign: "center", color: GREEN, fontWeight: 800 }}>Approved ✓</div> : null}
-          <button data-testid="viewer-next-product" disabled={!onNext} onClick={() => onNext && onNext()} style={{ ...bGray, minHeight: 52, padding: "0 16px", fontSize: 15, fontWeight: 700 }}>Next ›</button>
+          <button data-testid="viewer-next" className="npv-b npv-b--i" disabled={i >= items.length - 1} onClick={() => go(i + 1)} aria-label="Next photo">›</button>
+          {showUse && <button data-testid="viewer-use" className={onApprove ? "npv-b" : "npv-b npv-b--main"} disabled={busy} onClick={() => onUse(r, g, use.kind)}>{use.label}</button>}
+        </div>}
+        {onApprove && r.noPrice && <div className="npv-note">No price, set price first</div>}
+        {(onApprove || onNext) && <div className="npv-acts">
+          <button data-testid="viewer-back-product" className="npv-b npv-b--i" disabled={!onPrev} onClick={() => onPrev && onPrev()} aria-label="Previous product">‹</button>
+          {canRegen && <button data-testid="viewer-regenerate" className="npv-b npv-b--w" disabled={busy || !!r.generating} onClick={() => onRegenerate(r)}>{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}</button>}
+          {kind ? <button data-testid="viewer-approve" className="npv-b npv-b--w npv-b--main" disabled={busy || !!r.generating} onClick={() => onApprove(r, g, kind)}>Approve</button>
+            : isApprovedRow(r) ? <div data-testid="viewer-approved" className="npv-done">Approved ✓</div> : null}
+          <button data-testid="viewer-next-product" className="npv-b npv-b--i" disabled={!onNext} onClick={() => onNext && onNext()} aria-label="Next product">›</button>
         </div>}
       </div>
       {zoom && <ZoomView key={zoom.url} url={zoom.url} alt={zoom.alt} photos={photos} thumb={thumb} onClose={() => setZoom(null)} />}
@@ -363,21 +316,20 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
 export function FindOnline({ r, state, onPick, onClose }) {
   const { loading, error, result, picking } = state || {};
   return (
-    <div data-testid="find" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 560, maxHeight: "88vh", overflowY: "auto", padding: 14, borderRadius: "16px 16px 0 0", paddingBottom: "max(14px, env(safe-area-inset-bottom))" }}>
+    <DragSheet onDim={onClose} outer={{ "data-testid": "find" }} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 560, maxHeight: "88vh", overflowY: "auto", padding: 14, borderRadius: "16px 16px 0 0" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <div style={{ flex: 1, fontSize: 14, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Find online · {r.name}</div>
           <button data-testid="find-close" onClick={onClose} style={{ ...bGray, minHeight: 36, padding: "0 12px" }} aria-label="Close">✕</button>
         </div>
         {loading && <div data-testid="find-loading" style={{ color: GRAY, fontSize: 13, padding: "24px 0", textAlign: "center" }}>Searching the web for this exact product… (about 20 seconds)</div>}
-        {error && <div data-testid="find-error" style={{ color: RED, fontSize: 13 }}>{error}</div>}
+        {error && <div data-testid="find-error" style={{ color: RED, fontSize: 13 }}>{shownName(error)}</div>}
         {result && <div style={{ fontSize: 11, color: GRAY, marginBottom: 8 }}>Searched: {result.query}. Tap the photo to use — nothing is used until you tap one.</div>}
         {result && !result.candidates.length && <div data-testid="find-none" style={{ color: AMBER, fontSize: 13 }}>No photos of this product were found online. Try Replace photo instead.</div>}
         {result && result.candidates.length > 0 && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             {result.candidates.map((c, k) => (
               <button key={c.imageUrl} data-testid={`cand-${k}`} disabled={!!picking} onClick={() => onPick(r, c)} style={{ background: "#0b0d12", border: `2px solid ${picking === c.imageUrl ? BLUE_L : "rgba(255,255,255,.08)"}`, borderRadius: 10, padding: 0, overflow: "hidden", color: "#fff", textAlign: "left", cursor: "pointer" }}>
-                <div style={{ aspectRatio: "1 / 1", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ aspectRatio: "1 / 1", background: "var(--sky-img-bg, #fff)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <img src={c.thumb || c.imageUrl} alt={`From ${c.site}`} referrerPolicy="no-referrer" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
                 </div>
                 <div style={{ padding: "4px 6px", fontSize: 11 }}>
@@ -390,8 +342,7 @@ export function FindOnline({ r, state, onPick, onClose }) {
         )}
         {/* Google requires its search suggestions to be shown with results grounded on Google Search. */}
         {result && result.entryPoint && <iframe title="Google Search suggestions" data-testid="find-google" sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={result.entryPoint} style={{ width: "100%", height: 64, border: "none", marginTop: 10, background: "transparent" }} />}
-      </div>
-    </div>
+    </DragSheet>
   );
 }
 
@@ -444,7 +395,7 @@ const NO_CALLOUT = { WebkitTouchCallout: "none", WebkitUserSelect: "none", userS
 // FIXED HEIGHTS (Junid, 6 Dec 2026): the buttons sit in two strips of one fixed height each — the main actions,
 // then the photo tools — that never wrap: what does not fit scrolls sideways. Nothing that arrives late (the Find
 // box offer, a new button after a photo lands) can make a row taller, and Select mode keeps the same room.
-export const STRIP_H = 30;
+export const STRIP_H = 40;
 const STRIP = { display: "flex", flexWrap: "nowrap", gap: 4, height: STRIP_H, alignItems: "center", overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" };
 /** Does this tab's row have the photo-tools strip? (Decided by the tab alone, so it never appears late.) Pure. */
 export const hasToolStrip = (tab) => tab !== "approved";
@@ -456,13 +407,13 @@ function useTotal(store, pid) {
   return store ? store.get(pid) : undefined;
 }
 
-function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
+const Row = memo(function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
   // Only THIS product waits for its own tap (Junid, 10 Dec 2026: buttons went dead while any request was in flight).
   const busy = allBusy || !!(on.pending && on.pending.has(r.pid));
   const gen = working || (r.queued ? "Queued…" : null);
   const a = rowActions(r);
   const web = webLabel(r);
-  const sm = { ...bGray, padding: "4px 8px", fontSize: 11, minHeight: 28, flex: "0 0 auto", whiteSpace: "nowrap" };
+  const sm = { ...bGray, padding: "4px 8px", fontSize: 12.5, minHeight: 38, flex: "0 0 auto", whiteSpace: "nowrap" };
   const lp = useLongPress(() => on.longPress(r));
   const { wasLong, ...press } = lp;
   const total = useTotal(on.totals, r.pid);
@@ -473,16 +424,18 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
   const tools = hasToolStrip(r.tab);
   const stripsH = STRIP_H * (tools ? 2 : 1) + (tools ? 4 : 0);
   const btn = (base) => ({ ...base, flex: "0 0 auto", whiteSpace: "nowrap" });
+  // Three or more things in the row of actions (Find box is one, Upload box two: its button and its file field): the row takes the card's whole width.
+  const many = !still && [a.approve, a.noPrice, a.backToReview, a.repost, a.remove, a.reject, a.useCurrent, a.useAi].filter(Boolean).length + (!tools && on.boxApi && hasBoxTools(r) ? 3 : 0) >= 3 ? "" : undefined;
   return (
-    <div data-testid={`row-${r.pid}`} data-row-pid={r.pid} data-settled={done ? "1" : undefined} {...(still ? {} : press)} onClick={() => { if (selectMode && !still && !wasLong()) on.toggle(r); }}
-      style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,.06)", ...NO_CALLOUT, ...(selectMode && !still ? { cursor: "pointer", background: selected ? "rgba(74,127,255,.18)" : "transparent" } : {}) }}>
+    <div data-testid={`row-${r.pid}`} data-row-pid={r.pid} data-many={many} className="nar-card" data-settled={done ? "1" : undefined} {...(still ? {} : press)} onClick={() => { if (selectMode && !still && !wasLong()) on.toggle(r); }}
+      style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,.06)", ...NO_CALLOUT, ...(selectMode && !still ? { cursor: "pointer", background: selected ? "var(--nar-ticked, var(--sky-fill))" : "transparent" } : {}) }}>
       {selectMode && <div data-testid={`sel-${r.pid}`} aria-checked={!!selected} role="checkbox" style={{ flex: "0 0 22px", alignSelf: "center", width: 22, height: 22, borderRadius: 6, border: `2px solid ${selected ? BLUE_L : GRAY}`, background: selected ? BLUE_L : "transparent", color: "#000", textAlign: "center", lineHeight: "18px", fontWeight: 800, visibility: still ? "hidden" : "visible" }}>{selected ? "✓" : ""}</div>}
-      <button type="button" data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still} onClick={(e) => { if (selectMode || still) return; e.stopPropagation(); on.gallery(r); }}
+      <button type="button" data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} className="nar-ph" disabled={!!still} onClick={(e) => { if (selectMode || still) return; e.stopPropagation(); on.gallery(r); }}
         style={{ position: "relative", width: 72, height: 96, flex: "0 0 72px", borderRadius: 8, overflow: "hidden", background: "#0b0d12", border: "none", padding: 0, cursor: selectMode ? "inherit" : "pointer", pointerEvents: selectMode || still ? "none" : "auto", opacity: still ? 0.4 : 1, ...NO_CALLOUT }}>
         {r.shown && <img src={on.thumb ? on.thumb(r.shown) : r.shown} alt={r.name} loading="lazy" decoding="async" width={72} height={96} draggable={false} onContextMenu={(e) => e.preventDefault()}
           // No thumbnail (yet): the photo itself.
           onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }}
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", pointerEvents: "none", ...NO_CALLOUT }} />}
+          style={{ width: "100%", height: "100%", objectFit: "contain", display: "block", pointerEvents: "none", ...NO_CALLOUT }} />}
         {r.use === "generated" && <span data-testid={`badge-${r.pid}`} style={{ position: "absolute", top: 3, right: 3, background: SOURCE_BADGE[r.shownFrom] ? AMBER : BLUE_L, color: "#000", borderRadius: 5, padding: "0 4px", fontSize: 9, fontWeight: 700 }}>{SOURCE_BADGE[r.shownFrom] || "AI"}</span>}
         {/* The house style the shown AI photo was made in (Junid, 30 Nov 2026). */}
         {r.houseStyle && r.use === "generated" && <span data-testid={`house-${r.pid}`} style={{ position: "absolute", bottom: 3, right: 3, background: r.houseStyle === "concrete" ? "#E5E5E5" : BLUE_L, color: "#000", borderRadius: 5, padding: "0 4px", fontSize: 9, fontWeight: 700 }}>{LOOK_LABEL[r.houseStyle] || r.houseStyle}</span>}
@@ -491,16 +444,16 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
         {gen && !still && <div data-testid={`gen-${r.pid}`} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: 4, fontSize: 10, textAlign: "center" }}>{gen}</div>}
       </button>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ opacity: still ? 0.4 : 1 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
+        <div className="nar-tx" style={{ opacity: still ? 0.4 : 1 }}>
+        <div className="nar-n" style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
         {/* TOTAL STOCK (Junid, 6 Dec 2026): one number — every unit at Central, every hub and every shop. */}
-        <div style={{ fontSize: 12, color: "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{price(r.price)} · <span data-testid={`total-${r.pid}`}>{on.totals ? totalText(total) : totalText(r.qty)}</span>{r.na && !r.uploadedAt ? " · New" : ""}</div>
+        <div className="nar-p" style={{ fontSize: 12, color: "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><b className="sky-money">{price(r.price)}</b> · <span data-testid={`total-${r.pid}`}>{on.totals ? totalText(total) : totalText(r.qty)}</span>{r.na && !r.uploadedAt ? " · New" : ""}</div>
         {r.uploadedAt && <div data-testid={`uploaded-${r.pid}`} style={{ fontSize: 11, color: GRAY }}>Uploaded {dayLabel(r.uploadedAt)}</div>}
         {/* What came in at Central (Junid, 5 Dec 2026): when and the sizes this time (the row's one total is above). */}
         {receiveText(r.receive) && <div data-testid={`received-${r.pid}`} style={{ fontSize: 11, fontWeight: 700, color: r.receive.restock ? AMBER : "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{receiveText(r.receive, { central: false })}</div>}
         <div style={{ fontSize: 11, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.sizes}</div>
         {r.changedSinceApproval && <div style={{ fontSize: 11, color: AMBER }}>Photo changed — approve again</div>}
-        {r.failed && r.tab !== "approved" && <button data-testid={`failed-${r.pid}`} disabled={!!still || !!gen || !!r.generating} onClick={(e) => { e.stopPropagation(); if (!gen && !r.generating) on.retry(r); }} title={r.failed.reason} style={{ display: "block", maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline", visibility: gen || r.generating ? "hidden" : "visible" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : `Failed: ${plainFailure(r.failed.reason)} · tap to retry`}</button>}
+        {r.failed && r.tab !== "approved" && <button data-testid={`failed-${r.pid}`} disabled={!!still || !!gen || !!r.generating} onClick={(e) => { e.stopPropagation(); if (!gen && !r.generating) on.retry(r); }} title={shownName(r.failed.reason)} style={{ display: "block", maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline", visibility: gen || r.generating ? "hidden" : "visible" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : `Failed: ${plainFailure(shownName(r.failed.reason))} · tap to retry`}</button>}
         {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}{r.postedGroupsN ? ` · ${r.postedGroupsN} group${r.postedGroupsN === 1 ? "" : "s"}` : ""}{Array.isArray(r.postedGroups) && r.postedGroups.length ? <span data-testid={`posted-groups-${r.pid}`} style={{ display: "block", color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.postedGroups.join(", ")}</span> : null}</div>
           : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div> : null}
         {/* The send in flight, beside the history (a Repost being sent keeps its "Posted n×" line). */}
@@ -522,7 +475,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
           </div>
         ) : (
           <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 4, visibility: selectMode ? "hidden" : "visible" }}>
-            <div data-testid={`strip-${r.pid}`} style={STRIP}>
+            <div data-testid={`strip-${r.pid}`} className="nar-acts" data-many={many} style={STRIP}>
               {a.approve && <button data-testid={`approve-${r.pid}`} disabled={busy || a.approveDisabled} onClick={() => on.approve(r)} style={btn({ ...bGreen, padding: "4px 10px", fontSize: 11, minHeight: 28 })}>Approve</button>}
               {a.noPrice && <span data-testid={`noprice-${r.pid}`} style={{ flex: "0 0 auto", whiteSpace: "nowrap", color: AMBER, fontSize: 11, fontWeight: 700, padding: "0 4px" }}>No price, set price first</span>}
               {a.backToReview && <button data-testid={`back-${r.pid}`} disabled={busy} onClick={() => on.reset(r)} style={sm}>Back to review</button>}
@@ -535,15 +488,15 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
               {a.useCurrent && <button data-testid={`use-current-${r.pid}`} disabled={busy} onClick={() => on.use(r, "current")} style={a.useCurrentPrimary ? btn({ ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 }) : sm}>Use current photo</button>}
               {a.useAi && <button data-testid={`use-ai-${r.pid}`} disabled={busy} onClick={() => on.use(r, "generated")} style={sm}>Use AI photo</button>}
             </div>
-            {tools && <div data-testid={`tools-${r.pid}`} style={{ ...STRIP, marginTop: 4 }}>
+            {tools && <div data-testid={`tools-${r.pid}`} className="bf-strip nar-tools" style={{ ...STRIP, marginTop: 4 }}>
               {(a.generate || a.regenerate) && <button data-testid={`generate-${r.pid}`} disabled={!!gen || r.generating} onClick={() => on.generate(r)} style={a.generate ? btn({ ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 }) : sm}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</button>}
               {/* FIND BOX (Junid, 5 Dec 2026): the brand's box found online, 3 shown, the one he taps replaces the plain/brown box.
                   EVERY PRODUCT THAT IS NOT CLOTHING (Junid, 7 Dec 2026): watches, glasses, perfume, bags, caps, jewellery …
                   get Find box and Upload box too (their own kind of box). Generate with this box: shoes, as before. */}
               {on.boxApi && hasBoxTools(r) && <FindBox r={r} kind={boxKindOf(r)} api={on.boxApi} offer={isShoeRow(r) ? on.boxOffers && on.boxOffers[r.pid] : null} disabled={!!gen || r.generating} onGenerate={isShoeRow(r) && (a.generate || a.regenerate) ? (row, boxKey) => on.generate(row, null, boxKey) : null} style={sm} panelTarget={panelEl} onOpenChange={on.boxOpen} />}
               {on.boxApi && hasBoxTools(r) && <UploadBox pid={r.pid} kind={boxKindOf(r)} api={on.boxApi} disabled={!!gen || r.generating} style={sm} panelTarget={panelEl} onOpenChange={on.boxOpen} />}
-              {a.replace && <button data-testid={`replace-${r.pid}`} disabled={!!gen} onClick={() => on.replace(r)} style={sm}>Replace photo</button>}
-              {a.findOnline && <button data-testid={`find-${r.pid}`} disabled={!!gen} onClick={() => on.findOnline(r)} style={sm}>Find online</button>}
+              {a.replace && <button data-testid={`replace-${r.pid}`} disabled={!!gen} onClick={() => on.replace(r)} style={sm}>Replace<span className="id-w"> photo</span></button>}
+              {a.findOnline && <button data-testid={`find-${r.pid}`} disabled={!!gen} onClick={() => on.findOnline(r)} style={sm}><span className="id-w">Find </span>Online</button>}
             </div>}
             {/* The Find box panel opens here, under the strips, on his tap. */}
             <div ref={setPanelEl} />
@@ -552,29 +505,9 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
       </div>
     </div>
   );
-}
+});
 
 /** One row, measured while it is on screen (its height is kept so the list never jumps). */
-function Measured({ pid, ro, children }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !ro) return undefined;
-    ro.observe(el);
-    return () => ro.unobserve(el);
-  }, [ro]);
-  return <div ref={ref} data-measure-pid={pid}>{children}</div>;
-}
-
-/** Which rows to draw: those within OVERSCAN of the screen, by their offsets. Pure. → [start, end) */
-export function visibleRange(offsets, n, from, to) {
-  let lo = 0, hi = n;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (offsets[mid + 1] <= from) lo = mid + 1; else hi = mid; }
-  let e = lo;
-  while (e < n && offsets[e] < to) e++;
-  return [lo, Math.max(e, Math.min(n, lo + 1))];
-}
-
 // ── FAST OPEN (Junid, 21 Nov 2026) ────────────────────────────────────────────
 // The card opens on the server's precomputed list (bfCampaignList view "head"): the counts and the first
 // page of every tab. The rest of a tab comes in pages as he scrolls (view "pages"). d.counts = the server's
@@ -601,10 +534,6 @@ export function isComplete(d, tab) {
   return !!(d.ends && d.ends[tab]) || rowsOf(d, tab).length >= (Number(d.counts[tab]) || 0);
 }
 /** The card's model from the server's head. Pure. */
-/** The New Arrivals block's title: the upload window and the restock window (settings/restockWindowDays). Pure. */
-export function naTitle(restockDays) {
-  return restockDays ? `New Arrivals · received at Central in the past ${restockDays} days or uploaded in the past 20, newest first` : "New Arrivals · past 20 days, newest first";
-}
 export function fromHead(h) {
   const { first = {}, at, ...rest } = h || {};
   return { ...rest, at, indexAt: at, newArrivals: first.newArrivals || [], review: first.review || [], approved: first.approved || [], posted: first.posted || [], pages: { newArrivals: 1, review: 1, approved: 1, posted: 1 }, ends: {} };
@@ -657,7 +586,7 @@ export function applyRow(d, pid, row, rejected, { always = false } = {}) {
   const rest = (list) => (list || []).filter((x) => x.pid !== pid);
   const review = rest(d.review), approved = rest(d.approved), posted = rest(d.posted), newArrivals = rest(nas);
   if (!rejected && row) (row.tab === "approved" ? approved : row.tab === "posted" ? posted : row.tab === "newArrivals" ? newArrivals : review).push(row);
-  const order = (l) => l.sort((x, y) => (Number(y.big) - Number(x.big)) || (y.qty - x.qty) || String(x.name).localeCompare(String(y.name)));
+  const order = (l) => l.sort((x, y) => (Number(y.big) - Number(x.big)) || (y.qty - x.qty) || String(x.name).localeCompare(String(y.name)) || (x.pid < y.pid ? -1 : 1)); // (as the server sorts: core.cjs)
   newArrivals.sort((x, y) => (y.sortAt || y.uploadedAt || 0) - (x.sortAt || x.uploadedAt || 0));
   return { ...d, newArrivals, review: order(review), approved: order(approved), posted: [...posted].sort((a, b) => outAt(b) - outAt(a)), ...(d.counts && old ? { counts: moveCounts(d.counts, old, rejected ? null : row) } : {}) };
 }
@@ -677,64 +606,54 @@ export function withPatches(d, patches, builtAt) {
   return out;
 }
 
-// Every product in all blocks, drawn only while it is near the screen (a virtualised list on the page's own scroll).
-function Block({ title, rows, testid, children, heights, total = null, ...rest }) {
+/** Rows that look alike are about equally tall: the height of a row not drawn yet is taken from its like. */
+const looksOf = (r) => `${rowShape(r)}|${r.noPrice ? 1 : 0}${r.generations ? 1 : 0}${r._settled ? 1 : 0}|${String(r.name || "").length > 26 ? 1 : 0}`;
+const pidOf = (r) => r.pid;
+/** Room for cards still to come: quiet card shapes, never a bare page. `bare`: room for cards that are loaded but far away; it is
+ *  tens of thousands of px tall and painting shapes in it cost time in every flick, so there `Hurry` shows them instead. */
+/** In a very fast flick a phone shows the page before it has painted the cards. Then quiet card shapes stand still behind them,
+ *  so there is never only the photo (seen on film, 27 Dec 2026). Shown by speed alone; nothing is redrawn. */
+const FAST = 4000, FIRST = 60, FAST_MS = 240;          // px a second; after a rest the first step alone, in px; how long the shapes stay after the last fast step
+function Hurry() {
   const box = useRef(null);
-  const [ver, setVer] = useState(0);
-  const [range, setRange] = useState(null); // null until the page can be measured
-  const hOf = (pid) => (heights && heights.get(pid)) || EST_ROW;
-  const offsets = useMemo(() => { const o = [0]; for (const r of rows) o.push(o[o.length - 1] + hOf(r.pid)); return o; }, [rows, ver]); // eslint-disable-line react-hooks/exhaustive-deps
-  const update = useCallback(() => {
-    const el = box.current;
-    if (!el || typeof el.getBoundingClientRect !== "function" || typeof window === "undefined") return;
-    const top = el.getBoundingClientRect().top + (el.firstChild && el.firstChild.offsetHeight ? el.firstChild.offsetHeight : 0);
-    const vh = window.innerHeight || 800;
-    const next = visibleRange(offsets, rows.length, -top - OVERSCAN, -top + vh + OVERSCAN);
-    setRange((p) => (p && p[0] === next[0] && p[1] === next[1] ? p : next));
-  }, [offsets, rows.length]);
   useEffect(() => {
-    update();
-    if (typeof window === "undefined") return undefined;
-    let raf = 0;
-    const on = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
-    window.addEventListener("scroll", on, { passive: true });
-    window.addEventListener("resize", on);
-    return () => { window.removeEventListener("scroll", on); window.removeEventListener("resize", on); if (raf) cancelAnimationFrame(raf); };
-  }, [update]);
-  const ro = useMemo(() => (typeof ResizeObserver === "undefined" || !heights ? null : new ResizeObserver((entries) => {
-    let changed = false;
-    for (const en of entries) {
-      const el = en.target;
-      const pid = el.getAttribute("data-measure-pid");
-      const rect = el.getBoundingClientRect();
-      const h = Math.round(rect.height);
-      const old = heights.get(pid) || EST_ROW;
-      if (h > 0 && Math.abs(h - old) > 1) {
-        heights.set(pid, h);
-        changed = true;
-        // A row above the screen grew or shrank: the screen stays on the same row.
-        if (rect.bottom <= 0) window.scrollBy(0, h - old);
-      }
-    }
-    if (changed) setVer((v) => v + 1);
-  })), [heights]);
-  useEffect(() => () => { if (ro) ro.disconnect(); }, [ro]);
+    if (typeof window === "undefined" || !window.addEventListener) return undefined;
+    let y = window.scrollY, at = performance.now(), off = 0;
+    const seen = () => {
+      const t = performance.now(), dt = t - at, step = Math.abs(window.scrollY - y), v = step / Math.max(8, dt) * 1000; y = window.scrollY; at = t;
+      if ((dt > 200 ? step < FIRST : v < FAST) || !box.current) return;
+      box.current.style.opacity = "1"; clearTimeout(off); off = setTimeout(() => { if (box.current) box.current.style.opacity = "0"; }, FAST_MS);
+    };
+    window.addEventListener("scroll", seen, { passive: true });
+    return () => { clearTimeout(off); window.removeEventListener("scroll", seen); };
+  }, []);
+  return <div ref={box} aria-hidden="true" className="nar-room nar-hurry" />;
+}
+
+const Room = ({ h, unit, bare = false, ...rest }) => <div aria-hidden="true" className={bare ? undefined : "nar-room"} {...rest} style={bare ? { height: h, overflowAnchor: "none" } : { height: h, "--nar-unit": `${unit}px` }} />;
+
+// Every product in all blocks, drawn only while it is near the screen (a virtualised list on the page's own scroll).
+function Block({ title, rows, testid, children, heights, learner, total = null, ...rest }) {
+  const { box, s, e, above, below } = useStillRows({ rows, keyOf: pidOf, heights, learner, first: FIRST_ROWS });
   if (!rows.length) return null;
-  const [s, e] = range ? [Math.min(range[0], rows.length), Math.min(range[1], rows.length)] : [0, Math.min(rows.length, FIRST_ROWS)];
+  const unit = learner.guess(rows[Math.min(s, rows.length - 1)]);
   return (
     // overflowAnchor none: the list keeps its own place (desktop browsers' scroll anchoring would correct twice).
-    <div ref={box} data-testid={testid} style={{ ...GLASS, padding: "8px 12px", marginBottom: 10, overflowAnchor: "none" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0" }}>
+    <div data-testid={testid} className="nar-block" style={{ ...GLASS, padding: "8px 12px", marginBottom: 10, overflowAnchor: "none" }}>
+      {title && <div className="nar-bh" style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0" }}>
         <div style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>{title} ({total !== null && total !== undefined && total > rows.length ? total : rows.length})</div>
         {children}
+      </div>}
+      <div ref={box}>
+        <Room h={above} unit={unit} bare />
+        {rows.slice(s, e).map((r) => (
+          // A decided card is greyed in its place and keeps its height: the next card's buttons do not move under the finger.
+          <div key={r.pid} data-still={r.pid} className="nar-cell" style={r._settled && heights.get(r.pid) ? { boxSizing: "border-box", minHeight: heights.get(r.pid) } : undefined}>
+            <Row r={r} {...rest} gen={rest.gens[r.pid]} selected={rest.selected && rest.selected.has(r.pid)} />
+          </div>
+        ))}
+        <Room h={below} unit={unit} bare />
       </div>
-      <div style={{ height: offsets[s] }} />
-      {rows.slice(s, e).map((r) => (
-        <Measured key={r.pid} pid={r.pid} ro={ro}>
-          <Row r={r} {...rest} gen={rest.gens[r.pid]} selected={rest.selected && rest.selected.has(r.pid)} />
-        </Measured>
-      ))}
-      <div style={{ height: Math.max(0, offsets[rows.length] - offsets[e]) }} />
     </div>
   );
 }
@@ -834,7 +753,7 @@ export function SchedulingPanel({ brain, api, busy, run, onClose }) {
   return (
     <div data-testid="scheduling" style={{ ...GLASS, padding: 12, marginBottom: 12, fontSize: 13 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <button data-testid="scheduling-close" onClick={onClose} style={{ ...bGray, padding: "4px 10px", fontSize: 12 }} aria-label="Back to Approved">← Approved</button>
+        <button data-testid="scheduling-close" className="one-back" onClick={onClose} style={{ ...bGray, padding: "4px 10px", fontSize: 12 }} aria-label="Back to Approved">← Approved</button>
         <div style={{ flex: 1, fontWeight: 800 }}>Scheduling</div>
       </div>
       {!brain ? <div style={{ color: GRAY, fontSize: 12 }}>The posting brain has not reported yet.</div> : (
@@ -877,13 +796,29 @@ export function SchedulingPanel({ brain, api, busy, run, onClose }) {
   );
 }
 
-export default function BlackFridayScreen({ api, onExit }) {
+// headerTools: the House Styles and Select buttons at the top. Junid took them off this screen (26 Dec 2026); what they
+// do is kept (#house-styles, selecting several and its bar), so the screen only needs the flag to offer them again.
+// Heights kept on the phone count only for the same cards: another width, look or card design has others.
+const heightsOf = () => `still1|${typeof window === "undefined" ? 0 : window.innerWidth || 0}|${typeof document === "undefined" ? "" : document.documentElement?.dataset?.sky || ""}`;
+export default function BlackFridayScreen({ api, onExit, headerTools = false }) {
   // Where Junid was, if iOS closed the card (cardState.js): put back before the first paint.
   const savedUi = useRef(undefined);
   if (savedUi.current === undefined) savedUi.current = loadUi();
-  const su = savedUi.current || {};
+  // Come back to with Back: put back on his card, by the same road as after a reload, not to the same pixel (new stock on top had moved
+  // the list on by a card for each: 27 Dec 2026).
+  const backTo = useRef(undefined);
+  if (backTo.current === undefined) { backTo.current = keptValue("NewArrivals.place") || null; if (backTo.current) savedUi.current = { ...(savedUi.current || {}), ...backTo.current, viewer: null }; }
+  // Opened from inside the app it starts at the top, like every screen (openAtTop.js). Only when the app itself was
+  // reloaded on this screen (he had switched apps) is he put back on the row, or the photo, he was on.
+  const openedHere = useRef(!reloadedOn(/^#(black-friday|new-arrivals)/));
+  const kept = (openedHere.current && !backTo.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null, viewer: null } : savedUi.current) || {};
+  // Left at the very top: back at the very top. Held to the card that stood there, new stock on top of it opened the list further down
+  // with the newest out of sight (27 Dec 2026).
+  const su = kept.anchor && !(Number(kept.scrollY) >= 50) ? { ...kept, anchor: null } : kept;
   const heights = useRef(null);
-  if (!heights.current) heights.current = new Map(Object.entries(su.heights || {}).filter(([, h]) => Number(h) > 0).map(([k, h]) => [k, Number(h)]));
+  if (!heights.current) heights.current = new Map(Object.entries((su.heightsOf === heightsOf() && su.heights) || {}).filter(([, h]) => Number(h) > 0).map(([k, h]) => [k, Number(h)]));
+  const learner = useRef(null); // the height of a card not drawn yet, learned over all blocks
+  if (!learner.current) learner.current = heightLearner(looksOf, EST_ROW);
   // The last list, drawn at once (then refreshed quietly in the background). cached: drawn from the phone,
   // the server has not answered yet.
   const [main, setMainState] = useState(() => { const l = savedUi.current ? loadList() : null; return l ? { ...l, cached: true } : null; });
@@ -910,13 +845,17 @@ export default function BlackFridayScreen({ api, onExit }) {
   const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus, stagesApi: api.stages || null });
   // A batch, or a row whose photo service runs Gemini alone: the same sheet, Photoroom's tiles saying so.
   const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
-  const [showRejected, setShowRejected] = useState(false);
-  const [selectMode, setSelectMode] = useState(!!su.selectMode);
+  useInnerBack(sched ? () => setSched(false) : null, "Black Friday"); // Back closes Scheduling first
+  const [showRejected, setShowRejected] = useKept("NewArrivals.showRejected", false);
+  const [selectOn, setSelectMode] = useState(!!su.selectMode);
   // notEdit: selections the card made itself (the first empty one, ticks put back, the server's copy, rows
   // filled in) — never stamped as his change, never saved by themselves.
   const notEdit = useRef(null);
   if (!notEdit.current) notEdit.current = new WeakSet();
   const [selected, setSelected] = useState(() => { const m = new Map(); notEdit.current.add(m); return m; }); // pid → row
+  // Without the Select button there is no "Done": ticks that come back (kept on the server or this phone) show the bar,
+  // and clearing them leaves selecting, so the screen can never be left holding empty tick boxes.
+  const selectMode = selectOn && (headerTools || selected.size > 0);
   const [toast, setToast] = useState(null); // { text, undo }
   // NOTHING MOVES UNDER HIS FINGER (Junid, 6 Dec 2026 — stableRows.js). settled: pid → { label, undo, row, key }
   // (a row he approved / rejected / sent back, kept in place greyed with Undo); frozen: per tab ("under" for the
@@ -924,10 +863,14 @@ export default function BlackFridayScreen({ api, onExit }) {
   const [settled, setSettled] = useState(() => new Map());
   const frozen = useRef({});
   const touched = useRef(new Set());
+  // Rows the APP put a finished photo on by itself: shown at once too, but nobody touched the screen. Counted as his, they made
+  // every card go grey on opening with photos waiting for review (27 Dec 2026).
+  const byApp = useRef(new Set());
+  const paged = useRef(new Set()); // rows that came as the next page: they join the list at its end, they are never "new"
   const [syncN, setSyncN] = useState(0);
   const barAt = useRef(0);
   // TOTAL STOCK: one store for the rows on screen (keyed reads per product, kept a minute).
-  const totals = useMemo(() => (typeof api.stockTotals === "function" ? createTotalsStore(api.stockTotals, { ttlMs: 3 * 60_000 }) : null), [api]);
+  const totals = useMemo(() => (typeof api.totalsStore === "function" ? api.totalsStore() : typeof api.stockTotals === "function" ? createTotalsStore(api.stockTotals, { ttlMs: 3 * 60_000 }) : null), [api]);
   const [quick, setQuick] = useState(null); // the long-pressed row
   const [viewer, setViewer] = useState(null); // the row whose photos are open
   const [find, setFind] = useState(null); // { r, loading, error, result, picking }
@@ -953,9 +896,10 @@ export default function BlackFridayScreen({ api, onExit }) {
     for (const k of ks) delete frozen.current[k];
     setSettled((m) => { if (![...m.values()].some((e) => ks.has(e.key))) return m; const n = new Map(m); for (const [pid, e] of m) if (ks.has(e.key)) n.delete(pid); return n; });
     touched.current = new Set();
+    byApp.current = new Set();
     setSyncN((n) => n + 1);
   };
-  const goTab = (next) => { resync([tabRef.current, next, "under"]); setTab(next); setSched(false); clearSel(); };
+  const goTab = (next) => { resync([tabRef.current, next, "under"]); setTab(next); setSched(false); clearSel(); toTop(); };
   // Every Approve, Reject and bulk action: a toast with Undo for 6 seconds that fully reverses it.
   const showToast = (text, undo) => {
     clearTimeout(toastTimer.current);
@@ -967,6 +911,9 @@ export default function BlackFridayScreen({ api, onExit }) {
   const ticket = useRef(0);
   // Every re-read is QUIET: the rows are replaced in place and the screen stays on the same row.
   const keepAnchor = useRef(null);
+  // Standing at the very top he stays at the very top: held to the card that stood there, a refresh moved the page down by the height
+  // of the new stock and hid it above the screen (27 Dec 2026). Further down the card he looks at is held.
+  const anchorNow = () => (typeof window !== "undefined" && (window.scrollY || 0) < 50 ? null : visibleAnchor());
   const patches = useRef(new Map()); // taps the server's list may not hold yet (withPatches)
   // BACK AFTER A LONG TIME AWAY (13 Dec 2026): the held order is hours old — 63 New Arrivals sat behind the
   // "N new" bar and the tab looked like 4. Away QUIET_AFTER_HIDDEN_MS or more: the read made on coming back
@@ -984,7 +931,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   // The first paint was the phone's own copy and he has done nothing on it yet: the server's answer may take the order.
   const untouchedAtTop = () => !settledRef.current.size && !touched.current.size && !selectedRef.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50) && !(Number(su.scrollY) >= 50 && !placeApplied.current);
   // (the data first, then the order let go: the other way round, a render in between would freeze the old rows again)
-  const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(wantRetake); keepAnchor.current = retake ? null : visibleAnchor(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
+  const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(wantRetake); keepAnchor.current = retake ? null : anchorNow(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
   // The whole main view computed now (bfCampaignList, no view): after an action whose answer carries no row
   // (bulk, Approve all 30+, Undo, a new photo), on ↻, and when the precomputed list cannot be read.
   const reading = useRef(0); // reads on their way: the live check never overtakes (and so drops) one on a slow line
@@ -1028,14 +975,25 @@ export default function BlackFridayScreen({ api, onExit }) {
       // rows read again (its older ones stay below meanwhile); the other tabs load theirs as he scrolls, as on opening.
       const cur = tabRef.current;
       const size = Number(h.pageSize) || 25;
-      const want = base ? Math.min(Math.ceil((Number(h.counts && h.counts[cur]) || 0) / size), Math.ceil(rowsOf(base, cur).length / size)) : 1;
       const fresh = fromHead(h);
+      // What came in above pushes the last loaded rows down a page: that many rows more are read, or those cards would
+      // count as gone (grey, no buttons) until the next page came.
+      const had = new Set(rowsOf(base, cur).map((r) => r.pid)), count = Number(h.counts && h.counts[cur]) || 0;
+      const come = base ? Math.max(rowsOf(fresh, cur).filter((r) => !had.has(r.pid)).length, count - (Number(base.counts && base.counts[cur]) || count)) : 0;
+      const want = base ? Math.min(Math.ceil(count / size), Math.ceil((had.size + come) / size)) : 1;
       // The order is about to be taken afresh (nothing on screen to keep): no older rows are needed below.
       const atStart = !base || (base.cached ? untouchedAtTop() : !!retake && mayRetake(retake));
       const full = !!fullIf && fullIf(h); // (↻ on a list that is behind: the whole list comes next, so no pages are read for it)
-      if (want <= 1 || atStart) { swapIn(withPatches(fresh, patches.current, h.at), retake); if (full) await loadFull(); return h; }
+      if (want <= 1 || atStart) {
+        swapIn(withPatches(fresh, patches.current, h.at), retake);
+        // Decided here, once: only the first page is put in, so the phone's older order goes with it. Asked again while drawing, a
+        // tap or a scroll in between kept that order, and every card past the first page counted as gone.
+        if (atStart && base && base.cached) { keepAnchor.current = null; resync([tabRef.current, "under"]); }
+        if (full) await loadFull(); return h;
+      }
       const inHead = new Set(allRowsOf(fresh).map((r) => r.pid));
       swapIn(withPatches({ ...fresh, partial: cur, headRows: rowsOf(fresh, cur).length, [cur]: [...rowsOf(fresh, cur), ...rowsOf(base, cur).filter((r) => !inHead.has(r.pid))] }, patches.current, h.at), retake);
+      if (fullIf) resync([tabRef.current, "under"]); // (↻: the new stock on top now, not after the older rows are read)
       if (full) { await loadFull(); return h; }
       try {
         let next = fresh;
@@ -1058,10 +1016,10 @@ export default function BlackFridayScreen({ api, onExit }) {
       return headRetry ? loadFull({ retake }) : load({ force, again, retake, fullIf, headRetry: true });
     }));
   }, [api, useIndex, loadFull]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => { if (keepAnchor.current) { scrollToAnchor(keepAnchor.current); keepAnchor.current = null; } }, [main, syncN]);
+  useLayoutEffect(() => { if (keepAnchor.current) { if (!pageMoves()) scrollToAnchor(keepAnchor.current); keepAnchor.current = null; } }, [main, syncN]); // (while the page moves the list keeps the place by itself: stillRows.js)
   // More rows of a tab as he scrolls (n pages at a time). A list rebuilt meanwhile: one quiet refresh.
   const loadingMore = useRef({});
-  const loadMore = useCallback(async (tb, n = 2) => {
+  const loadMore = useCallback(async (tb, n = MORE_PAGES) => {
     const d = mainRef.current;
     if (!useIndex || !d || isComplete(d, tb) || loadingMore.current[tb]) return;
     // This tab's older rows are still to be read again: load does it (one already on its way is left to finish).
@@ -1070,8 +1028,16 @@ export default function BlackFridayScreen({ api, onExit }) {
     try {
       const from = (d.pages && d.pages[tb]) || 0;
       const res = await api.pages(tb, from, n);
+      for (const p of res.pages || []) for (const r of p.rows || []) paged.current.add(r.pid);
       const added = addPages(mainRef.current, { ...res, n });
-      if (added === null) { await load(); return; }
+      if (added === null) {
+        // The server's list was made again meanwhile (it is, after every approval). What has come is shown all the same,
+        // below the rows he has; then the whole is read again. Thrown away, the page ended there until the next answer.
+        const now = mainRef.current, come = (res.pages || []).flatMap((p) => p.rows || []);
+        if (now && !now.full && come.length) { const have = new Set(allRowsOf(now).map((r) => r.pid)); setMain(withPatches({ ...now, [tb]: [...rowsOf(now, tb), ...come.filter((r) => !have.has(r.pid))] }, patches.current, now.indexAt)); }
+        await load();
+        return;
+      }
       if (added !== mainRef.current) setMain(withPatches(added, patches.current, added.indexAt));
     } catch (e) { setNote(e?.message || String(e)); }
     finally { loadingMore.current[tb] = false; }
@@ -1091,7 +1057,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const checkMore = useCallback(() => {
     const el = moreRef.current;
     if (!el || typeof el.getBoundingClientRect !== "function" || typeof window === "undefined") return;
-    if (el.getBoundingClientRect().top < (window.innerHeight || 800) + MORE_AHEAD_PX) loadMore(tabRef.current);
+    if (el.getBoundingClientRect().top < (window.innerHeight || 800) + MORE_AHEAD_PX || (Number(mainRef.current?.counts?.[tabRef.current]) || Infinity) <= WHOLE_TAB) loadMore(tabRef.current);
   }, [loadMore]);
   useEffect(() => {
     if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") return undefined;
@@ -1184,10 +1150,12 @@ export default function BlackFridayScreen({ api, onExit }) {
   useEffect(() => { if (showUnder && !under) loadUnder(); }, [showUnder, under, loadUnder]);
 
   // A tap answers with the product's new row: it moves between tabs (or leaves, if rejected) at once.
-  const patch = (pid, row, rejected) => {
+  const patch = (pid, row, rejected, { tap = true } = {}) => {
     const fix = (d) => applyRow(d, pid, row, rejected);
     // A list read already on its way predates this tap: it must not bring the row back (review, PR #945).
-    ticket.current++; underTicket.current++;
+    // Not for a photo the app puts on by itself: the opening list's answer was thrown away for it and the phone's old copy stayed
+    // (27 Dec 2026). The new row is laid over that answer from `patches`, so nothing is lost.
+    if (tap) { ticket.current++; underTicket.current++; }
     // Kept until the server's precomputed list holds it (a list built before the tap never undoes it).
     patches.current.set(pid, { row, rejected: !!rejected, at: serverNowMs() });
     setMain(fix); setUnder(fix);
@@ -1305,14 +1273,23 @@ export default function BlackFridayScreen({ api, onExit }) {
       sel: { at: selAt.current, sigs: Object.fromEntries([...p.selected.values()].map((r) => [r.pid, r.sig || (r.use === "generated" ? r.genId : "current")])), label: p.selLabel || null },
       viewer: p.viewer ? { pid: p.viewer.pid, id: viewerAt.current } : null,
       findPid: p.find && p.find.result ? p.find.r.pid : null,
-      heights: hs,
+      heights: hs, heightsOf: heightsOf(),
     });
   }, []);
+  // What Back brings him to: asked for at the moment the screen is left. Left again before he was back in his place: still that place.
+  useEffect(() => holdKept("NewArrivals.place", { get current() {
+    const at = placeApplied.current ? { scrollY: Math.round(window.scrollY || 0), anchor: visibleAnchor() } : { scrollY: Number(su.scrollY) || 0, anchor: su.anchor || null };
+    return { ...at, tab: place.current.tab, showUnder: !!place.current.showUnder };
+  } }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (backTo.current && Number(su.scrollY) >= 50) placeMyself(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { savePlace(); }, [tab, selectMode, showUnder, onlySel, selLabel, viewer, find, selected, savePlace]);
   useEffect(() => { if (find && find.result) saveFind(find.r.pid, find.result); }, [find]);
   // The list the server last sent, for an instant first paint after a reload (saved a moment after it changes).
   // Also kept in IndexedDB, so reopening the app draws it at once.
-  const listToKeep = (d) => { const { cached, headRows, ...rest } = d; const p = rest.partial; return p ? { ...rest, partial: null, [p]: rowsOf(rest, p).slice(0, headRows) } : rest; }; // eslint-disable-line no-unused-vars
+  // Closed while the older rows were being read again: they are kept too, still marked as such (partial), so the first answer after
+  // opening reads them once more. Cut to the first page, a list left further down stood at its top until those pages had come, and
+  // then jumped (27 Dec 2026).
+  const listToKeep = (d) => { const { cached, ...rest } = d; return rest; }; // eslint-disable-line no-unused-vars
   useEffect(() => { if (!main || main.cached) return undefined; const t = setTimeout(() => { const k = listToKeep(main); saveList(k); saveListIdb(k); }, 1500); return () => clearTimeout(t); }, [main]);
   const hiddenAt = useRef(null);
   useEffect(() => {
@@ -1337,6 +1314,20 @@ export default function BlackFridayScreen({ api, onExit }) {
   }, [savePlace, load]); // eslint-disable-line react-hooks/exhaustive-deps
   // Put him back on the same row, with the photo or popup he had open (once, on the first list).
   const placeBack = useRef(false);
+  const handOn = useRef(false);       // a finger, wheel or key since the screen opened: no jump to the old place any more
+  const closed = useRef(false);       // the screen is gone: its search for the old place never scrolls the next screen
+  useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
+  const orderNow = useRef(() => []);  // the rows as they are drawn, in order
+  // Going there an iPhone shows nothing for a moment, and new stock above with heights not known yet takes more than one step. So what
+  // he sees while the screen opens (header and shapes) stays up, on a layer of its own, until his card stands there (standIn.js).
+  // It is put up before the first picture of the list, so the cards at the top, other products, are not seen first either.
+  const cover = useRef(null), covered = useRef(false), shownBox = useRef(null);
+  useLayoutEffect(() => () => { if (cover.current) cover.current.drop(); }, []);
+  useLayoutEffect(() => {
+    if (covered.current || !main || !savedUi.current) return;
+    covered.current = true;
+    if (Number(su.scrollY) >= 50 && !su.viewer && !handOn.current) cover.current = standIn(shownBox.current);
+  }, [main]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // With "Show under 13" open the page is only full height once that list is here.
     if (placeBack.current || !main || !savedUi.current || (su.showUnder && !under)) return;
@@ -1350,13 +1341,36 @@ export default function BlackFridayScreen({ api, onExit }) {
     if (su.viewer) { const r = all.find((x) => x.pid === su.viewer.pid); if (r) setViewer({ ...r, startId: su.viewer.id }); }
     if (su.findPid) { const r = all.find((x) => x.pid === su.findPid); const res = loadFind(su.findPid); if (r && res) setFind({ r, result: res }); }
     if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") { placeApplied.current = true; return; }
-    if (su.scrollY) window.scrollTo(0, su.scrollY);
-    // The anchored row is drawn once the list has laid out: try for a few frames, then saving resumes.
-    let tries = 0;
+    if (handOn.current) { placeApplied.current = true; if (cover.current) cover.current.drop(); return; }
+    if (su.scrollY) goTo(Number(su.scrollY));
+    // The anchored row is drawn once the list has laid out: looked at in every frame until it has stood still for a few, then saving
+    // resumes. Always to a fixed place on the page, never "so much further": just after opening, an iPhone still reports the top
+    // of the page for some frames after it was told to scroll, and the same distance was added two or three times (27 Dec 2026).
+    let tries = 0, still = 0;
+    let stood = null;
+    const uncover = () => {
+      const c = cover.current;
+      if (!c || closed.current || !c.up()) return;
+      // (his own finger moving the page is no reason to wait: the layer stayed for 1.7 s over a page he was already scrolling)
+      if (stood !== null && !handOn.current && Math.abs(window.scrollY - stood) > 1) c.moved();
+      stood = window.scrollY;
+      if (!handOn.current) settleNow();
+      if (c.ready(handOn.current)) c.drop(); else requestAnimationFrame(uncover);
+    };
     const settle = () => {
-      const found = scrollToAnchor(su.anchor);
-      if ((!found || tries < 2) && tries++ < 20) { if (!found && su.scrollY) window.scrollTo(0, su.scrollY); requestAnimationFrame(settle); return; }
+      if (closed.current) return;
+      if (cover.current && cover.current.up() && !handOn.current) settleNow(); // behind the layer everything is put right at once
+      if (handOn.current) { placeApplied.current = true; uncover(); return; }
+      // Not drawn there (other products stand at the old height since new stock came in above): its place is worked out from the rows
+      // in between, then looked up once it is drawn.
+      let by = offAnchor(su.anchor);
+      const found = by !== null;
+      if (!found) by = stepsTo(su.anchor, orderNow.current(), (x) => heights.current.get(x.pid) || learner.current.guess(x));
+      const to = by === null ? Number(su.scrollY) || 0 : Math.max(0, Math.round((window.scrollY || 0) + by));
+      if (Math.abs(to - (window.scrollY || 0)) > 1) { still = 0; goTo(to); if (cover.current) cover.current.moved(); } else if (found || !su.anchor) still++;
+      if (still < 4 && tries++ < 60) { requestAnimationFrame(settle); return; }
       placeApplied.current = true;
+      uncover();
     };
     requestAnimationFrame(settle);
   }, [main, under]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1487,11 +1501,9 @@ export default function BlackFridayScreen({ api, onExit }) {
       // (S38-BOXFIX, 6 Dec 2026: Gemini's thought text — "**Verifying Instruction Compliance** I've confirmed…" — was
       // drawn over the photo while it worked and looked like the photo itself. Only plain status words go there now.)
       delete lastBox.current[r.pid];
-      // WHAT THE RUN COST, on every result (Junid, 3 Dec 2026).
-      const zar = Number(res?.costZar);
-      const cost = Number.isFinite(zar) && zar > 0 ? ` Cost: ${res.costEstimated ? "~" : ""}R${zar.toFixed(2)}.` : "";
-      if (pipeline && res && !Array.isArray(res.ran) && pipeline.stages.some((s) => s.enabled && s.stage !== "gemini")) setNote(`${r.name}: only Gemini ran — the stages you chose were NOT applied.${cost}`);
-      else if (cost) setNote(`${r.name}: photo made.${cost}`);
+      // NO COST ON THIS PAGE (Junid, 27 Dec 2026): what a photo costs is recorded as before and shown in Cost Watch only.
+      if (pipeline && res && !Array.isArray(res.ran) && pipeline.stages.some((s) => s.enabled && s.stage !== "gemini")) setNote(`${r.name}: only Gemini ran — the stages you chose were NOT applied.`);
+      else if (Number(res?.costZar) > 0) setNote(`${r.name}: photo made.`);
     }
     catch (e) { setNote(`${r.name}: ${e?.message || String(e)}`); if (boxKey) lastBox.current[r.pid] = boxKey; }
     finally { waiting = false; clearTimeout(stuckTimer); }
@@ -1657,13 +1669,12 @@ export default function BlackFridayScreen({ api, onExit }) {
     for (const e of review) {
       if (seenReview.current.get(e.pid) === e.at) continue;
       seenReview.current.set(e.pid, e.at);
-      touched.current.add(e.pid);
-      if (e.row) patch(e.pid, e.row, false);
+      byApp.current.add(e.pid);
+      if (e.row) patch(e.pid, e.row, false, { tap: false });
     }
     const finished = [...waitingFor.current].filter((pid) => !queued.includes(pid));
-    // WHAT THE RUN COST, on every result (Junid, 3 Dec 2026).
-    const costs = review.filter((e) => finished.includes(e.pid) && Number(e.costZar) > 0).map((e) => `${e.row?.name || e.pid}: photo made. Cost: ${e.costEstimated ? "~" : ""}R${Number(e.costZar).toFixed(2)}.`);
-    if (costs.length) setNote(costs.join(" "));
+    const made = review.filter((e) => finished.includes(e.pid) && Number(e.costZar) > 0).map((e) => `${e.row?.name || e.pid}: photo made.`);
+    if (made.length) setNote(made.join(" "));
     waitingFor.current = new Set(queued);
     for (const pid of finished) touched.current.add(pid);
     queueRef.current = { queued, review };
@@ -1773,7 +1784,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const bulkRepost = () => bulk({ ing: "Queuing", ed: "Queued for repost", button: "Repost", label: "Repost queued ✓", call: (part) => api.repost(part.map((r) => r.pid)).then((r) => (r && r.ok ? { ...r, undo: {} } : r)) });
   const bulkRemove = () => bulk({ ing: "Removing", ed: "Back to To review", button: "Remove", label: "Back to To review ✓", call: (part) => api.resetMany(part.map((r) => r.pid)) });
   const bulkReject = () => bulk({ ing: "Rejecting", ed: "Rejected", button: "Reject", label: "Rejected ✓", call: (part) => api.rejectMany(part.map((r) => r.pid)) });
-  // Generate for every selected product: queued, two at a time; AI spend updates as each lands.
+  // Generate for every selected product: queued, two at a time.
   const bulkGenerate = async () => {
     // Never the same product twice: skip any already queued or being made.
     const queue = picked.filter((r) => !gens[r.pid] && !r.generating);
@@ -1804,7 +1815,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   // The live check (LIVE_CHECK_MS). Only the precomputed list is asked: unchanged, it reads no rows.
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
-    const on = () => { lastTouch.current = Date.now(); };
+    const on = (e) => { lastTouch.current = Date.now(); if (e && e.type !== "scroll") { handOn.current = true; handCame(); if (cover.current && !placeBack.current) cover.current.drop(); } };
     const evs = ["pointerdown", "touchstart", "touchmove", "wheel", "keydown", "scroll"];
     for (const e of evs) window.addEventListener(e, on, { passive: true });
     return () => { for (const e of evs) window.removeEventListener(e, on); };
@@ -1847,7 +1858,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       if (!settled.size && !touched.current.size && !selected.size && (typeof window === "undefined" || (window.scrollY || 0) < 50)) fz = null;
       else fz = { ...fz, cached: false };
     }
-    const v = stableView(fz, rows, { settled, touched: touched.current });
+    const v = stableView(fz, rows, { settled, touched: byApp.current.size ? new Set([...touched.current, ...byApp.current]) : touched.current, paged: paged.current });
     if (!fz) v.fz.cached = !!(d && d.cached);
     frozen.current[key] = v.fz;
     return v;
@@ -1870,6 +1881,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       : [mainRows.filter((r) => r.big), mainRows.filter((r) => !r.big), underRows];
     return blocks.flat().filter((r) => !r._gone && !seen.has(r.pid) && seen.add(r.pid));
   };
+  orderNow.current = tabOrder;
   const viewerList = !viewer ? [] : viewer.review ? viewer.review.pids.map((pid) => viewer.review.rows.get(pid)) : tabOrder();
   const viewerIx = viewer ? viewerList.findIndex((r) => r.pid === viewer.pid) : -1;
   walk.current = { list: viewerList, ix: viewerIx };
@@ -1893,7 +1905,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   // A bar that has only just appeared takes no tap: a thumb on its way to a row's button never lands on it by accident.
   if (bar && !barAt.current) barAt.current = Date.now();
   if (!bar) barAt.current = 0;
-  const showHeld = () => { if (Date.now() - barAt.current < BAR_ARM_MS) return; keepAnchor.current = visibleAnchor(); resync([tab, "under"]); };
+  const pills = !!(toast || bar || updateReady || queue.review.length > 0 || queue.queued.length > 0);
+  const showHeld = () => { if (Date.now() - barAt.current < BAR_ARM_MS) return; keepAnchor.current = anchorNow(); resync([tab, "under"]); };
   const big = tab === "review" ? mainRows.filter((r) => r.big) : [], mid = tab === "review" ? mainRows.filter((r) => !r.big) : [];
   const naRows = tab === "newArrivals" ? mainRows : [];
   // Approved with no price: held back from posting, listed on their own (Junid, 20 Nov).
@@ -1907,40 +1920,56 @@ export default function BlackFridayScreen({ api, onExit }) {
   const nApproved = cn ? cn.approved : (d?.approved.length || 0);
   const nPosted = cn ? (Number(cn.posted) || 0) : ((d && d.posted) || []).length;
   const nNew = t.newArrivals ?? (cn ? cn.newArrivals : (d?.newArrivals || []).length);
-  const shared = { busy, gens, on, selectMode, selected, heights: heights.current };
+  const shared = { busy, gens, on, selectMode, selected, heights: heights.current, learner: learner.current };
   // The block counts are the server's while a tab is still loading (never on a selection shown on its own).
   const tot = (k) => (cn && !(onlySel && selLabel && selected.size) ? cn[k] : null);
   const tabDone = isComplete(d, tab);
+  const toComeUnit = tabDone || !d ? EST_ROW : learner.current.guess({ name: "" });
   return (
     // Bottom padding: the selection bar and the Undo toast never cover the last row.
     // overflowAnchor none on the whole card: the browser must never anchor on the "Loading more…" line (each
     // page that came in pushed the screen down by its own height, and loaded the next one).
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: `14px 14px ${BOTTOM_ROOM}px`, paddingBottom: `calc(${BOTTOM_ROOM}px + env(safe-area-inset-bottom))`, overflowAnchor: "none" }}>
+    <div ref={shownBox} className="nar" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: `14px 14px ${BOTTOM_ROOM}px`, paddingBottom: `calc(${BOTTOM_ROOM}px + env(safe-area-inset-bottom))`, overflowAnchor: "none" }}>
       <div style={{ maxWidth: 680, margin: "0 auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-          <button onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
-          <div style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>Black Friday 🔥</div>
-          <a data-testid="house-styles-link" href="#house-styles" style={{ ...bGray, minHeight: 40, padding: "0 12px", display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: "#fff", textDecoration: "none" }}>House Styles</a>
+        {/* What waits (new photos, new rows) stands in this row, held up under the header while he scrolls: never over a card
+            (Junid, 27 Dec 2026). The row is always there, so nothing moves when a pill comes. */}
+        <div className="nar-top" data-pills={pills ? "" : undefined} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6, ...(pills ? { position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20 } : {}) }}>
+          {pills && <PinnedPhoto />}
+          {/* The Undo message takes this row for its six seconds: at the bottom it lay over a card's buttons. */}
+          {toast ? <div className="nar-pills" data-testid="toast" role="status">
+            <div className="nar-said">{toast.text}</div>
+            <button data-testid="toast-undo" onClick={toast.undo} style={{ ...bGray, padding: "6px 12px", fontSize: 13, color: BLUE_L, fontWeight: 700 }}>Undo</button>
+            {/* beside the message there is room for the first words only; the whole line is back when the message goes */}
+            {bar && <button data-testid="new-bar" onClick={showHeld} style={{ ...bBlue }}>↑ {bar.split(",")[0]}<span className="nar-tail">, tap to show</span></button>}
+          </div> : pills && <div className="nar-pills" data-testid="pills">
+            {queue.review.length > 0 && <button data-testid="review-new" onClick={openReview} style={{ ...bGreen, color: "#000" }}>Review new photos ({queue.review.length})</button>}
+            {bar && <button data-testid="new-bar" onClick={showHeld} style={{ ...bBlue }}>↑ {bar}</button>}
+            {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, color: BLUE_L }}>Update ready, tap to refresh — you come back to this exact spot</button>}
+            {queue.queued.length > 0 && <div data-testid="queue-count" style={{ color: GRAY }}>{queue.queued.length} being made — you can close the app</div>}
+          </div>}
+          <button className="b2-dup" onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
+          <div className="b2-dup" style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
+          {headerTools && <a data-testid="house-styles-link" href="#house-styles" style={{ ...bGray, minHeight: 40, padding: "0 12px", display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: "#fff", textDecoration: "none" }}>House Styles</a>}
+          {headerTools && d && <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>}
           <button data-testid="refresh" disabled={busy} onClick={refreshAll} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Refresh">↻</button>
         </div>
         {/* Pulling: a small floating sign at the top (it takes no taps). */}
         {pull > 0 && <div data-testid="pull" style={{ position: "fixed", left: 0, right: 0, top: "calc(env(safe-area-inset-top) + 8px)", zIndex: 45, display: "flex", justifyContent: "center", pointerEvents: "none" }}><div style={{ background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 700, color: pull >= 1 ? GREEN : GRAY, opacity: Math.min(1, 0.3 + pull) }}>{pull >= 1 ? "Release to refresh" : "↓ Pull to refresh"}</div></div>}
-        {!d && !error && <div style={{ color: GRAY }}>Loading…</div>}
+        {!d && !error && <><div style={{ color: GRAY, marginBottom: 10 }}>Loading…</div><div data-testid="shapes" aria-hidden="true" style={{ height: 1400, overflow: "hidden", overflowAnchor: "none" }} dangerouslySetInnerHTML={{ __html: SHAPES }} /></>}
         {d && (
           <>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-              <div data-testid="totals" style={{ fontSize: 13, color: "#dfe7ff", flex: 1 }}>To review {t.review} · Approved {t.approved}{t.posted != null ? ` · Posted ${t.posted}` : ""} · AI spend {rand(t.spentZar)}{d.cached && <span data-testid="updating" style={{ color: GRAY, fontSize: 11 }}> · updating…</span>}</div>
-              <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>
+            <div className="nar-tot" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <div data-testid="totals" style={{ fontSize: 13, color: "#dfe7ff", flex: 1 }}>To review {t.review} · Approved {t.approved}{t.posted != null ? ` · Posted ${t.posted}` : ""}{d.cached && <span data-testid="updating" style={{ color: GRAY, fontSize: 11 }}> · updating…</span>}</div>
             </div>
-            <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-              <button data-testid="tab-new" aria-pressed={tab === "newArrivals"} onClick={() => goTab("newArrivals")} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>New Arrivals ({nNew})</button>
-              <button data-testid="tab-review" aria-pressed={tab === "review"} onClick={() => goTab("review")} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>
-              <button data-testid="tab-approved" aria-pressed={tab === "approved"} onClick={() => goTab("approved")} style={{ ...(tab === "approved" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Approved ({nApproved})</button>
-              <button data-testid="tab-posted" aria-pressed={tab === "posted"} onClick={() => goTab("posted")} style={{ ...(tab === "posted" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Posted ({nPosted})</button>
+            <div className="nar-tabs" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+              <button data-testid="tab-new" className="bf-tab" aria-pressed={tab === "newArrivals"} onClick={() => goTab("newArrivals")} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }} aria-label={`New Arrivals (${nNew})`}>New ({nNew})</button>
+              <button data-testid="tab-review" className="bf-tab" aria-pressed={tab === "review"} onClick={() => goTab("review")} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>
+              <button data-testid="tab-approved" className="bf-tab" aria-pressed={tab === "approved"} onClick={() => goTab("approved")} style={{ ...(tab === "approved" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Approved ({nApproved})</button>
+              <button data-testid="tab-posted" className="bf-tab" aria-pressed={tab === "posted"} onClick={() => goTab("posted")} style={{ ...(tab === "posted" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Posted ({nPosted})</button>
             </div>
-            {selLabel && selected.size > 0 && (tab === "review" || tab === "newArrivals") && (
+            {selLabel && (selected.size > 0 || onlySel) && (tab === "review" || tab === "newArrivals") && (
               <div data-testid="recovered" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, padding: "8px 10px", borderRadius: 10, background: "rgba(74,127,255,.14)", border: `1px solid ${BLUE_L}` }}>
-                <div style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{selLabel} ({selected.size}) <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: GRAY }}>All ticked. Untick any mistakes, then Approve all.</span></div>
+                <div style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{selLabel} ({selected.size}) <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: GRAY }}>{selected.size ? "All ticked. Untick any mistakes, then Approve all." : "Nothing is ticked now."}</span></div>
                 <button data-testid="recovered-toggle" onClick={() => setOnlySel(!onlySel)} style={{ ...bGray, padding: "6px 10px", fontSize: 12 }}>{onlySel ? "Show all" : "Show only these"}</button>
               </div>
             )}
@@ -1948,7 +1977,7 @@ export default function BlackFridayScreen({ api, onExit }) {
               // APPROVED CLEANUP (Junid, 30 Nov 2026): no daily plan, category rotation or time slots here — one
               // Scheduling button opens its own simple tab. Everything approved is posted the same day.
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <div style={{ flex: 1, fontSize: 12, color: "#dfe7ff" }}>Approved photos post only when you tap Done approving{d.brain && d.brain.paused ? <b style={{ color: AMBER }}> · posting is OFF</b> : null}.</div>
+                <div className="sky-small" style={{ flex: 1, fontSize: 12, color: "#dfe7ff" }}>Approved photos post only when you tap Done approving{d.brain && d.brain.paused ? <b style={{ color: AMBER }}> · posting is OFF</b> : null}.</div>
                 <button data-testid="scheduling-open" onClick={() => setSched(true)} style={{ ...bGray, padding: "6px 12px", fontSize: 12 }}>Scheduling</button>
               </div>
             )}
@@ -1957,18 +1986,22 @@ export default function BlackFridayScreen({ api, onExit }) {
             {/* An empty tab is only ever called empty on the SERVER's word (S89): the phone's older copy, or a load that failed, says so. */}
             {mainRows.length === 0 && (d.cached || error) && <div data-testid="not-loaded" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>{error ? "Could not load the latest list. Trying again…" : "Loading the latest list…"}</div>}
             {tab === "newArrivals" && naRows.length === 0 && !d.cached && !error && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days{d?.restockWindowDays ? ` or received at Central in the past ${d.restockWindowDays} days` : ""} has been approved or rejected.</div>}
-            <Block testid="block-na" title={naTitle(d?.restockWindowDays)} rows={naRows} total={tot("newArrivals")} {...shared} />
+            <div className="nar-lists">
+            <Hurry />
+            <Block testid="block-na" rows={naRows} total={tot("newArrivals")} {...shared} />
             <Block testid="block-noprice" title="No price — not posting until a price is set (then Back to review and approve again)" rows={apprNoPrice} total={tot("apprNoPrice")} {...shared} />
             <Block testid="block-appr-na" title="New Arrivals" rows={apprNa} total={tot("apprNa")} {...shared} />
             <Block testid="block-appr-normal" title="Normal" rows={apprNormal} total={tot("apprNormal")} {...shared} />
-            {tab === "posted" && <div data-testid="posted-split" style={{ fontSize: 12, color: "#dfe7ff", margin: "0 0 8px" }}>Already posted to the groups — never posted again unless you tick it and tap Repost (it moves back to Approved until it goes out).</div>}
+            {tab === "posted" && <div data-testid="posted-split" style={{ fontSize: 12, color: "#dfe7ff", margin: "0 0 8px" }}>Already posted to the groups — never posted again unless you tap Repost (it moves back to Approved until it goes out).</div>}
             {tab === "posted" && mainRows.length === 0 && tabDone && !d.cached && !error && <div data-testid="posted-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>Nothing posted yet.</div>}
             <Block testid="block-posted" title="Posted, newest first" rows={postRows} total={tot("posted")} {...shared} />
             <Block testid="block-big" title="30+ on hand" rows={big} total={tot("big")} {...shared}>
               {tab === "review" && bigToReview > 0 && <button data-testid="approve-big" disabled={busy} onClick={async () => { if (!(await ensureAll("review"))) { setNote("Not every 30+ product could be loaded — nothing approved. Tap again."); return; } const dd = mainRef.current || d; run(() => api.approveBig(Object.fromEntries(dd.review.filter((x) => x.big).map((x) => [x.pid, sigOfRow(x)]))), { reload: true, undo: (x) => { if (!x || !x.pids || !x.pids.length) return null; settle(x.pids.map((pid) => ({ pid, row: findRow(pid) || { pid, name: pid, tab: "review", big: true }, label: "Approved ✓", undo: undoOne(x.undo, pid) }))); return { text: `Approved ${x.pids.length} with 30+`, reverse: undoWith(x.undo || {}) }; } }); }} style={{ ...bGreen, padding: "6px 10px", fontSize: 12 }}>Approve all 30+ ({bigToReview})</button>}
             </Block>
             <Block testid="block-mid" title="13–29 on hand" rows={mid} total={tot("mid")} {...shared} />
-            {!tabDone && <div ref={moreRef} data-testid="more" style={{ color: GRAY, fontSize: 12, textAlign: "center", padding: "14px 0", overflowAnchor: "none" }}>Loading more… ({rowsOf(d, tab).length} of {cn ? cn[tab] : "…"})</div>}
+            {!tabDone && <div ref={moreRef} data-testid="more" style={{ color: GRAY, fontSize: 12, textAlign: "center", padding: cn && rowsOf(d, tab).length >= cn[tab] ? 0 : "14px 0", overflowAnchor: "none" }}>{cn && rowsOf(d, tab).length >= cn[tab] ? null : <>Loading more… ({rowsOf(d, tab).length} of {cn ? cn[tab] : "…"})</>}</div>}
+            {!tabDone && cn && <Room h={Math.max(0, cn[tab] - rowsOf(d, tab).length) * toComeUnit} unit={toComeUnit} data-testid="to-come" />}
+            </div>
             {tab === "review" && <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "8px 0" }}>
               <input data-testid="show-under" type="checkbox" checked={showUnder} onChange={(e) => { setShowUnder(e.target.checked); clearSel(); }} /> Show under 13{t.underReview != null ? ` (${t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}
             </label>}
@@ -1984,48 +2017,36 @@ export default function BlackFridayScreen({ api, onExit }) {
         )}
       </div>
       {quick && (
-        <div data-testid="quick" onClick={() => setQuick(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 50 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>
+        <DragSheet zIndex={50} onDim={() => setQuick(null)} outer={{ "data-testid": "quick" }} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0" }}>
             <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{quick.name}</div>
             <div style={{ display: "flex", gap: 10 }}>
               {quick.tab !== "approved" && <button data-testid="quick-generate" disabled={!!gens[quick.pid] || quick.generating} onClick={() => { const r = quick; setQuick(null); on.generate(r); }} style={{ ...bBlue, flex: 1, minHeight: 56, fontSize: 16 }}>{quick.generations ? "Regenerate" : "Generate"}</button>}
               {(quick.tab === "review" || quick.tab === "newArrivals") && !quick.noPrice && <button data-testid="quick-approve" disabled={busy || quick.generating} onClick={() => { const r = quick; setQuick(null); on.approve(r); }} style={{ ...bGreen, flex: 1, minHeight: 56, fontSize: 16 }}>Approve</button>}
             </div>
-          </div>
-        </div>
+        </DragSheet>
       )}
       {lookSheet}
       <input ref={fileRef} data-testid="replace-input" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />
       {viewer && <PhotoViewer key={viewer.pid} r={viewerRow} busy={busy || pending.has(viewer.pid)} onUse={useFromViewer} onClose={() => setViewer(null)} onPlace={(id) => { viewerAt.current = id; savePlace(); }}
-        review={!!viewer.review} startId={viewer.startId || null} position={viewerIx >= 0 ? `${viewer.review ? "new photo " : ""}${viewerIx + 1} of ${viewerList.length}` : ""} message={note}
+        review={!!viewer.review} startId={viewer.startId || null} position={viewerIx >= 0 ? `${viewer.review ? "new photo " : ""}${viewerIx + 1} of ${viewerList.length}` : ""} message={shownName(note)}
         onNext={viewerIx >= 0 && viewerIx < viewerList.length - 1 ? () => stepViewer(1) : null} onPrev={viewerIx > 0 ? () => stepViewer(-1) : null}
         onApprove={approveInViewer} onRegenerate={useQueue ? regenerateInViewer : null} photos={api.photos || null} thumb={api.thumb || null} />}
       {find && <FindOnline r={find.r} state={find} onPick={pickOnline} onClose={() => setFind(null)} />}
-      {/* EVERYTHING THAT COMES AND GOES floats in one stack at the bottom, over the list (fixed), above the selection
+      {/* MESSAGES THAT COME AND GO float in one stack at the bottom, over the list (fixed), above the selection
           bar — never over the header or the tabs, never pushing a row (Junid, 6 Dec 2026). */}
-      {(bar || updateReady || error || note || toast || queue.review.length > 0 || queue.queued.length > 0) && (
+      {(error || note) && (
         <div data-testid="float-stack" style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${selectMode && selected.size ? BAR_H : 0}px + env(safe-area-inset-bottom) + 16px)`, margin: "0 auto", maxWidth: 520, zIndex: 40, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6, pointerEvents: "none" }}>
-          {queue.review.length > 0 && <button data-testid="review-new" onClick={openReview} style={{ pointerEvents: "auto", alignSelf: "center", background: GREEN, color: "#000", border: "none", borderRadius: 999, padding: "8px 16px", fontSize: 13, fontWeight: 800, boxShadow: "0 6px 20px rgba(0,0,0,.45)", cursor: "pointer" }}>Review new photos ({queue.review.length})</button>}
-          {queue.queued.length > 0 && <div data-testid="queue-count" style={{ alignSelf: "center", background: "#232a3b", color: GRAY, borderRadius: 999, padding: "4px 12px", fontSize: 11 }}>{queue.queued.length} being made — you can close the app</div>}
-          {bar && <button data-testid="new-bar" onClick={showHeld} style={{ pointerEvents: "auto", alignSelf: "center", background: BLUE_L, color: "#000", border: "none", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 800, boxShadow: "0 6px 20px rgba(0,0,0,.45)", cursor: "pointer" }}>↑ {bar}</button>}
-          {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, pointerEvents: "auto", background: "#232a3b", padding: "6px 12px", fontSize: 12, color: BLUE_L, fontWeight: 700, boxShadow: "0 6px 20px rgba(0,0,0,.45)" }}>Update ready, tap to refresh — you come back to this exact spot</button>}
-          {error && <div data-testid="error" style={{ pointerEvents: "auto", background: "#2a1616", border: `1px solid ${RED}`, borderRadius: 10, padding: "6px 10px", color: RED, fontSize: 13 }}>{error} <button onClick={() => load({ force: true })} style={{ ...bGray, padding: "4px 8px", fontSize: 12 }}>Retry</button></div>}
+          {error && <div data-testid="error" style={{ pointerEvents: "auto", background: "#2a1616", border: `1px solid ${RED}`, borderRadius: 10, padding: "6px 10px", color: RED, fontSize: 13 }}>{shownName(error)} <button onClick={() => load({ force: true })} style={{ ...bGray, padding: "4px 8px", fontSize: 12 }}>Retry</button></div>}
           {note && (
             <div data-testid={selectMode && selected.size ? "bulk-note" : "note-box"} style={{ pointerEvents: "auto", background: "#2a2216", border: `1px solid ${AMBER}`, borderRadius: 10, padding: "8px 10px", fontSize: 12, display: "flex", gap: 8, alignItems: "flex-start", boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>
-              <div data-testid="note" style={{ flex: 1, color: AMBER, maxHeight: 96, overflowY: "auto" }}>{note}</div>
+              <div data-testid="note" style={{ flex: 1, color: AMBER, maxHeight: 96, overflowY: "auto" }}>{shownName(note)}</div>
               <button data-testid="note-close" aria-label="Close" onClick={() => setNote(null)} style={{ background: "none", border: "none", color: GRAY, fontSize: 14, padding: "0 4px", cursor: "pointer" }}>✕</button>
-            </div>
-          )}
-          {toast && (
-            <div data-testid="toast" style={{ pointerEvents: "auto", background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 12, padding: "10px 12px", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>
-              <div style={{ flex: 1, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{toast.text}</div>
-              <button data-testid="toast-undo" onClick={toast.undo} style={{ ...bGray, padding: "6px 12px", fontSize: 13, color: BLUE_L, fontWeight: 700 }}>Undo</button>
             </div>
           )}
         </div>
       )}
       {selectMode && selected.size > 0 && (
-        <div data-testid="select-bar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, height: `calc(${BAR_H}px + env(safe-area-inset-bottom))`, boxSizing: "border-box", background: "#11151f", borderTop: "1px solid rgba(255,255,255,.1)", display: "flex", alignItems: "center", gap: 6, padding: "0 12px", paddingBottom: "env(safe-area-inset-bottom)", zIndex: 30 }}>
+        <div data-testid="select-bar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, height: `calc(${BAR_H}px + env(safe-area-inset-bottom))`, boxSizing: "border-box", background: "var(--r3-box, #11151f)", borderTop: "1px solid rgba(255,255,255,.1)", display: "flex", alignItems: "center", gap: 6, padding: "0 12px", paddingBottom: "env(safe-area-inset-bottom)", zIndex: 30 }}>
           <div data-testid="select-count" style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{progress || `${selected.size} selected`}{!progress && !selSaved && <span data-testid="sel-saving" style={{ display: "block", fontSize: 10, fontWeight: 400, color: GRAY }}>saving…</span>}</div>
           {tab === "approved"
             // Approved: Remove only (back to To review).

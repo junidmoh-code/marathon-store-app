@@ -6,6 +6,8 @@
 //      needs ONE confirm tap before anything is queued (= spent).
 //   4. Awaiting approval — generated beside original: Approve / Regenerate / Reject.
 // The Mac mini worker generates; nothing here calls Gemini or publishes.
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import React, { useMemo, useRef, useState } from "react";
 import {
   useHouseStyle, savePrompt, addRefs, deleteRef, queueGeneration, approveImage, rejectImage,
@@ -14,11 +16,11 @@ import ConcretePlates from "./ConcretePlates";
 import { STATUS, MODELS, DEFAULT_MODEL, DEFAULT_PROMPT, estimateUsd, money, subjectUrls } from "../../utils/concreteHouseStyle";
 
 const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
-const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.8)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
+const btn = (primary) => ({ background: primary ? "var(--sky-fill)" : "rgba(255,255,255,.06)", color: primary ? "var(--sky-on-fill)" : "rgba(255,255,255,.8)", border: "1px solid " + (primary ? "var(--sky-fill)" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
 const STATUS_LABEL = { queued: "queued", running: "generating…", awaiting_approval: "awaiting approval", approved: "approved", rejected: "rejected", failed: "FAILED — flagged" };
 
 export default function HouseStylePanel({ products = [] }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept("HouseStylePanel.open", false);
   const { cfg, jobs, error } = useHouseStyle(open);
   const [draft, setDraft] = useState(null);
   const [model, setModel] = useState(null);
@@ -146,8 +148,8 @@ export default function HouseStylePanel({ products = [] }) {
               <div key={p.id} style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.08)" }}>
                 <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{p.name} <span style={{ fontWeight: 400, color: "rgba(255,255,255,.5)", fontSize: 11.5 }}>· {money(j.costUsd)} · {j.model}</span></div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  <figure style={{ margin: 0 }}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#fff", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Original (kept)</figcaption></figure>
-                  <figure style={{ margin: 0 }}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#fff", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Generated</figcaption></figure>
+                  <figure style={{ margin: 0 }}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "var(--sky-img-bg, #fff)", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Original (kept)</figcaption></figure>
+                  <figure style={{ margin: 0 }}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "var(--sky-img-bg, #fff)", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Generated</figcaption></figure>
                 </div>
                 <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                   <button style={btn(true)} disabled={busy} onClick={() => act(approveImage, p.id, j, p)}>Approve</button>
@@ -161,7 +163,7 @@ export default function HouseStylePanel({ products = [] }) {
       )}
 
       {confirm && (
-        <div role="dialog" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div role="dialog" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={() => setConfirm(null)} can={!busy} />
           <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>Generate {confirm.pids.length} image{confirm.pids.length === 1 ? "" : "s"}?</div>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,.7)", marginBottom: 14 }}>

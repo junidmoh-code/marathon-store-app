@@ -51,7 +51,7 @@ export default function MissingCard({
   primary, explains, blocked, links = [], notice, panelOpen, onClosePanel, children, select,
 }) {
   return (
-    <div data-card={pid} data-card-name={name} style={{ ...GLASS, marginBottom: 12, overflow: "hidden", fontFamily: FONT }}
+    <div data-card={pid} data-card-name={name} className="prow" style={{ ...GLASS, marginBottom: 12, overflow: "hidden", fontFamily: FONT }}
       {...(select ? { role: "checkbox", "aria-checked": !!select.on, tabIndex: 0, onClick: select.toggle,
         onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select.toggle(); } } } : null)}>
       <div style={{ display: "flex", gap: 13, padding: "13px 13px 0", alignItems: "flex-start", cursor: select ? "pointer" : "default" }}>

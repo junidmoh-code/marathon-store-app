@@ -51,9 +51,12 @@ export function freeze(rows, { cached = false } = {}) {
  * What the tab draws. fz: the frozen order (or null: frozen now from rows). rows: the tab's rows as the data
  * holds them now. settled: Map pid → { label, undo, row }. touched: Set of pids he acted on (their new state
  * shows at once).
+ * paged: pids that came as a
+ * further page of the list. They join at the end even when the card's own sorting puts them higher: held back as "new"
+ * they left the list ending in nothing, with "98 new" on the bar (Junid, 27 Dec 2026).
  * → { rows: [row (+ _settled | _gone)], fresh: n new rows held back, changed: n rows held back, fz }
  */
-export function stableView(fz, rows, { settled = null, touched = null } = {}) {
+export function stableView(fz, rows, { settled = null, touched = null, paged = null } = {}) {
   const cur = rows || [];
   if (!fz) fz = freeze(cur);
   const curBy = new Map(cur.map((r, i) => [r.pid, { r, i }]));
@@ -69,7 +72,7 @@ export function stableView(fz, rows, { settled = null, touched = null } = {}) {
     const r = cur[i];
     if (inOrder.has(r.pid)) continue;
     if (settled && settled.has(r.pid)) continue; // (a settled row is drawn where it was)
-    if (i > lastIdx || order.length === 0) { order.push(r.pid); inOrder.add(r.pid); snap.set(r.pid, r); }
+    if (i > lastIdx || order.length === 0 || (paged && paged.has(r.pid))) { order.push(r.pid); inOrder.add(r.pid); snap.set(r.pid, r); }
     else fresh++;
   }
   let changed = 0;

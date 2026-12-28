@@ -83,7 +83,7 @@ describe("the chooser is on every Generate entry point", () => {
     "src/components/newArrivals/NewArrivalsScreen.jsx",     // New Arrivals AI
     "src/components/shopify/AiStudioCard.jsx",              // AI Studio (Shopify product page)
     "src/components/bfCandidates/BfCandidatesScreen.jsx",   // BF Candidates Generate / Retry
-    "src/App.jsx",                                          // Shopify Publisher's AI Photo Studio (batch + Regenerate)
+    "src/screens/AiStudioView.jsx",                                          // Shopify Publisher's AI Photo Studio (batch + Regenerate)
   ];
   for (const f of ENTRY_POINTS) {
     it(f, () => {

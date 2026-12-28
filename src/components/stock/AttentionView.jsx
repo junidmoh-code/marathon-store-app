@@ -27,6 +27,10 @@
 //     card — clicking a location floats them in a PORTAL, outside the grid
 //     entirely, so opening one can never reflow the layout.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept, useOnChange } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
+import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { get, orderByChild, query, ref, startAt } from "firebase/database";
@@ -43,6 +47,8 @@ import { listsHolding } from "./attentionLists";
 import { useAttentionLists } from "./useAttentionLists";
 import { FONT, GLASS, GLASS_SOLID, GRAY, GREEN, RED, AMBER, BLUE_L, input } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { useStableList } from "../shared/useStableList.js";
+import { NewRowsBar } from "../shared/StableRow.jsx";
 
 const DAY_MS = 86400000;
 const PAGE = 48;
@@ -58,14 +64,13 @@ const VIEWS = [
 // neither of which a style object can express.
 const CSS = `
   .atn-wrap{padding:14px 12px 40px}
-  .atn-seg{display:flex;gap:4px;margin-bottom:10px;padding:4px;border-radius:13px;
-    background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
+  .atn-seg{display:flex;gap:4px;margin-bottom:10px;padding:4px;border-radius:999px;
+    background:var(--id-ctl-bg);border:1px solid var(--id-line)}
   .atn-seg button{flex:1 1 0;min-width:0;border:none;border-radius:10px;padding:9px 4px;cursor:pointer;
-    background:transparent;color:#9CA3AF;font-weight:700;font-size:12px;white-space:nowrap;
+    background:transparent;color:var(--sky-ink);font-weight:500;font-size:13.5px;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
-  .atn-seg button:hover{color:#cfd8ee}
-  .atn-seg button[aria-pressed="true"]{background:rgba(74,127,255,.18);color:#fff;
-    box-shadow:inset 0 0 0 1px rgba(74,127,255,.45)}
+  .atn-seg button:hover{background:var(--id-ctl-bg)}
+  .atn-seg button[aria-pressed="true"]{background:var(--sky-fill);color:var(--sky-on-fill)}
   /* One line, always: the bar scrolls sideways rather than growing a second row. */
   .atn-bar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;
     margin-bottom:12px;padding-bottom:2px;scrollbar-width:none}
@@ -74,6 +79,11 @@ const CSS = `
   .atn-bar .atn-search{flex:1 1 110px;min-width:92px}
   .atn-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
   .atn-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+  /* A product that left this list while it is being looked at keeps its place, greyed, until the next refresh. */
+  .atn-gone{position:relative;pointer-events:none}
+  .atn-gone>*:not(.atn-left){opacity:.35;filter:grayscale(1)}
+  .atn-left{position:absolute;top:64px;left:0;right:0;width:max-content;margin:0 auto;z-index:2;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;
+    background:var(--r3-box, rgba(10,14,24,.92));border:1px solid rgba(255,255,255,.2);color:#fff}
   .atn-body{padding:8px 9px 10px}
   .atn-name{font-size:11px}
   .atn-meta{font-size:9px}
@@ -138,16 +148,17 @@ function useSoldWindow({ enabled, days, reloadToken }) {
 }
 
 export default function AttentionView({ products, onExit }) {
-  const [view, setView] = useState(VIEW_LOW);
-  const [lowStepId, setLowStepId] = useState(DEFAULT_LOW_STEP);
-  const [overStepId, setOverStepId] = useState(DEFAULT_OVER_STEP);
-  const [deadMinId, setDeadMinId] = useState(DEFAULT_DEAD_MIN);
-  const [category, setCategory] = useState("all");
-  const [sortId, setSortId] = useState(null);         // null = the view's own default
-  const [search, setSearch] = useState("");
-  const [days, setDays] = useState(DEAD_WINDOWS[0].days);
-  const [hideJustArrived, setHideJustArrived] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
+  const [view, setView] = useKept("AttentionView.view", VIEW_LOW);
+  useOpenAtTop(view);
+  const [lowStepId, setLowStepId] = useKept("AttentionView.lowStepId", DEFAULT_LOW_STEP);
+  const [overStepId, setOverStepId] = useKept("AttentionView.overStepId", DEFAULT_OVER_STEP);
+  const [deadMinId, setDeadMinId] = useKept("AttentionView.deadMinId", DEFAULT_DEAD_MIN);
+  const [category, setCategory] = useKept("AttentionView.category", "all");
+  const [sortId, setSortId] = useKept("AttentionView.sortId", null);         // null = the view's own default
+  const [search, setSearch] = useKept("AttentionView.search", "");
+  const [days, setDays] = useKept("AttentionView.days", DEAD_WINDOWS[0].days);
+  const [hideJustArrived, setHideJustArrived] = useKept("AttentionView.hideJustArrived", false);
+  const [limit, setLimit] = useKept("AttentionView.limit", PAGE);
   const [reloadToken, setReloadToken] = useState(0);
   const resultsRef = useRef(null);
   // Picking only. The lists themselves are REVIEWED in the Marketing
@@ -187,30 +198,36 @@ export default function AttentionView({ products, onExit }) {
   // parked past the new (shorter) results — the page HAD updated, but from where
   // the operator was sitting it looked like nothing had happened. `search` is
   // excluded deliberately: scrolling on every keystroke is hostile.
-  useEffect(() => {
+  useOnChange(() => {
     setLimit(PAGE);
     resultsRef.current?.scrollIntoView({ block: "start" });
   }, [view, lowStepId, overStepId, deadMinId, category, sortId, days, hideJustArrived]);
 
-  useEffect(() => { setLimit(PAGE); }, [search]);
+  useOnChange(() => { setLimit(PAGE); }, [search]);
 
   const busy = !stockReady || (dead && movementsLoading);
-  const shown = rows.slice(0, limit);
+  // THE CARDS STAND STILL (Junid, 27 Dec 2026): a sale or a delivery anywhere re-sorts this list, and every card after it moved
+  // a place under the finger. Now the order holds until he changes a filter, refreshes or taps "N new"; the numbers stay live.
+  const list = useStableList(rows, {
+    getKey: (r) => r.id, ready: !busy,
+    resetKey: [view, lowStepId, overStepId, deadMinId, category, effectiveSort, days, hideJustArrived, search, reloadToken].join("|"),
+  });
+  const shown = list.rows.slice(0, limit);
   const activeView = VIEWS.find((v) => v.id === view);
 
   return (
-    <div className="atn-wrap" style={{ fontFamily: FONT, color: "#fff", maxWidth: 1640, margin: "0 auto" }}>
+    <div className="atn-wrap b2" style={{ fontFamily: FONT, color: "#fff", maxWidth: 1640, margin: "0 auto" }}>
       <style>{CSS}</style>
 
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <button onClick={onExit} style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
+        <button className="b2-dup" onClick={onExit} style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Attention</div>
+          <div className="b2-dup" style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Attention</div>
           <div style={{ fontSize: 12.5, color: GRAY, marginTop: 2 }}>{activeView?.blurb}</div>
         </div>
         <button
-          onClick={() => setReloadToken((n) => n + 1)}
+          onClick={() => { list.hold(); setReloadToken((n) => n + 1); }}
           disabled={busy}
           style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#dfe7ff", borderRadius: 10, padding: "9px 14px", fontWeight: 700, fontSize: 12.5, cursor: busy ? "default" : "pointer", opacity: busy ? 0.55 : 1, fontFamily: FONT }}
         >
@@ -231,6 +248,19 @@ export default function AttentionView({ products, onExit }) {
             {v.label}
           </button>
         ))}
+      </div>
+
+      {/* Search: its own full row. */}
+      <div className="id-search b2-find">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <input
+          className="atn-search id-search__in"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search…"
+          aria-label="Search products"
+        />
       </div>
 
       {/* Filters — one line. Each shows its current value and opens on click; the
@@ -283,21 +313,12 @@ export default function AttentionView({ products, onExit }) {
           </button>
         )}
 
-        <input
-          className="atn-search"
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search…"
-          aria-label="Search products"
-          style={{ ...input, padding: "7px 11px", fontSize: 12.5, borderRadius: 10, maxWidth: 320, minWidth: 0 }}
-        />
       </div>
 
       {/* Headline numbers for the current filter */}
       <div className="atn-kpis">
-        <Kpi label="Styles" value={busy ? "…" : count(stats.styles)} tone={BLUE_L} />
-        <Kpi label="Units" value={busy ? "…" : count(stats.units)} tone="#fff" />
+        <Kpi label="Styles" value={busy ? "…" : count(stats.styles)} />
+        <Kpi label="Units" value={busy ? "…" : count(stats.units)} />
       </div>
 
       {/* Results */}
@@ -319,8 +340,9 @@ export default function AttentionView({ products, onExit }) {
           <div className="atn-grid">
             {shown.map((r) => (
               <AttentionCard
-                key={r.id}
-                row={r}
+                key={r.key}
+                row={r.item}
+                gone={r.gone}
                 view={view}
                 lists={lists}
                 onAdd={addToList}
@@ -328,13 +350,14 @@ export default function AttentionView({ products, onExit }) {
               />
             ))}
           </div>
-          {rows.length > shown.length && (
+          <NewRowsBar count={list.newCount} onShow={list.showNew} />
+          {list.rows.length > shown.length && (
             <div style={{ display: "flex", justifyContent: "center", marginTop: 20 }}>
               <button
                 onClick={() => setLimit((n) => n + PAGE)}
                 style={{ background: "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.4)", color: BLUE_L, borderRadius: 11, padding: "11px 20px", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer", fontFamily: FONT }}
               >
-                Show more — {count(rows.length - shown.length)} left
+                Show more — {count(list.rows.length - shown.length)} left
               </button>
             </div>
           )}
@@ -374,7 +397,7 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
       >
         <span style={{ fontSize: 8.5, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em" }}>{label}</span>
         <span style={{ fontSize: 11.5, fontWeight: 700, color: "#fff" }}>{value}</span>
-        <span style={{ fontSize: 8, color: GRAY, transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms" }}>▼</span>
+        <span className="sg-chev" style={{ fontSize: 8, color: GRAY, transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms" }}>▼</span>
       </button>
 
       {open && (
@@ -392,7 +415,7 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
                 onClick={() => { onPick(o.id); setOpen(false); }}
                 style={{
                   display: "block", width: "100%", textAlign: "left", fontFamily: FONT, cursor: "pointer",
-                  background: on ? "rgba(74,127,255,.16)" : "transparent",
+                  background: on ? "var(--sky-fill)" : "transparent",
                   border: "none", borderRadius: 8, padding: "9px 10px",
                   color: on ? "#fff" : "#cfd8ee", fontSize: 12.5, fontWeight: on ? 800 : 600,
                 }}
@@ -407,12 +430,12 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
   );
 }
 
-function Kpi({ label, value, sub, tone }) {
+function Kpi({ label, value, sub }) {
   return (
-    <div style={{ ...GLASS, padding: "12px 15px" }}>
-      <div style={{ fontSize: 10.5, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em" }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 800, color: tone, marginTop: 5, lineHeight: 1 }}>{value}</div>
-      {sub && <div style={{ fontSize: 10.5, color: GRAY, marginTop: 5 }}>{sub}</div>}
+    <div className="id-tile">
+      <div className="id-tile__l">{label}</div>
+      <div className="id-tile__n">{value}</div>
+      {sub && <div className="id-tile__s">{sub}</div>}
     </div>
   );
 }
@@ -424,7 +447,7 @@ function Empty({ children, tone = GRAY }) {
 // One product. The photo tile is a SQUARE and never stretches to the grid row,
 // so the wall of images reads evenly at any column width — three-up on a phone
 // or eight-up on a desk — regardless of how much text sits underneath.
-function AttentionCard({ row, view, lists, onAdd, onRemove }) {
+function AttentionCard({ row, gone, view, lists, onAdd, onRemove }) {
   const [failed, setFailed] = useState(false);
   const showPhoto = row.photo && !failed;
   const tone = view === VIEW_LOW ? RED : view === VIEW_OVER ? AMBER : BLUE_L;
@@ -433,8 +456,9 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
   const locations = useMemo(() => locationBreakdown(row.entry.byLocation), [row.entry]);
 
   return (
-    <div style={{ ...GLASS, overflow: "hidden" }}>
-      <div style={{ position: "relative", aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", flexShrink: 0 }}>
+    <div className={gone ? "pc atn-gone" : "pc"} data-stable-key={row.id} inert={gone ? "" : undefined} style={{ ...GLASS, overflow: "hidden" }}>
+      {gone && <span className="atn-left" role="status">Off this list</span>}
+      <div className="pc__ph" style={{ position: "relative", aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", flexShrink: 0 }}>
         {showPhoto ? (
           <PrimaryPhoto
             product={row.product}
@@ -450,7 +474,7 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
           </div>
         )}
 
-        <div style={{ position: "absolute", top: 6, left: 6, background: "rgba(0,0,0,.74)", border: `1px solid ${tone}66`, borderRadius: 9, padding: "3px 7px" }}>
+        <div className="atn-badge" data-low={view === VIEW_LOW ? "" : undefined} style={{ position: "absolute", top: 6, left: 6, background: "rgba(0,0,0,.74)", border: `1px solid ${tone}66`, borderRadius: 9, padding: "3px 7px" }}>
           <span className="atn-badge-n" style={{ fontWeight: 800, color: tone }}>{count(row.total)}</span>
           <span className="atn-badge-u" style={{ color: GRAY, marginLeft: 3 }}>{row.total === 1 ? "unit" : "units"}</span>
         </div>
@@ -466,8 +490,8 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
         )}
       </div>
 
-      <div className="atn-body">
-        <div className="atn-name" style={{ fontWeight: 700, lineHeight: 1.3, height: "2.6em", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
+      <div className="atn-body pc__tx">
+        <div className="atn-name pc__nm" style={{ fontWeight: 700, lineHeight: 1.3, height: "2.6em", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
           {row.name}
         </div>
         <div className="atn-meta" style={{ color: GRAY, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -479,7 +503,7 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
             because sizes are a follow-up question, not something worth spending
             the grid's whole surface on. */}
         {locations.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 3, borderTop: "1px solid rgba(255,255,255,.07)", marginTop: 8, paddingTop: 8 }}>
+          <div className="atn-locs" style={{ display: "flex", flexWrap: "wrap", gap: 3, borderTop: "1px solid rgba(255,255,255,.07)", marginTop: 8, paddingTop: 8 }}>
             {locations.map((l) => (
               <LocChip key={l.loc} label={l.label} qty={l.qty} shop={l.shop} sizes={l.sizes} />
             ))}
@@ -550,8 +574,7 @@ function AddToList({ productId, lists, onAdd, onRemove }) {
           fontSize: 15, fontWeight: 800, lineHeight: 1,
           background: inAny ? "rgba(74,222,128,.9)" : "rgba(0,0,0,.72)",
           border: inAny ? `1px solid ${GREEN}` : "1px solid rgba(255,255,255,.28)",
-          color: inAny ? "#04140a" : "#fff",
-          backdropFilter: "blur(6px)",
+          color: inAny ? GREEN : "#fff",
         }}
       >
         {inAny ? "✓" : "+"}
@@ -560,6 +583,7 @@ function AddToList({ productId, lists, onAdd, onRemove }) {
       {open && createPortal(
         <>
           {/* Full-screen catcher: one click anywhere else closes the menu. */}
+          <SheetBack onClose={close} />
           <div onClick={close} style={{ position: "fixed", inset: 0, zIndex: 4500 }} />
           <div style={{
             ...GLASS_SOLID, position: "fixed", left, zIndex: 4600,

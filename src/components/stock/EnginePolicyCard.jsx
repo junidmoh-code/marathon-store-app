@@ -65,8 +65,11 @@
 // any stockRole 'admin' account (four live). The console rule printed by
 // scripts/print-engine-policy-rule.mjs narrows them to one; it is not live.
 
+import { useInnerBack } from "../sky/innerBack";
+import { useOpenAtTop } from "../sky/openAtTop.js";
+import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { FONT, BG, BORDER, GLASS, RADIUS, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, bGray, bGhost, bRed, input, tabOn, tabOff } from "./ui";
 import {
@@ -244,6 +247,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
   // verified viewer, and it re-checks that condition for itself below:
   // three independent gates, exactly as the card's other contents have.
   const [tab, setTab] = useState("categories");
+  useOpenAtTop(`${tab}|${openKey}`);
   const [rows, setRows] = useState(null);         // the explicit-row list, when opened
   const [rowsMeta, setRowsMeta] = useState(null); // { total, truncated, limit, loc, locations, byLocation }
   const [rowDraft, setRowDraft] = useState({});
@@ -882,7 +886,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
   const oldRows = (census?.categories || []).reduce((n, c) => n + (c.ownRowCells || 0), 0);
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "1rem 1rem 4rem" }}>
+    <div className="b2" style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "1rem 18px 4rem" }}>
       <style>{CSS}</style>
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
 
@@ -898,13 +902,13 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
             unsaved draft with no warning. */}
         {!open && (
           <div style={{ display: "flex", gap: 8, marginBottom: "1rem" }}>
-            <button onClick={() => setTab("categories")} style={tab === "categories" ? tabOn : tabOff}>Categories</button>
-            <button onClick={() => setTab("seating")} style={tab === "seating" ? tabOn : tabOff}>Seating</button>
+            <button className="ep-tab" aria-pressed={tab === "categories"} onClick={() => setTab("categories")} style={tab === "categories" ? tabOn : tabOff}>Categories</button>
+            <button className="ep-tab" aria-pressed={tab === "seating"} onClick={() => setTab("seating")} style={tab === "seating" ? tabOn : tabOff}>Seating</button>
             {/* ARMING — the same policy question asked of the whole catalogue at
                 once: which products is each hub holding, where do the two
                 answers overlap when they must not, and what is armed nowhere.
                 It edits through the Seating tab's own rows, inline. */}
-            <button onClick={() => setTab("arming")} style={tab === "arming" ? tabOn : tabOff}>Arming</button>
+            <button className="ep-tab" aria-pressed={tab === "arming"} onClick={() => setTab("arming")} style={tab === "arming" ? tabOn : tabOff}>Arming</button>
           </div>
         )}
 
@@ -921,7 +925,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
                   <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Seating</h1>
                   <div style={{ marginTop: 6, color: "#6b7280", fontSize: ".8rem" }}>Where a product sits</div>
                 </div>
-                <button onClick={onExit} style={bGhost}>Back</button>
+                <button className="b2-dup" onClick={onExit} style={bGhost}>Back</button>
               </div>
               <SeatingTab products={products} viewer={viewer} flash={flash} />
             </>
@@ -939,7 +943,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
                   <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Arming</h1>
                   <div style={{ marginTop: 6, color: "#6b7280", fontSize: ".8rem" }}>What each hub is holding</div>
                 </div>
-                <button onClick={onExit} style={bGhost}>Back</button>
+                <button className="b2-dup" onClick={onExit} style={bGhost}>Back</button>
               </div>
               <ArmingTab products={products} viewer={viewer} flash={flash} />
             </>
@@ -961,7 +965,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
           <>
             <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: "1rem" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Engine Policy</h1>
+                <h1 className="b2-dup" style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Engine Policy</h1>
                 <div style={{ marginTop: 6, color: "#6b7280", fontSize: ".8rem" }}>
                   {stamp ? `Last changed ${fmtWhen(stamp.at)}` : "No changes recorded yet"}
                 </div>
@@ -970,7 +974,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
                 <button onClick={() => load(true)} disabled={loading} style={{ ...bGhost, opacity: loading ? .5 : 1 }}>
                   {loading ? "…" : "Refresh"}
                 </button>
-                <button onClick={onExit} style={bGhost}>Back</button>
+                <button className="b2-dup" onClick={onExit} style={bGhost}>Back</button>
               </div>
             </div>
 
@@ -1046,7 +1050,7 @@ function Tile({ label, value }) {
   return (
     <div style={{ ...GLASS, padding: ".85rem .9rem", minWidth: 0 }}>
       <div style={{ color: GRAY, fontSize: ".7rem", textTransform: "uppercase", letterSpacing: ".04em" }}>{label}</div>
-      <div style={{ fontSize: "1.4rem", fontWeight: 700, marginTop: 4 }}>{value}</div>
+      <div style={{ fontSize: "1.6rem", fontWeight: 300, lineHeight: 1.15, marginTop: 4 }}>{value}</div>
     </div>
   );
 }
@@ -1213,6 +1217,8 @@ function CategoryDetail({
   groupable, onAddMember, onRemoveMember, onToggleArmed,
   onPreview, onSave, onBack, onPanel, onOpenRows, onRowField, onSaveRows, onRevert, onOpenMember,
 }) {
+  useInnerBack(onBack, parent ? parent.label : "Engine policy"); // the header's Back closes this page first
+  useInnerBack(panel ? () => onPanel("") : null, "the policy"); // "old rows" and "History": Back does what their own button does
   const armed = c.armedEffective || [];
   // The links that are on (policyFollow.js): { "marathon-pine": "trophy" }.
   const linkedTo = census?.policyFollow || null;
@@ -1235,7 +1241,6 @@ function CategoryDetail({
           </div>
           <div style={{ marginTop: 8, color: GRAY, fontSize: ".85rem" }}>{headline}</div>
         </div>
-        <button onClick={onBack} style={bGhost}>{parent ? `Back to ${parent.label}` : "Back"}</button>
       </div>
 
       {/* A MEMBER opened from inside its group: one line, because it is the
@@ -1473,7 +1478,7 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
           <div key={r.loc} className="ep-box" data-loc={r.loc}>
             <div className="ep-box-head">
               <div className="ep-loc-name">
-                <span aria-hidden="true" style={{ fontSize: "1rem" }}>{locIcon(r.loc)}</span>
+                <span className="b2-dup" aria-hidden="true" style={{ fontSize: "1rem" }}>{locIcon(r.loc)}</span>
                 <span style={{ fontWeight: 600, fontSize: ".93rem" }}>{locLabel(r.loc)}</span>
                 {/* Armed through the policy template: no numbers of its own,
                     so nothing here is saved for it and it keeps following. */}
@@ -1495,7 +1500,7 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
                     does. */}
                 {inDraft && r.armed && (
                   <span data-scope-fixed title="These numbers reach only the products this location already stocks. A new product gets them once it is Solved here."
-                    style={{ ...bGray, ...smallBtn, cursor: "default" }}>Carried only</span>
+                    className="ep-scope">Carried only</span>
                 )}
                 {inDraft && !r.armed && (
                   <span title={`Arming sets how many to keep, not where to keep it. These numbers reach the ${r.productsCarried} product${r.productsCarried === 1 ? "" : "s"} ${locLabel(r.loc)} already stocks in this category — including any that have sold out — and no others.`}
@@ -1709,7 +1714,7 @@ function PreviewPanel({ preview, keyNow, cap, busy, category, errors, onRun }) {
 function Stat({ label, value, of, warn }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: "1.35rem", fontWeight: 700, color: warn ? AMBER : "#fff" }}>{value}</div>
+      <div style={{ fontSize: "1.7rem", fontWeight: 300, lineHeight: 1.15, color: warn ? AMBER : "#fff" }}>{value}</div>
       <div style={{ color: GRAY, fontSize: ".74rem" }}>{label}</div>
       {of && <div style={{ color: "#4b5563", fontSize: ".7rem", lineHeight: 1.35 }}>{of}</div>}
     </div>

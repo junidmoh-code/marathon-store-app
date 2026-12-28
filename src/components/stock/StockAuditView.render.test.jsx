@@ -205,8 +205,8 @@ describe("StockAuditView", () => {
     expect(s).toContain("Nike Tee Black");
     // formatSize is the app's own clothing labelling ("S" -> "S-30"), so the
     // line reads the way every other screen reads.
-    expect(s).toContain("S-30 4");
-    expect(s).toContain("M-32 1");
+    expect(s).toContain("S-30 ×4");
+    expect(s).toContain("M-32 ×1");
     expect(s).toContain("slow");
   });
 

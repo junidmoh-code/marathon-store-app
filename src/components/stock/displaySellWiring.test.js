@@ -1,11 +1,12 @@
 // Display pair selling (Junid, 10 Dec 2026): source pins for the wiring that
 // lives inside App.jsx and cannot be mounted cheaply.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
-const APP = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../App.jsx"), "utf8");
+const APP = appSource();
 
 describe("display pair selling wiring", () => {
   it("every size grid asks the 14-day prompt before selecting or adding", () => {
@@ -25,7 +26,8 @@ describe("display pair selling wiring", () => {
     expect(APP).toContain("update(ref(database, salePath), { cancelled: true })");
   });
   it("the counter is drawn on both layouts", () => {
-    expect(APP).toContain("<DisplaySellCounter sold={displaySoldToday} />");
+    // phone: its room is kept, hidden, only while the number is not known yet
+    expect(APP).toContain('<DisplaySellCounter sold={displaySoldToday ?? 0} style={displaySoldToday === null ? { visibility: "hidden" } : null} />');
     expect(APP).toContain("<DisplaySellCounter sold={displaySoldToday} style=");
   });
 });

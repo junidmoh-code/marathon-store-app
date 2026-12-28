@@ -55,7 +55,7 @@ const safeSeg = (s) => {
 function writeError(err) {
   const msg = String(err?.message || err);
   if (/permission[_ ]denied/i.test(msg)) {
-    return { ok: false, message: "Not saved — the database refused this write. Shopify publishing changes are limited to Junid or a stock admin; if that's you, check you're still signed in and try again." };
+    return { ok: false, message: "Not saved — the database refused this write. Shopify publishing changes are limited to an owner or a stock admin; if that's you, check you're still signed in and try again." };
   }
   return { ok: false, message: msg };
 }

@@ -32,7 +32,7 @@
 // brand word typed here cannot reach the storefront through this path, and
 // aiStudioCore.test.js pins that.
 import React, { useEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { FONT, GRAY, RED, AMBER, BLUE_L, GREEN, bBlue, bGray, bGreen, tabOn, tabOff, input as inputStyle } from "../stock/ui";
 import { uploadPublishPhoto } from "./photoTools";
@@ -244,7 +244,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       // means a compromised or simply changed response cannot make this browser
       // fetch an arbitrary host and launder the result into the catalogue.
       if (!String(candidate.proposedUrl).startsWith(APP_STORAGE_PREFIX)) {
-        setErr("The server returned an image from somewhere other than this shop's own storage. Nothing has been saved. This should not happen — tell Junid before using AI Studio again.");
+        setErr("The server returned an image from somewhere other than this shop's own storage. Nothing has been saved. This should not happen — tell the owner before using AI Studio again.");
         return;
       }
       const res = await fetch(candidate.proposedUrl);

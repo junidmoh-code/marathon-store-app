@@ -36,10 +36,13 @@
 // Permission toggles bypass the Cloud Function — RTDB rules already require the
 // super-admin email on /users writes, and the UI is super-admin gated.
 
+import ScreenFrame from "./sky/ScreenFrame.jsx";
+import { SheetBack } from "./sky/innerBack.js";
+import { go, here, leaveIfStillOn, leaveScreen, useAddress } from "./sky/wayBack.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, update } from "firebase/database";
 import { subscribeLivePath } from "../utils/sharedLiveRead";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { database, functions } from "../firebase";
 import { SHOP_IDS, SHOP_LABELS } from "../utils/stores";
 import { PERMISSION_GROUPS, ALL_PERMISSIONS, STOCK_PERM_KEYS, ROLE_DEFAULT_PERMS, permFlagsFor } from "./permissionCatalog";
@@ -54,7 +57,7 @@ const FONT       = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-se
 const BG         = "#000";
 const CARD       = "#1c1c1e";              // iOS grouped-list bg
 const CARD_HOVER = "#2c2c2e";
-const DIVIDER    = "rgba(84,84,88,.6)";
+const DIVIDER    = "var(--id-line)";
 const BLUE       = "#4A7FFF";
 const BLUE_L     = "#6A9FFF";
 const GREEN      = "#34C759";              // iOS switch-on / "Saved"
@@ -120,8 +123,7 @@ const deleteStaffUserFn   = httpsCallable(functions, "deleteStaffUser");
 const updateStaffPasswordFn = httpsCallable(functions, "updateStaffPassword");
 
 // ─── Hash routing helpers ────────────────────────────────────────────────────
-function parseHash() {
-  const h = typeof window === "undefined" ? "" : window.location.hash;
+function parseHash(h) {
   if (h === "#admin/users" || h === "#admin/users/") return { view: "list", uid: null };
   const m = h.match(/^#admin\/users\/(.+)$/);
   if (m) return { view: "detail", uid: decodeURIComponent(m[1]) };
@@ -176,10 +178,10 @@ export default function UserManagement({ authUser, onExit }) {
 function UserManagementAuthed({ authUser, onExit }) {
   const [users,     setUsers]     = useState([]);
   const [loading,   setLoading]   = useState(true);
-  const [route,     setRoute]     = useState(() => parseHash() || { view: "list", uid: null });
+  // The list or one person, by address: opening, Back and forward all go through the one way back (sky/wayBack.js).
+  const route = parseHash(useAddress()) || { view: "list", uid: null };
   const [showAdd,   setShowAdd]   = useState(false);
   const [granting,  setGranting]  = useState(false);
-  const listScrollRef = useRef(0);
 
   // /users subscription. Reached only via the gate above, so a viewer who is
   // refused never opens it — the listener used to be registered during the same
@@ -203,40 +205,10 @@ function UserManagementAuthed({ authUser, onExit }) {
     return () => unsub();
   }, [authUser]);
 
-  // Hash-change listener so list→detail navigation + back/forward buttons drive
-  // the UI. CRITICAL — DO NOT add anything to the dep array.
-  //
-  // Earlier this effect had [onExit] as its dep array. App.jsx passes a fresh
-  // `onExit` function reference on every render, so the effect re-ran every
-  // parent render — cleaning up and re-attaching the listener constantly. In
-  // production that churn was wide enough that the listener was missing when
-  // the asynchronously-dispatched hashchange event fired after a row tap. The
-  // URL bar would update (proof the click + hash assignment worked) but the
-  // component never re-rendered into the detail view; only a manual page
-  // refresh fixed it because that re-ran the parseHash() initial-state
-  // calculation. See PR #12 for the diagnosis chain.
-  //
-  // Fix: empty deps. Listener attaches ONCE on mount, persists for the
-  // component lifetime, never churns. The `onExit?.()` branch was also
-  // removed — App.jsx's wantUserMgmt detection already unmounts this
-  // component when the hash leaves /admin/users, so calling onExit from
-  // here is redundant.
-  useEffect(() => {
-    const onHashChange = () => {
-      setRoute(parseHash() || { view: "list", uid: null });
-    };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
-
   const goToDetail = (uid) => {
-    listScrollRef.current = window.scrollY;
-    window.location.hash = `#admin/users/${uid}`;
+    go({ hash: `#admin/users/${uid}` });
   };
-  const goToList = () => {
-    window.location.hash = "#admin/users";
-    requestAnimationFrame(() => window.scrollTo(0, listScrollRef.current));
-  };
+  const goToList = leaveScreen;
 
   const isDetail = route.view === "detail";
   const selectedUser = isDetail ? users.find((u) => u.uid === route.uid) : null;
@@ -312,6 +284,8 @@ function UserManagementAuthed({ authUser, onExit }) {
           onBack={goToList}
         />
       )}
+      {/* The screen's own frame at once, never an empty page with one word (ScreenFrame, as every opening screen). */}
+      {isDetail && !selectedUser && loading && <ScreenFrame name="users" />}
       {isDetail && !selectedUser && !loading && (
         <NotFoundView onBack={goToList} />
       )}
@@ -335,9 +309,9 @@ function NotAuthorized({ onExit }) {
                   display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "1rem", gap: 16 }}>
       <div style={{ fontSize: 22, fontWeight: 600 }}>Not authorized</div>
       <div style={{ color: TEXT_2, fontSize: 14, textAlign: "center", maxWidth: 320 }}>
-        Only a super-admin (Junid or Jafer) can manage staff accounts.
+        Only an owner can manage staff accounts.
       </div>
-      <button onClick={onExit} style={primaryBtn}>Back to home</button>
+      <button className="one-back" onClick={onExit} style={primaryBtn}>Back to home</button>
     </div>
   );
 }
@@ -361,35 +335,23 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
   // dedicated large-title row below the bar.
   return (
     <>
-      <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 10, background: "rgba(0,0,0,.85)", backdropFilter: "blur(10px)",
-                    borderBottom: `1px solid ${DIVIDER}`, padding: "12px 16px",
-                    display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button onClick={onExit} style={{ ...linkBtn, display: "flex", alignItems: "center", gap: 4 }}>
-          <ChevronLeft /> Exit
-        </button>
-        <div style={{ fontSize: 17, fontWeight: 600 }}>Staff</div>
-        <div style={{ width: 50 }} aria-hidden />
-      </div>
-
-      <div style={{ maxWidth: 600, margin: "0 auto", padding: "20px 16px" }}>
+      {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
+      <div style={{ maxWidth: 600, margin: "0 auto", padding: "8px var(--id-edge) 24px" }}>
         {/* Large-title row: matches iOS "large title with primary action" pattern. */}
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between",
-                      gap: 12, padding: "6px 4px 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between",
+                      gap: 12, padding: "2px 2px 12px" }}>
           <div>
-            <div style={{ fontSize: 28, fontWeight: 700, color: "#fff", letterSpacing: "-0.01em", lineHeight: 1.1 }}>
-              Staff
-            </div>
-            <div style={{ fontSize: 12, color: TEXT_2, marginTop: 4 }}>
-              {loading ? "Loading…" : `${users.length} ${users.length === 1 ? "member" : "members"}`}
+            <div className="id-onsky" style={{ fontSize: 14, marginTop: 4 }}>
+              {loading ? "\u00a0" : `${users.length} ${users.length === 1 ? "member" : "members"}`}
             </div>
           </div>
           <button onClick={onAdd}
-                  style={{ ...primaryBtn, padding: "8px 14px", fontSize: 13, whiteSpace: "nowrap", flexShrink: 0 }}>
+                  style={{ ...primaryBtn, minHeight: 40, padding: "8px 16px", fontSize: 14, whiteSpace: "nowrap", flexShrink: 0 }}>
             + Add staff
           </button>
         </div>
 
-        <div style={{ background: CARD, borderRadius: 12, overflow: "hidden" }}>
+        {loading && users.length === 0 ? <ScreenFrame name="users" /> : <div className="id-list">
           {users.map((u, i) => (
             <UserRow key={u.uid} user={u} onClick={() => onSelect(u.uid)} divider={i < users.length - 1} />
           ))}
@@ -398,7 +360,7 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
               No staff yet. Tap "+ Add staff" to create the first account.
             </div>
           )}
-        </div>
+        </div>}
       </div>
     </>
   );
@@ -423,15 +385,7 @@ function UserRow({ user, onClick, divider }) {
          onTouchStart={() => setActive(true)}
          onTouchEnd={() => setActive(false)}
          onTouchCancel={() => setActive(false)}
-         style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px",
-                  cursor: "pointer",
-                  background: active ? "#3a3a3c" : hover ? CARD_HOVER : "transparent",
-                  borderBottom: divider ? `1px solid ${DIVIDER}` : "none",
-                  transform: active ? "scale(0.99)" : "scale(1)",
-                  transition: "background 80ms, transform 80ms",
-                  width: "100%", textAlign: "left",
-                  border: "none", color: "inherit", font: "inherit",
-                  appearance: "none" }}>
+         className="id-listrow" data-divider={divider ? "" : undefined} data-hover={hover || active ? "" : undefined}>
       <AvatarCircle name={user.displayName} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
@@ -447,8 +401,8 @@ function UserRow({ user, onClick, divider }) {
             </span>
           )}
         </div>
-        <div style={{ fontSize: 12, color: TEXT_2, marginTop: 1, display: "flex", alignItems: "center", gap: 6 }}>
-          <span>@{user.username || "?"}</span>
+        <div style={{ fontSize: 12, color: TEXT_2, marginTop: 1, display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>@{user.username || "?"}</span>
           <span>·</span>
           <RoleBadge role={user.role} />
           <span>·</span>
@@ -464,9 +418,9 @@ function AvatarCircle({ name }) {
   const initials = initialsFromName(name);
   return (
     <div style={{ width: 36, height: 36, borderRadius: 999, flexShrink: 0,
-                  background: "linear-gradient(135deg, rgba(60,110,255,.4), rgba(106,159,255,.6))",
+                  background: "var(--id-face-bg)",
                   display: "flex", alignItems: "center", justifyContent: "center",
-                  fontSize: 13, fontWeight: 600, color: "#fff", letterSpacing: "0.02em" }}>
+                  fontSize: 13, fontWeight: 500, color: "var(--id-face-ink)", letterSpacing: "0.02em" }}>
       {initials}
     </div>
   );
@@ -700,12 +654,13 @@ function UserDetailView({ user, onBack }) {
   }
 
   async function handleDelete() {
+    const from = here().id;
     setBusy(true);
     setError(null);
     try {
       await deleteStaffUserFn({ uid: user.uid });
       setShowConfirmDelete(false);
-      onBack();   // back to list; the /users subscription will drop this row
+      leaveIfStillOn(from);   // back to list, unless the person has gone back already; the /users subscription will drop this row
     } catch (err) {
       console.error("UserDetail: delete failed:", err);
       setError(friendlyError(err));
@@ -738,7 +693,7 @@ function UserDetailView({ user, onBack }) {
         {error && <ErrorBanner onDismiss={() => setError(null)}>{error}</ErrorBanner>}
 
         {/* Identity card */}
-        <div style={{ background: CARD, borderRadius: 12, padding: "20px 16px",
+        <div className="um-card" style={{ background: CARD, borderRadius: 12, padding: "20px 16px",
                       display: "flex", alignItems: "center", gap: 14, marginBottom: 22 }}>
           <AvatarCircle name={user.displayName} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -764,7 +719,7 @@ function UserDetailView({ user, onBack }) {
           {PRESETS.map((r) => (
             <button key={r.key}
                     onClick={() => onTapRole(r.key)}
-                    style={{ flex: 1, minWidth: 92, padding: "9px 10px",
+                    style={{ flex: "0 0 auto", minHeight: 40, padding: "9px 16px",
                              background: "transparent", border: `1px solid ${localRole === r.key ? BLUE : TEXT_3}`,
                              color: localRole === r.key ? BLUE_L : "#fff",
                              borderRadius: 999, fontSize: 13, fontWeight: 600, cursor: "pointer",
@@ -778,7 +733,7 @@ function UserDetailView({ user, onBack }) {
         {PERMISSION_GROUPS.map((group) => (
           <div key={group.title} style={{ marginBottom: 14 }}>
             <div style={{ fontSize: 11, color: TEXT_2, padding: "0 4px 6px", fontWeight: 600 }}>{group.title}</div>
-            <div style={{ background: CARD, borderRadius: 12, overflow: "hidden" }}>
+            <div className="um-card" style={{ background: CARD, borderRadius: 12, overflow: "hidden" }}>
               {group.perms.map((p, i) => (
                 <PermissionRow
                   key={p.key}
@@ -804,13 +759,13 @@ function UserDetailView({ user, onBack }) {
           value={localStockRole}
           onChange={setStockRole}
         />
-        <div style={{ fontSize: 11, padding: "6px 4px 0", marginBottom: 22, lineHeight: 1.5,
+        <div className="sky-small" style={{ fontSize: 11, padding: "6px 4px 0", marginBottom: 22, lineHeight: 1.5,
                       color: stockHint ? GREEN : TEXT_2, transition: "color 200ms" }}>
           {stockHint || "The one thing that isn’t a toggle — you pick a single level, because the till & database enforce it as one. Auto-set when you switch on a Stock permission above."}
         </div>
 
         <SectionRow label="Store Access" saved={savedKeys.has("destShop")} saving={savingKey === "destShop"} />
-        <div style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 8 }}>
+        <div className="um-card" style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 8 }}>
           {[{ id: "", label: "All stores (no restriction)" },
             ...SHOP_IDS.map((id) => ({ id, label: SHOP_LABELS[id] }))].map((opt, i, arr) => {
             const on = (localDestShop || "") === opt.id;
@@ -829,7 +784,7 @@ function UserDetailView({ user, onBack }) {
             );
           })}
         </div>
-        <div style={{ fontSize: 11, color: TEXT_2, padding: "0 4px", marginBottom: 22, lineHeight: 1.5 }}>
+        <div className="sky-small" style={{ fontSize: 11, color: TEXT_2, padding: "0 4px", marginBottom: 22, lineHeight: 1.5 }}>
           {localDestShop
             ? <>Sees &amp; acts on <span style={{ color: BLUE_L }}>{SHOP_LABELS[localDestShop]}</span> orders only — enforced at the database. Keep warehouse &amp; admin on “All stores”.</>
             : "All stores — no restriction (correct for warehouse & admin). Pick a shop to lock a store assistant to one store."}
@@ -858,7 +813,7 @@ function UserDetailView({ user, onBack }) {
         </div>
 
         <SectionRow label="Security" />
-        <div style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 32 }}>
+        <div className="um-card" style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 32 }}>
           <button onClick={() => setShowResetPin(true)}
                   style={tappableRow}>
             <span style={{ color: BLUE }}>Reset PIN</span>
@@ -907,14 +862,11 @@ function UserDetailView({ user, onBack }) {
 
 function TopBar({ title, onBack }) {
   return (
-    <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 10, background: "rgba(0,0,0,.85)", backdropFilter: "blur(10px)",
-                  borderBottom: `1px solid ${DIVIDER}`, padding: "12px 16px",
-                  display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-      <button onClick={onBack} style={{ ...linkBtn, display: "flex", alignItems: "center", gap: 2 }}>
+    <div className="b2-dup" style={{ padding: "4px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <button type="button" className="id-btn" onClick={onBack}>
         <ChevronLeft /> Staff
       </button>
-      <div style={{ fontSize: 17, fontWeight: 600 }}>{title}</div>
-      <div style={{ width: 50 }} />
+      {title !== "Staff" && <div style={{ fontSize: 17, fontWeight: 500 }}>{title}</div>}
     </div>
   );
 }
@@ -955,7 +907,7 @@ function SavedChip({ saved, saving }) {
 // pick-one settings (Stock work, Store access).
 function RadioList({ options, value, onChange, bg = CARD }) {
   return (
-    <div style={{ background: bg, borderRadius: 12, overflow: "hidden" }}>
+    <div className="um-card" style={{ background: bg, borderRadius: 12, overflow: "hidden" }}>
       {options.map((opt, i) => {
         const on = (value || "") === (opt.key || "");
         return (
@@ -1034,6 +986,7 @@ function Toggle({ on, onChange, busy, disabled }) {
   return (
     <button type="button"
             role="switch"
+            className="id-sw"
             aria-checked={on}
             disabled={disabled}
             onMouseDown={() => setPress(true)}
@@ -1044,7 +997,7 @@ function Toggle({ on, onChange, busy, disabled }) {
             onClick={() => { if (!disabled) onChange(!on); }}
             style={{ width: 51, height: 31, borderRadius: 999, border: "none", padding: 0, position: "relative",
                      flexShrink: 0, cursor: disabled ? "default" : "pointer",
-                     background: on ? GREEN : "#39393d",
+                     background: on ? "var(--sky-fill)" : "var(--id-switch-off)",
                      opacity: disabled ? 0.5 : 1,
                      transition: "background 260ms cubic-bezier(.4,0,.2,1)" }}>
       <span style={{ position: "absolute", top: 2, left: 2, height: 27,
@@ -1082,7 +1035,7 @@ function ResetPinModal({ userName, busy, onClose, onSave }) {
   }
 
   return (
-    <ModalShell onClose={onClose}>
+    <ModalShell onClose={onClose} busy={busy}>
       <form onSubmit={submit}>
         <div style={modalTitle}>Reset PIN for {userName}</div>
         <div style={{ color: TEXT_2, fontSize: 13, marginBottom: 16 }}>
@@ -1091,6 +1044,7 @@ function ResetPinModal({ userName, busy, onClose, onSave }) {
         <input
           autoFocus
           type="password"
+          autoComplete="one-time-code" /* or an iPhone offers a made-up long password in place of the number pad */
           inputMode="numeric"
           pattern="[0-9]*"
           maxLength={4}
@@ -1177,7 +1131,7 @@ function AddStaffModal({ onClose, onCreated }) {
   }
 
   return (
-    <ModalShell onClose={onClose}>
+    <ModalShell onClose={onClose} busy={busy}>
       <form onSubmit={submit}>
         <div style={modalTitle}>Add staff</div>
 
@@ -1206,14 +1160,15 @@ function AddStaffModal({ onClose, onCreated }) {
 
         <FormField label="PIN" hint="4 digits. They use this to sign in.">
           <input
-            type="password"
+            type="text" /* not a password box: beside a new username an iPhone offers a made-up password in place of the number pad. The digits still show as dots. */
+            autoComplete="off"
             inputMode="numeric"
             pattern="[0-9]*"
             maxLength={4}
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
             placeholder="••••"
-            style={{ ...textInput, letterSpacing: "0.4em" }}
+            style={{ ...textInput, letterSpacing: "0.4em", WebkitTextSecurity: "disc" }}
           />
         </FormField>
 
@@ -1323,12 +1278,12 @@ function ConfirmDialog({ title, body, confirmLabel, danger, busy, onConfirm, onC
 
 // ─── Shared shell / banners ──────────────────────────────────────────────────
 
-function ModalShell({ onClose, narrow, children }) {
+function ModalShell({ onClose, busy = false, narrow, children }) {
   return (
     <div onClick={onClose || undefined}
          style={{ position: "fixed", inset: 0, zIndex: 10000,
-                  background: "rgba(0,0,0,.65)", backdropFilter: "blur(6px)",
-                  display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+                  background: "rgba(0,0,0,.65)",
+                  display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={onClose || (() => {})} can={!!onClose && !busy} />
       <div onClick={(e) => e.stopPropagation()}
            style={{ width: "100%", maxWidth: narrow ? 340 : 420,
                     background: "#1c1c1e", border: `1px solid ${DIVIDER}`,
@@ -1356,7 +1311,7 @@ function ErrorBanner({ children, onDismiss }) {
 
 function ChevronRight() {
   return (
-    <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke={TEXT_3} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg className="um-chev" width="10" height="16" viewBox="0 0 10 16" fill="none" stroke={TEXT_3} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="2 2 8 8 2 14"/>
     </svg>
   );

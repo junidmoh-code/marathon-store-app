@@ -4,6 +4,7 @@
 // denial names the fix (ask an admin about access); everything else still
 // carries the underlying error text for the admin to read.
 
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { saveFailureMessage } from "./saveFailureMessage.js";
 
@@ -76,8 +77,7 @@ import { fileURLToPath } from "node:url";
 
 describe("a failed product write never claims a reservation landed", () => {
   it("App.jsx no longer carries the pre-claim 'already reserved' error", () => {
-    const app = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), "..", "App.jsx"), "utf8");
+    const app = appSource();
     expect(app).not.toMatch(/was already\s+.?reserved for id/);
     expect(app).not.toMatch(/failed AFTER the style-code claim/);
   });

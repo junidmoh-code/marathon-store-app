@@ -16,6 +16,7 @@
 //           whole pool. Marathon Pine is exempt, by config, not by code.
 //   MERGE PICKER / DEACTIVATED LIST  keep them by design.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -52,7 +53,7 @@ describe("browsableProducts — the one browse filter", () => {
 });
 
 describe("the ordering grid (App.jsx AssistantView) — phone AND desktop", () => {
-  const app = read("../../App.jsx");
+  const app = appSource();
   it("gates the WHOLE pool, so browse and search cannot disagree", () => {
     // 2026-09-05, BUG 1: the gate moved from `browse` into `base` — the single
     // pool the grid, the Fuse index, the code-hit branch, the desktop overlay
@@ -88,9 +89,16 @@ describe("the ordering grid (App.jsx AssistantView) — phone AND desktop", () =
   });
   it("a deactivated product that DOES surface (an exempt store) is marked on every card", () => {
     // phone photo grid, CR refill card, desktop card
-    expect(app).toContain("{p.name}{isDeactivated(p) && <DeactivatedChip small />}");
+    // phone photo grid (the sky AssistantPhone card, fed from App.jsx)
+    const phone = read("../sky/AssistantPhone.jsx");
+    // The chip slot also carries Pine/Concrete's UNAVAILABLE (main #878); the
+    // deactivated chip still comes first.
+    expect(app).toContain("renderDeactivated={(p) => (isDeactivated(p) ? <DeactivatedChip small />");
+    expect(app).toContain("isDead={deadForOrder}");
+    expect(phone).toContain("{renderDeactivated ? renderDeactivated(p) : null}");
+    expect(phone).toContain("Deactivated — no sizes on offer");
+    // CR refill card
     expect(app).toContain("{product.name}{isDeactivated(product) && <DeactivatedChip small />}");
-    expect(app).toContain('Deactivated — no sizes on offer');
   });
 });
 

@@ -3,10 +3,16 @@
 // re-reads no rows when nothing changed, and never loses a tick.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import "fake-indexeddb/auto";
+const boot = vi.hoisted(() => ({ reloaded: false }));
+const layer = vi.hoisted(() => ({ make: () => null }));
+vi.mock("./standIn", () => ({ SHAPES: "", standIn: (...a) => layer.make(...a) }));
+const way = vi.hoisted(() => ({ kept: undefined, own: 0, held: null }));
+vi.mock("../sky/wayBack.js", async (real) => ({ ...(await real()), keptValue: (n) => (n === "NewArrivals.place" ? way.kept : undefined), holdKept: (n, ref) => { if (n === "NewArrivals.place") way.held = ref; return () => {}; }, placeMyself: () => { way.own++; } }));
+vi.mock("../sky/openAtTop.js", async (real) => { const m = await real(); return { ...m, reloadedOn: (re) => boot.reloaded || m.reloadedOn(re) }; });
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import BlackFridayScreen, { ERROR_RETRY_MS, addPages, fromHead, isComplete, moveCounts, countKeys, withPatches } from "./BlackFridayScreen";
-import { saveListIdb, loadListIdb } from "./cardState";
+import { saveListIdb, loadListIdb, stepsTo } from "./cardState";
 
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M-XL", kind: "clothing", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
   use: "current", genId: null, generatedUrl: null, generations: 0, generating: false, styleApproved: true, tab: "review", changedSinceApproval: false, posted: null, ...over });
@@ -43,7 +49,8 @@ const flush = () => act(async () => { for (let i = 0; i < 5; i++) await new Prom
 const text = (node) => (typeof node === "string" ? node : (node.children || []).map(text).join(""));
 const byId = (r, id) => r.root.find((n) => n.props && n.props["data-testid"] === id && typeof n.type === "string");
 const has = (r, id) => r.root.findAll((n) => n.props && n.props["data-testid"] === id && typeof n.type === "string").length > 0;
-async function mount(api) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} />); }); await flush(); return r; }
+// headerTools: House Styles and Select are off the screen (26 Dec 2026); what they do is kept and tested through them.
+async function mount(api, headerTools = true) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} headerTools={headerTools} />); }); await flush(); return r; }
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), clear: () => m.clear() }; };
 
 beforeEach(async () => {
@@ -289,7 +296,7 @@ describe("a phone whose copy is a day old", () => {
     expect(text(byId(r, "not-loaded"))).toContain("Loading the latest list");
     await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
     await flush();
-    expect(text(byId(r, "tab-new"))).toBe("New Arrivals (69)");
+    expect(text(byId(r, "tab-new"))).toBe("New (69)");
     expect(has(r, "row-n00")).toBe(true);
     expect(has(r, "not-loaded")).toBe(false);
     expect(text(byId(r, "tab-approved"))).toBe("Approved (0)"); // the posted item has left Approved…
@@ -307,7 +314,7 @@ describe("a phone whose copy is a day old", () => {
       const r = await mount(api);
       await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
       await flush();
-      expect(text(byId(r, "tab-new"))).toBe("New Arrivals (69)");
+      expect(text(byId(r, "tab-new"))).toBe("New (69)");
       expect(api.pages.mock.calls.every(([tab]) => tab === "posted")).toBe(true);
       await act(async () => { byId(r, "tab-new").props.onClick(); });
       expect(has(r, "row-n00")).toBe(true);
@@ -357,6 +364,149 @@ describe("a phone whose copy is a day old", () => {
     expect(has(r2, "row-n00")).toBe(true);
     expect(has(r2, "new-bar")).toBe(false);
     expect(api.list).not.toHaveBeenCalled(); // a list this fresh needs no 4 MB read
+    // Closed now: the phone keeps every card of the list, not the first page alone, and the next opening reads the older ones again
+    // even when the server's list is still the same one (27 Dec 2026).
+    await act(async () => { await new Promise((ok) => setTimeout(ok, 1700)); });
+    const kept = await loadListIdb();
+    expect(kept.partial).toBe("newArrivals");
+    expect(kept.newArrivals.length).toBe(PAGE + 9); // (the 25 of the old list, 9 new ones on top)
+    await act(async () => { r2.unmount(); });
+    hang = false; api.pages.mockClear();
+    globalThis.window = { scrollY: 900, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    try { await mount(api); expect(api.pages).toHaveBeenCalledWith("newArrivals", 1, expect.any(Number)); } finally { delete globalThis.window; }
+  });
+  it("new stock pushes the last loaded rows down a page: that page is read too, no loaded card counts as gone", async () => {
+    onTab("newArrivals");
+    const t = today(), all = t.rows.slice(0, 51); // one full page (25) on the card, then one more on top
+    const headOf = (rows, at) => ({ ...t.head, at, counts: { ...t.head.counts, newArrivals: rows.length }, first: { ...t.head.first, newArrivals: rows.slice(0, PAGE) } });
+    let rows = all.slice(1), cur = headOf(rows, Date.now() - 1000);
+    const api = { ...fakeApi(makeServer()), head: vi.fn(async () => cur), list: vi.fn(() => new Promise(() => {})),
+      pages: vi.fn(async (tab, from, n) => ({ tab, from, at: cur.at, pages: Array.from({ length: n }, (_, i) => ({ at: cur.at, rows: rows.slice((from + i) * PAGE, (from + i + 1) * PAGE) })).filter((p) => p.rows.length) })) };
+    globalThis.window = { scrollY: 900, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    try {
+      await saveListIdb({ ...fromHead(cur), newArrivals: rows, pages: { newArrivals: 2, review: 1, approved: 1, posted: 1 } });
+      const r = await mount(api);
+      rows = all; cur = headOf(rows, Date.now()); api.pages.mockClear();
+      await act(async () => { byId(r, "refresh").props.onClick(); });
+      await flush();
+      const asked = api.pages.mock.calls.filter((c) => c[0] === "newArrivals").map((c) => c[1] + c[2]);
+      expect(Math.max(0, ...asked)).toBe(2); // the card holds page 1; its last row stands on page 2 now
+    } finally { delete globalThis.window; }
+  });
+  it.each([["before the list", true], ["in the same moment as the list", false]])("photos waiting for review, their answer %s: nobody touched the screen, so no card goes grey and the newest stock is on top", async (_, first) => {
+    onTab("newArrivals");
+    const t = today(), rows = t.rows.slice(0, 80);
+    const head = { ...t.head, counts: { ...t.head.counts, newArrivals: rows.length }, first: { ...t.head.first, newArrivals: rows.slice(0, PAGE) } };
+    let list, queue;
+    const api = { ...fakeApi(makeServer()), head: vi.fn(() => new Promise((ok) => { list = () => ok(head); })), list: vi.fn(() => new Promise(() => {})),
+      genQueue: vi.fn(), genStatus: vi.fn(() => new Promise((ok) => { queue = () => ok({ queued: [], review: [3, 9].map((i) => ({ pid: rows[i].pid, at: 5, row: rows[i] })) }); })) };
+    globalThis.window = { scrollY: 0, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    try {
+      await saveListIdb({ ...fromHead({ ...head, at: 4000 }), newArrivals: rows.slice(1), pages: { newArrivals: 4, review: 1, approved: 1, posted: 1 } }); // yesterday: all but the newest
+      const r = await mount(api);
+      expect(queue).toBeTypeOf("function");
+      if (first) { await act(async () => { queue(); }); await flush(); await act(async () => { list(); }); } else await act(async () => { list(); await Promise.resolve(); await Promise.resolve(); queue(); });
+      await flush();
+      expect(has(r, "new-bar")).toBe(false);
+      expect(has(r, `row-${rows[0].pid}`)).toBe(true);
+      expect(JSON.stringify(r.toJSON())).not.toMatch(/Changed — tap/);
+    } finally { delete globalThis.window; }
+  });
+  it.each([[0, false], [900, true]])("left at %i px, opened again with new stock above: held to the card he saw only when he stood further down", async (y, held) => {
+    onTab("newArrivals");
+    const t = today(), pid = t.rows[1].pid; // the card that stood on top; rows[0] came since
+    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: y, anchor: { pid, top: 200 } }));
+    boot.reloaded = true;
+    const looked = [], win = { scrollY: y, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    globalThis.window = win; globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [], querySelector: (q) => { looked.push(q); return null; } };
+    try {
+      const r = await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => t.head), pages: vi.fn(() => new Promise(() => {})) });
+      await act(async () => { await new Promise((ok) => setTimeout(ok, 40)); });
+      expect(looked.some((q) => q.includes(pid))).toBe(held);
+      // The screen closed while it still looks for the card: the page is left alone from then on.
+      await act(async () => { r.unmount(); });
+      const to = vi.fn(); win.scrollTo = to; win.scrollBy = to; win.scrollY = 300; // (the next screen, at its own place)
+      await new Promise((ok) => setTimeout(ok, 40));
+      expect(to).not.toHaveBeenCalled();
+    } finally { boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
+  });
+  it("an iPhone that still reports the top of the page for some frames after it was told to scroll: the list ends on the card he left, not twice as far down", async () => {
+    onTab("newArrivals");
+    const t = today(), pid = t.rows[8].pid; // its place on the page: 1340 px, so with the page at 1197 it stands at 143
+    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: 1197, anchor: { pid, top: 143 } }));
+    boot.reloaded = true;
+    const late = [], win = { scrollY: 0, addEventListener: () => {}, removeEventListener: () => {} };
+    let frame = 0;
+    const arrives = (f) => late.push({ at: frame + 4, f });
+    win.scrollTo = (x, y) => arrives(() => { win.scrollY = y; }); win.scrollBy = (x, d) => arrives(() => { win.scrollY += d; });
+    globalThis.window = win;
+    let asked = []; // one clock for every frame asked for
+    globalThis.requestAnimationFrame = (f) => asked.push(f);
+    const clock = setInterval(() => { frame++; while (late.length && late[0].at <= frame) late.shift().f(); const now = asked; asked = []; now.forEach((f) => f()); }, 4);
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [],
+      querySelector: (q) => (q.includes(pid) ? { getBoundingClientRect: () => ({ top: 1340 - win.scrollY, bottom: 1600 - win.scrollY }) } : null) };
+    try {
+      await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => t.head), pages: vi.fn(() => new Promise(() => {})) });
+      await act(async () => { await new Promise((ok) => setTimeout(ok, 400)); });
+      while (late.length) late.shift().f(); // whatever is still on its way
+      expect(win.scrollY).toBe(1197);
+    } finally { clearInterval(clock); boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
+  });
+  it.each([["kept in this tab", true, false], ["still being fetched from the phone", false, false], ["kept, come back to with Back", true, true]])("opened again far down, list %s: what he sees stays up from before the first card until his card stands there", async (_, there, back) => {
+    onTab("newArrivals");
+    const t = today(), pid = t.rows[8].pid;
+    globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: back ? 0 : 1197, anchor: back ? null : { pid, top: 143 } }));
+    if (back) way.kept = { scrollY: 1197, anchor: { pid, top: 143 }, tab: "newArrivals", showUnder: false };
+    if (there) globalThis.sessionStorage.setItem("bf.card.list", JSON.stringify(yesterday({ newArrivals: t.rows, counts: t.head.counts, totals: t.head.totals, pages: { newArrivals: 3, review: 3, approved: 1, posted: 20 } })));
+    boot.reloaded = !back; way.own = 0;
+    const log = [], win = { scrollY: 0, scrollTo: (x, y) => { if (y > 0) log.push(y); win.scrollY = y; }, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    layer.make = () => { log.push("up"); let on = true; return { up: () => on, moved: () => {}, ready: () => true, drop: () => { if (on) log.push("gone"); on = false; } }; };
+    globalThis.window = win; globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
+    // Thirty new ones came in above since: his card stands at 9040 now, not at 1340.
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [],
+      querySelector: (q) => (q.includes(pid) ? { getBoundingClientRect: () => ({ top: 9040 - win.scrollY, bottom: 9300 - win.scrollY }) } : null) };
+    try {
+      let give; const head = vi.fn(() => new Promise((ok) => { give = () => ok(t.head); }));
+      const r = await mount({ ...fakeApi(makeServer()), head, pages: vi.fn(() => new Promise(() => {})) });
+      if (!there) { expect(log).toEqual([]); await act(async () => { give(); }); }
+      await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
+      expect(log).toEqual(["up", 1197, 9040 - 143, "gone"]);
+      expect(way.own).toBe(back ? 1 : 0); // with Back nobody else moves the page to the old pixel meanwhile
+      expect(way.held.current).toMatchObject({ scrollY: 9040 - 143, tab: "newArrivals" });
+      await act(async () => { r.unmount(); });
+    } finally { way.kept = undefined; layer.make = () => null; boot.reloaded = false; delete globalThis.window; delete globalThis.requestAnimationFrame; delete globalThis.document; }
+  });
+  it("opened from inside the app, or left at the top: no layer at all", async () => {
+    for (const [y, reloaded] of [[1197, false], [0, true]]) {
+      onTab("newArrivals");
+      globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "newArrivals", scrollY: y, anchor: { pid: "n08", top: 143 } }));
+      boot.reloaded = reloaded; let made = 0; layer.make = () => { made++; return null; };
+      try { const r = await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => today().head), pages: vi.fn(() => new Promise(() => {})) }); await flush(); expect(made).toBe(0); await act(async () => { r.unmount(); }); }
+      finally { layer.make = () => null; boot.reloaded = false; }
+    }
+  });
+  it("the way to a card that is not drawn: from the nearest drawn card over the heights in between, down and up", () => {
+    const rows = Array.from({ length: 10 }, (_, i) => ({ pid: `r${i}` })), h = (r) => 100 + Number(r.pid.slice(1)); // 100, 101, ...
+    const doc = (drawn) => ({ querySelectorAll: () => drawn.map(([pid, top]) => ({ getAttribute: () => pid, getBoundingClientRect: () => ({ top }) })) });
+    expect(stepsTo({ pid: "r6", top: 50 }, rows, h, doc([["r2", 10], ["r3", 112]]))).toBe(112 + 103 + 104 + 105 - 50);
+    expect(stepsTo({ pid: "r0", top: 0 }, rows, h, doc([["r2", 10], ["r3", 112]]))).toBe(10 - 101 - 100);
+    expect(stepsTo({ pid: "gone", top: 0 }, rows, h, doc([["r2", 10]]))).toBe(null);
+  });
+  it.each([[0, false], [900, true]])("Refresh with new stock at %i px: only further down is the page moved to hold the card he sees", async (y, held) => {
+    onTab("newArrivals");
+    const t = today(), older = { ...t.head, at: 4000, first: { ...t.head.first, newArrivals: t.rows.slice(1, PAGE + 1) } };
+    let cur = older; const looked = [];
+    globalThis.window = { scrollY: y, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelector: (q) => { looked.push(q); return null; },
+      querySelectorAll: (q) => (q === "[data-row-pid]" ? [{ getAttribute: () => t.rows[1].pid, getBoundingClientRect: () => ({ top: 100, bottom: 300 }) }] : []) };
+    try {
+      const r = await mount({ ...fakeApi(makeServer()), head: vi.fn(async () => cur), list: vi.fn(() => new Promise(() => {})), pages: vi.fn(() => new Promise(() => {})) });
+      looked.length = 0; cur = t.head;
+      await act(async () => { byId(r, "refresh").props.onClick(); }); await flush();
+      expect(has(r, `row-${t.rows[0].pid}`)).toBe(true);
+      expect(looked.some((q) => q.includes(t.rows[1].pid))).toBe(held);
+    } finally { delete globalThis.window; delete globalThis.document; }
   });
   it("older rows whose re-read failed are asked for again by themselves", async () => {
     onTab("posted");

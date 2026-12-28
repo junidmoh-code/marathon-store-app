@@ -11,6 +11,7 @@
 // source-text idiom the deleted DisplayRegister.gate.test.jsx used, because a
 // monolithic App.jsx offers no seam to prove a non-write behaviourally.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -43,14 +44,14 @@ describe("the display register is gone", () => {
   });
 
   it("the send flow consults the pure size rule instead of registering a display", () => {
-    const app = readFileSync(join(SRC, "App.jsx"), "utf8");
+    const app = appSource();
     expect(app).toMatch(/displaySendNeedsSize\(order, guardProduct\)/);
     expect(app).not.toMatch(/registerDisplayPair/);
   });
 });
 
 describe("the merge redirect wiring holds (review round pins)", () => {
-  const app = () => readFileSync(join(SRC, "App.jsx"), "utf8");
+  const app = () => appSource();
 
   it("every order→product lookup resolves through the unfiltered index", () => {
     // The filtered products array must never be used to find an order's
@@ -102,7 +103,7 @@ describe("the merge redirect wiring holds (review round pins)", () => {
   });
 
   it("display-send confirm pins: no inline size commit, banner after commit", () => {
-    const app = readFileSync(join(SRC, "App.jsx"), "utf8");
+    const app = appSource();
     // Size buttons in the display-send guard dispatch PICK_SIZE — they never
     // call markSentAndPrint directly (the mis-tap-commits defect):
     expect(app).toMatch(/onClick=\{\(\) => d\(\{ type: "PICK_SIZE", size: s \}\)\}/);
@@ -135,11 +136,11 @@ describe("the merge redirect wiring holds (review round pins)", () => {
   });
 
   it("fix-4 pins: the assistant finder is wired, explicit about the tongue label, informative on a miss", () => {
-    const app = readFileSync(join(SRC, "App.jsx"), "utf8");
+    const app = appSource();
     // The finder moved into its own module (2026-08-23) so it renders in a
     // test like every other label surface; App.jsx mounts it.
     expect(app).toMatch(/import AssistantLabelFinder from "\.\/components\/assistant\/AssistantLabelFinder"/);
-    expect((app.match(/setLabelFinderOpen\(true\)/g) || []).length).toBe(3);   // mobile refill camera + mobile filter panel (S100) + desktop (S100: opened from the filter panel)
+    expect((app.match(/setLabelFinderOpen\(true\)/g) || []).length).toBe(2);   // the phone's one search bar (order and refill share it on the sky home) + desktop (S100: opened from the filter panel)
     const finder = readFileSync(join(SRC, "components/assistant/AssistantLabelFinder.jsx"), "utf8");
     expect(finder).toMatch(/export default function AssistantLabelFinder/);
     expect(finder).toMatch(/Find by the tongue label/);
@@ -150,7 +151,7 @@ describe("the merge redirect wiring holds (review round pins)", () => {
   });
 
   it("fix-3 pins: zero-seeds ride the save through setCellState; the run resets per category", () => {
-    const app = readFileSync(join(SRC, "App.jsx"), "utf8");
+    const app = appSource();
     expect(app).toMatch(/for \(const zSize of zeroEntries\(sizes, recvQtys\)\)/);
     expect(app).toMatch(/setCellState\(recvLoc, id, zSize, "live"\)/);
     // The category reset. The printed-barcode answer joined it (PR #340): a

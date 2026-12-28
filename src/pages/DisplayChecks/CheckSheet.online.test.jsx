@@ -18,7 +18,7 @@ vi.mock("firebase/functions", () => ({ httpsCallable: () => (...a) => callMock(.
 vi.mock("./StyleCodeCapture", () => ({ default: () => null }));
 
 const { default: CheckSheet } = await import("./CheckSheet.jsx");
-const { PACKER_INSTRUCTION } = await import("../../utils/onlineOrders.js");
+const { PACKER_ON_SCREEN } = await import("../../utils/onlineOrders.js");
 
 const strings = (c) => (c == null || typeof c === "boolean" ? "" : Array.isArray(c) ? c.map(strings).join("") : typeof c === "object" ? strings(c.props?.children) : String(c));
 const buttons = (tree) => tree.root.findAll((n) => n.type === "button").map((b) => ({ label: strings(b.props.children).trim(), b }));
@@ -40,7 +40,7 @@ describe("CheckSheet for an online_pick", () => {
     expect(labels).not.toContain("Display Confirmed");
     expect(labels).not.toContain("No Stock Available");
     expect(all(tree)).toContain("WEB-1042");
-    expect(all(tree)).toContain(PACKER_INSTRUCTION);
+    expect(all(tree)).toContain(PACKER_ON_SCREEN);
   });
 
   for (const [label, result] of [["Handed to packer", "handed"], ["Not found", "not_found"]]) {
@@ -57,6 +57,6 @@ describe("CheckSheet for an online_pick", () => {
     const labels = buttons(tree).map((x) => x.label);
     expect(labels).toEqual(expect.arrayContaining(["Display Confirmed", "No Stock Available"]));
     expect(labels).not.toContain("Handed to packer");
-    expect(all(tree)).not.toContain(PACKER_INSTRUCTION);
+    expect(all(tree)).not.toContain(PACKER_ON_SCREEN);
   });
 });

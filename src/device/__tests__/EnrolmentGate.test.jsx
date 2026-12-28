@@ -186,9 +186,9 @@ describe("the code screen on its own", () => {
 
   it("messages for every refusal", () => {
     expect(messageFor({ ok: false, reason: "locked", retryAfterMs: 14 * 60e3 + 1 })).toBe("Too many wrong codes. Try again in 15 minutes.");
-    expect(messageFor({ ok: false, reason: "full", max: 2 })).toBe("That code is already in use on 2 devices. Ask MC.");
+    expect(messageFor({ ok: false, reason: "full", max: 2 })).toBe("That code is already in use on 2 devices. Ask the manager.");
     expect(messageFor({ ok: false, reason: "wrong", attemptsLeft: 1 })).toBe("That code is not right. 1 try left.");
     expect(messageFor({ ok: false, reason: "wrong", attemptsLeft: 0 })).toBe("That code is not right.");
-    expect(messageFor({ ok: false, reason: "taken", personName: "Sipho" })).toBe("This device is already enrolled to Sipho. Ask MC to revoke it first.");
+    expect(messageFor({ ok: false, reason: "taken", personName: "Sipho" })).toBe("This device is already enrolled to Sipho. Ask the manager to revoke it first.");
   });
 });

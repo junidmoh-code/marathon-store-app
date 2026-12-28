@@ -31,6 +31,7 @@
 // And the wall walk's new request is checked against the TRIGGER's own field
 // list, so "lands on the same card, in the same shape" is read off the code
 // rather than restated in a test.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -40,7 +41,7 @@ import { wallWalkOrder } from "./displayRequestCore";
 import { isOpenDisplayRequest } from "./displayRowCore";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const APP = readFileSync(join(HERE, "../../App.jsx"), "utf8");
+const APP = appSource();
 const slice = (a, b) => {
   const i = APP.indexOf(a);
   const j = APP.indexOf(b, i);

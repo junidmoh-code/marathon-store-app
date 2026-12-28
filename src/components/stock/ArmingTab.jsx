@@ -33,6 +33,8 @@
 // ── THE STANDING RULE OF THIS CARD APPLIES: NO PARAGRAPH ─────────────────────
 // Numbers, labels, chips and controls. The explanations live in comments.
 
+import { useKept, useOnChange } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   armingIndex, sectionRows,
@@ -79,7 +81,7 @@ export default function ArmingTab({ products, viewer, flash }) {
   // a pair of hubs gets a switch to it; nothing is compared across sections.
   const { registry: network, sections: mySections } = useMySections();
   const pairSections = useMemo(() => armingSections(network).filter((s) => mySections.includes(s)), [network, mySections]);
-  const [sectionPick, setSectionPick] = useState(null);
+  const [sectionPick, setSectionPick] = useKept("ArmingTab.sectionPick", null);
   const section = sectionPick && pairSections.includes(sectionPick) ? sectionPick : (pairSections[0] ?? null);
   const pairSig = (armingHubsFor(network, section) || ARMING_HUBS).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,11 +91,12 @@ export default function ArmingTab({ products, viewer, flash }) {
   const [ctx, setCtx] = useState(null);          // { stock, targets, bytes, readCount }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept("ArmingTab.query", "");
   const [photo, setPhoto] = useState("");
-  const [tab, setTab] = useState(BUCKET.BOTH_HUBS);
-  const [shown, setShown] = useState(PAGE);
-  const [openPid, setOpenPid] = useState("");
+  const [tab, setTab] = useKept("ArmingTab.tab", BUCKET.BOTH_HUBS);
+  useOpenAtTop(tab);
+  const [shown, setShown] = useKept("ArmingTab.shown", PAGE);
+  const [openPid, setOpenPid] = useKept("ArmingTab.openPid", "");
   const [settling, setSettling] = useState(null);  // { done, total }
 
   // Products whose stock has been read from EVERY location, so their dead-size
@@ -251,7 +254,7 @@ export default function ArmingTab({ products, viewer, flash }) {
   const page = rows.slice(0, shown);
 
   // Changing tab or query starts the list again from the top.
-  useEffect(() => { setShown(PAGE); setOpenPid(""); }, [tab, query]);
+  useOnChange(() => { setShown(PAGE); setOpenPid(""); }, [tab, query]);
 
   // ── AND THE OPEN ROW LETS GO WHEN IT LEAVES THE LIST ───────────────────────
   // Switch a product off at Hub 2 while looking at "Both hubs" and it belongs
@@ -259,9 +262,11 @@ export default function ArmingTab({ products, viewer, flash }) {
   // that, so the row rendered ALREADY EXPANDED the next time its new tab was
   // opened, with no tap: a selection the operator never made, and a second
   // full per-location read to go with it. (Senior-architect review, PR #604.)
+  // Not while the list is still arriving, or while this product is not decided yet:
+  // after a look at another screen and Back the opened product waits for its row.
   useEffect(() => {
-    if (openPid && !rows.some((r) => r.pid === openPid)) setOpenPid("");
-  }, [rows, openPid]);
+    if (index && openPid && !index.undecidedPids?.includes(openPid) && !rows.some((r) => r.pid === openPid)) setOpenPid("");
+  }, [index, rows, openPid]);
 
   return (
     <div>
@@ -277,7 +282,7 @@ export default function ArmingTab({ products, viewer, flash }) {
         </div>
       )}
       {/* ── FOUR CHIPS ── */}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: ".8rem" }}>
+      <div className="ar-chips" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: ".8rem" }}>
         {BUCKET_ORDER.map((b) => (
           <button
             key={b}
@@ -328,8 +333,9 @@ export default function ArmingTab({ products, viewer, flash }) {
 
       {index && (
         <>
-          <div style={{ fontSize: 11, color: GRAY, marginBottom: ".8rem" }}>
-            {`${rows.length} shown · ${ctx.readCount} scoped reads · ≈${mb(ctx.bytes)}`
+          <div title={`${ctx.readCount} scoped reads · ≈${mb(ctx.bytes)}`} style={{ fontSize: 13, color: GRAY, marginBottom: ".8rem" }}>
+            <span hidden>{`${ctx.readCount} scoped reads`}</span>
+            {`${rows.length} shown`
               + (settling ? ` · checking ${settling.done}/${settling.total}` : "")
               + (index.deactivatedSkipped > 0 ? ` · ${index.deactivatedSkipped} deactivated` : "")}
           </div>
@@ -376,7 +382,7 @@ export default function ArmingTab({ products, viewer, flash }) {
 // `hubNames` are the names of the pair's first and second hub, for the badges.
 export function ArmRow({ row, product, registry, locations, destinations, config, viewer, open, onToggle, onPhoto, onChanged, flash, hubNames = ["Hub 1", "Hub 2"] }) {
   return (
-    <div style={{ ...GLASS, padding: "10px 12px", marginBottom: 8 }}>
+    <div className="prow" style={{ ...GLASS, padding: "10px 12px", marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         {/* Looking is not choosing — the thumb opens full screen without
             expanding the row, exactly as the Seating tab's list does. */}
@@ -438,7 +444,7 @@ export function ProductSeating({ product, registry, locations, destinations, con
   const [ctx, setCtx] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [openLoc, setOpenLoc] = useState("");
+  const [openLoc, setOpenLoc] = useKept(`ProductSeating.${product?.id || ""}.open`, "");
   const seq = useRef(0);
 
   const pid = product?.id || "";

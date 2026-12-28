@@ -1,4 +1,5 @@
 // S107-DOUBLEDISPLAY: one display per product per division; the sign shows its current size only.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { oneDisplayPerDivision, sectionMarkerUnits, divisionSentUnits, displayMarkerFor } from "./displayMarkerCore";
@@ -49,7 +50,7 @@ describe("oneDisplayPerDivision", () => {
     }
   });
   it("App.jsx wraps displaySlotsLive with oneDisplayPerDivision", () => {
-    const src = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const src = appSource();
     expect(src).toMatch(/const displaySlotsLive = useMemo\(\s*\(\) => oneDisplayPerDivision\(\s*slotsAfterOrderExits\(/);
   });
 });

@@ -16,7 +16,7 @@
 // which deliberately reuses the same callable) talks to readStyleCodeLabel —
 // so a second copy cannot grow back unnoticed.
 
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -103,6 +103,9 @@ vi.mock("./CameraScanner.jsx", () => ({ default: () => null }));
 vi.mock("./HubSneakerCount.jsx", () => ({ default: () => null }));
 
 const { TongueLabelReader, LabelCamera } = await import("./TongueLabelReader.jsx");
+// The barcode reader is fetched on demand; it is here before the first capture, so a busy machine cannot fail the test.
+const { loadScanner } = await import("../../utils/scannerLib.js");
+beforeAll(async () => { await loadScanner(); });
 const { default: CandidateCards } = await import("../shared/CandidateCards.jsx");
 const { default: HubCleanup } = await import("./HubCleanup.jsx");
 const { default: MergeProducts } = await import("./MergeProducts.jsx");

@@ -1,0 +1,1 @@
+-keepclassmembers class com.marathonclub.sky.MainActivity$Skin { @android.webkit.JavascriptInterface <methods>; }

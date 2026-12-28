@@ -2,11 +2,12 @@
 // is quarantined BEFORE it writes or moves anything (src/device/deviceRejects.js).
 // App.jsx is too large to render here, so the ORDER of the lines is pinned:
 // the check comes first in each handler, and the reject paths record the phone.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const APP = readFileSync(fileURLToPath(new URL("../../App.jsx", import.meta.url)), "utf8");
+const APP = appSource();
 const QUEUE = readFileSync(fileURLToPath(new URL("../../components/stock/RefillQueue.jsx", import.meta.url)), "utf8");
 
 function body(src, head, len = 1400) {

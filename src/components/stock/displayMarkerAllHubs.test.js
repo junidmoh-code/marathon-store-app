@@ -45,12 +45,13 @@
 // the other by accident, which is the failure the display-cleanup session
 // flagged when it saw this change coming.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { displayUnitsByCell } from "./displayPairCore";
 import { promisedKey, gatedSneakerHub, GATED_SNEAKER_HUBS } from "./availabilityCore";
 
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 
 // The live shape, with one product on three different shops' walls, each booked
 // to that shop's own supplying hub — which is exactly the arrangement that drew

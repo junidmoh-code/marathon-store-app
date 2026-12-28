@@ -43,7 +43,7 @@ globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activ
 const mem = new Map();
 globalThis.localStorage ??= { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
-const app = await import("../../App.jsx");
+const app = { ...(await import("../../screens/AiStudioView.jsx")), ...(await import("../../screens/AiStudioView.jsx")), ...(await import("../../screens/CustomersView.jsx")) };
 const stock = await import("../../components/stock/useStock.js");
 const layby = await import("../../components/layby/useLayby.js");
 const { useNetwork } = await import("../../utils/useNetwork.js");

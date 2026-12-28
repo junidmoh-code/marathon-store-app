@@ -1,0 +1,1089 @@
+[
+{
+"name": "home"
+},
+{
+"name": "login",
+"as": "none"
+},
+{
+"name": "home-assistant",
+"as": "assistant"
+},
+{
+"name": "assistant",
+"role": "assistant"
+},
+{
+"name": "warehouse",
+"role": "warehouse"
+},
+{
+"name": "customer",
+"role": "customer"
+},
+{
+"name": "display",
+"role": "display"
+},
+{
+"name": "insights",
+"role": "insights"
+},
+{
+"name": "source",
+"role": "source"
+},
+{
+"name": "returns",
+"role": "returns"
+},
+{
+"name": "customers_db",
+"role": "customers_db"
+},
+{
+"name": "admin",
+"role": "admin"
+},
+{
+"name": "broadcast_groups",
+"role": "broadcast_groups"
+},
+{
+"name": "stock",
+"role": "stock"
+},
+{
+"name": "health",
+"role": "health"
+},
+{
+"name": "attention",
+"role": "attention"
+},
+{
+"name": "marketing",
+"role": "marketing"
+},
+{
+"name": "barcodes",
+"role": "barcodes"
+},
+{
+"name": "ai_studio",
+"role": "ai_studio"
+},
+{
+"name": "display_checks",
+"role": "display_checks"
+},
+{
+"name": "hub_sneaker_count",
+"role": "hub_sneaker_count"
+},
+{
+"name": "stock_hold",
+"role": "stock_hold"
+},
+{
+"name": "display_registration",
+"role": "display_registration"
+},
+{
+"name": "shopify_publish",
+"role": "shopify_publish"
+},
+{
+"name": "engine_policy",
+"role": "engine_policy"
+},
+{
+"name": "missing_products",
+"role": "missing_products"
+},
+{
+"name": "total_stock",
+"role": "total_stock"
+},
+{
+"name": "stock_locator",
+"role": "stock_locator"
+},
+{
+"name": "social",
+"role": "social"
+},
+{
+"name": "card_recon",
+"role": "card_recon"
+},
+{
+"name": "card_slip",
+"role": "card_slip",
+"as": "grants"
+},
+{
+"name": "tv_ad",
+"role": "tv_ad"
+},
+{
+"name": "stock_audit",
+"role": "stock_audit"
+},
+{
+"name": "price_labels",
+"role": "price_labels"
+},
+{
+"name": "admin-users",
+"hash": "#admin/users"
+},
+{
+"name": "admin-notifications",
+"hash": "#admin/notifications"
+},
+{
+"name": "admin-cost",
+"hash": "#admin/cost"
+},
+{
+"name": "admin-mirror",
+"hash": "#admin/mirror"
+},
+{
+"name": "admin-network",
+"hash": "#admin/network"
+},
+{
+"name": "admin-online-orders",
+"hash": "#admin/online-orders"
+},
+{
+"name": "admin-shipping",
+"hash": "#admin/shipping"
+},
+{
+"name": "admin-devices",
+"hash": "#admin/devices"
+},
+{
+"name": "new-arrivals",
+"hash": "#new-arrivals"
+},
+{
+"name": "black-friday",
+"hash": "#black-friday"
+},
+{
+"name": "house-styles",
+"hash": "#house-styles"
+},
+{
+"name": "bf-candidates",
+"hash": "#bf-candidates"
+},
+{
+"name": "bf-sale-list",
+"hash": "#bf-sale-list"
+},
+{
+"name": "photo-replacement",
+"hash": "#photo-replacement"
+},
+{
+"name": "concrete-products",
+"hash": "#concrete-products"
+},
+{
+"name": "admin-signin",
+"hash": "#admin",
+"as": "assistant"
+},
+{
+"name": "tv",
+"hash": "#tv",
+"as": "tv"
+},
+{
+"name": "warehouse-hub1-queue",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "queue"
+}
+},
+{
+"name": "warehouse-hub1-refills",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "refills"
+}
+},
+{
+"name": "warehouse-hub1-layby",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "layby"
+}
+},
+{
+"name": "warehouse-hub1-concrete",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "concrete"
+}
+},
+{
+"name": "warehouse-hub2-queue",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "queue"
+}
+},
+{
+"name": "warehouse-hub2-refills",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "refills"
+}
+},
+{
+"name": "warehouse-hub2-layby",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "layby"
+}
+},
+{
+"name": "warehouse-hub2-clothing",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "clothing"
+}
+},
+{
+"name": "warehouse-hub2-concrete",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "concrete"
+}
+},
+{
+"name": "warehouse-hub3-queue",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "queue"
+}
+},
+{
+"name": "warehouse-hub3-refills",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "refills"
+}
+},
+{
+"name": "warehouse-hub3-layby",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "layby"
+}
+},
+{
+"name": "warehouse-hub3-clothing",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "clothing"
+}
+},
+{
+"name": "warehouse-hub3-marathon",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "marathon"
+}
+},
+{
+"name": "warehouse-hub1-queue-ready",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "queue"
+},
+"click": [
+"Ready"
+]
+},
+{
+"name": "warehouse-hub1-queue-out-of-stock",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "queue"
+},
+"tap": [
+"[aria-label=\"Order status\"] button:nth-of-type(3)"
+]
+},
+{
+"name": "warehouse-hub2-clothing-history",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "clothing"
+},
+"click": [
+"History"
+]
+},
+{
+"name": "source-hub1",
+"role": "source",
+"store": {
+"tabState:source": "hub1refill"
+}
+},
+{
+"name": "source-hub2",
+"role": "source",
+"store": {
+"tabState:source": "clothing"
+}
+},
+{
+"name": "source-hub3",
+"role": "source",
+"store": {
+"tabState:source": "loc:hub3"
+}
+},
+{
+"name": "source-pine",
+"role": "source",
+"store": {
+"tabState:source": "loc:marathon-pine"
+}
+},
+{
+"name": "source-concrete",
+"role": "source",
+"store": {
+"tabState:source": "loc:concrete"
+}
+},
+{
+"name": "source-history",
+"role": "source",
+"store": {
+"tabState:source": "refillhistory"
+}
+},
+{
+"name": "source-hub2-clothing",
+"role": "source",
+"store": {
+"tabState:source": "clothing"
+},
+"click": [
+"Clothing"
+]
+},
+{
+"name": "source-desktop-hub1",
+"role": "source",
+"store": {
+"tabState:source": "hub1refill"
+}
+},
+{
+"name": "stock-transfer",
+"role": "stock",
+"store": {
+"tabState:stock": "transfer"
+}
+},
+{
+"name": "stock-intransit",
+"role": "stock",
+"store": {
+"tabState:stock": "intransit"
+}
+},
+{
+"name": "stock-setqty",
+"role": "stock",
+"store": {
+"tabState:stock": "setqty"
+}
+},
+{
+"name": "stock-history",
+"role": "stock",
+"store": {
+"tabState:stock": "history"
+}
+},
+{
+"name": "stock-adjust",
+"role": "stock",
+"store": {
+"tabState:stock": "adjust"
+}
+},
+{
+"name": "stock-count",
+"role": "stock",
+"store": {
+"tabState:stock": "count"
+}
+},
+{
+"name": "stock-recount",
+"role": "stock",
+"store": {
+"tabState:stock": "recount"
+}
+},
+{
+"name": "stock-excess",
+"role": "stock",
+"store": {
+"tabState:stock": "excess"
+}
+},
+{
+"name": "stock-duplicates",
+"role": "stock",
+"store": {
+"tabState:stock": "duplicates"
+}
+},
+{
+"name": "stock-displayrecs",
+"role": "stock",
+"store": {
+"tabState:stock": "displayrecs"
+}
+},
+{
+"name": "stock-transfer-from-central",
+"role": "stock",
+"store": {
+"tabState:stock": "transfer"
+},
+"tap": [
+".sky-stock-pick button"
+],
+"click": [
+"Central"
+]
+},
+{
+"name": "assistant-as-assistant",
+"role": "assistant",
+"as": "assistant"
+},
+{
+"name": "assistant-clothing",
+"role": "assistant",
+"tap": [
+"[data-testid=\"store-pill\"]",
+"[data-group=\"mode\"][aria-checked=\"false\"]"
+]
+},
+{
+"name": "assistant-size-sheet",
+"role": "assistant",
+"tap": [
+".ap-card:nth-of-type(2) .sky-plus",
+".sky-szq:not([aria-disabled=\"true\"])"
+]
+},
+{
+"name": "customers-list",
+"role": "customers_db",
+"store": {
+"tabState:customers": "list"
+}
+},
+{
+"name": "customers-broadcast",
+"role": "customers_db",
+"store": {
+"tabState:customers": "broadcast"
+}
+},
+{
+"name": "insights-sales",
+"role": "insights",
+"store": {
+"tabState:insights": "sales"
+}
+},
+{
+"name": "insights-search",
+"role": "insights",
+"store": {
+"tabState:insights": "search"
+}
+},
+{
+"name": "insights-oos",
+"role": "insights",
+"store": {
+"tabState:insights": "oos"
+}
+},
+{
+"name": "insights-sizes",
+"role": "insights",
+"store": {
+"tabState:insights": "sizes"
+}
+},
+{
+"name": "insights-times",
+"role": "insights",
+"store": {
+"tabState:insights": "times"
+}
+},
+{
+"name": "insights-returns",
+"role": "insights",
+"store": {
+"tabState:insights": "returns"
+}
+},
+{
+"name": "insights-clothing-refills",
+"role": "insights",
+"store": {
+"tabState:insights": "clothing-refills"
+}
+},
+{
+"name": "insights-depleted",
+"role": "insights",
+"store": {
+"tabState:insights": "depleted"
+}
+},
+{
+"name": "insights-reorder",
+"role": "insights",
+"store": {
+"tabState:insights": "reorder"
+}
+},
+{
+"name": "ai-studio-style-kit",
+"role": "ai_studio",
+"store": {
+"tabState:aistudio": "stylekit"
+}
+},
+{
+"name": "ai-studio-names",
+"role": "ai_studio",
+"store": {
+"tabState:aistudio": "names"
+}
+},
+{
+"name": "ai-studio-reorder",
+"role": "ai_studio",
+"store": {
+"tabState:aistudio": "reorder"
+}
+},
+{
+"name": "ai-studio-spend",
+"role": "ai_studio",
+"store": {
+"tabState:aistudio": "spend"
+}
+},
+{
+"name": "admin-all-products",
+"role": "admin",
+"click": [
+"All products"
+]
+},
+{
+"name": "admin-assign",
+"role": "admin",
+"click": [
+"Assign"
+]
+},
+{
+"name": "admin-categories",
+"role": "admin",
+"click": [
+"More",
+"Categories"
+]
+},
+{
+"name": "admin-missing-prices",
+"role": "admin",
+"click": [
+"More",
+"Missing Prices"
+]
+},
+{
+"name": "admin-pricing",
+"role": "admin",
+"click": [
+"More",
+"Pricing"
+]
+},
+{
+"name": "admin-specials",
+"role": "admin",
+"click": [
+"More",
+"Specials"
+]
+},
+{
+"name": "admin-taxonomy",
+"role": "admin",
+"click": [
+"More",
+"Taxonomy"
+]
+},
+{
+"name": "admin-add-product",
+"role": "admin",
+"click": [
+"Add Product"
+]
+},
+{
+"name": "admin-product-detail",
+"role": "admin",
+"click": [
+"Northpeak Court Classic White"
+]
+},
+{
+"name": "admin-missing-prices-edit",
+"role": "admin",
+"click": [
+"More",
+"Missing Prices",
+"Edit Price"
+]
+},
+{
+"name": "admin-user-detail",
+"hash": "#admin/users/qa-assistant"
+},
+{
+"name": "assistant-checkout",
+"role": "assistant",
+"tap": [
+".ap-card:nth-of-type(2) .sky-plus",
+".sky-szq:not([aria-disabled=\"true\"])",
+".sky-sheet__add",
+".sky-bottombar__cta"
+]
+},
+{
+"name": "assistant-desktop",
+"role": "assistant",
+"size": "desktop"
+},
+{
+"name": "warehouse-picker-pine",
+"role": "warehouse"
+},
+{
+"name": "warehouse-hub1-queue-all",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "queue"
+},
+"click": [
+"All"
+]
+},
+{
+"name": "warehouse-hub1-display-size",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "refills"
+},
+"click": [
+"Refilled"
+]
+},
+{
+"name": "warehouse-hub2-cr-open",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "clothing"
+},
+"click": [
+"Marathon Club Essential"
+]
+},
+{
+"name": "warehouse-hub1-concrete-row",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "concrete"
+},
+"click": [
+"Northpeak Heritage Mid Burgundy"
+]
+},
+{
+"name": "warehouse-hub1-layby-exceptions",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "layby"
+},
+"click": [
+"Exceptions"
+]
+},
+{
+"name": "warehouse-hub2-refills-hub2",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "refills"
+}
+},
+{
+"name": "source-fulfil-panel",
+"role": "source",
+"store": {
+"tabState:source": "hub1refill"
+},
+"click": [
+"Fulfil"
+]
+},
+{
+"name": "source-history-queued",
+"role": "source",
+"store": {
+"tabState:source": "refillhistory"
+},
+"click": [
+"Queued"
+]
+},
+{
+"name": "source-history-refilled",
+"role": "source",
+"store": {
+"tabState:source": "refillhistory"
+},
+"click": [
+"Refilled"
+]
+},
+{
+"name": "display_checks-availability",
+"role": "display_checks",
+"click": [
+"Availability"
+]
+},
+{
+"name": "display_checks-analytics",
+"role": "display_checks",
+"click": [
+"Analytics"
+]
+},
+{
+"name": "display_checks-settings",
+"role": "display_checks",
+"click": [
+"Settings"
+]
+},
+{
+"name": "display_checks-check-sheet",
+"role": "display_checks",
+"click": [
+"Check Display"
+]
+},
+{
+"name": "social-album",
+"role": "social",
+"click": [
+"Album"
+]
+},
+{
+"name": "social-style-library",
+"role": "social",
+"click": [
+"Style library"
+]
+},
+{
+"name": "social-generate",
+"role": "social",
+"click": ["More", "Generate"
+]
+},
+{
+"name": "social-policy",
+"role": "social",
+"click": ["More", "Policy"
+]
+},
+{
+"name": "social-approved",
+"role": "social",
+"click": [
+"Approved"
+]
+},
+{
+"name": "social-post-open",
+"role": "social",
+"click": [
+"Single product"
+]
+},
+{
+"name": "engine_policy-seating",
+"role": "engine_policy",
+"click": [
+"Seating"
+]
+},
+{
+"name": "engine_policy-arming",
+"role": "engine_policy",
+"click": [
+"Arming"
+]
+},
+{
+"name": "engine_policy-category",
+"role": "engine_policy",
+"click": [
+"Sneakers"
+]
+},
+{
+"name": "health-short",
+"role": "health",
+"click": [
+"Short but not requested"
+]
+},
+{
+"name": "health-central",
+"role": "health",
+"click": [
+"Waiting for Central"
+]
+},
+{
+"name": "health-retry",
+"role": "health",
+"click": [
+"Retry Queue"
+]
+},
+{
+"name": "missing_products-not-listed",
+"role": "missing_products",
+"click": [
+"Not listed"
+]
+},
+{
+"name": "missing_products-history",
+"role": "missing_products",
+"click": [
+"History"
+]
+},
+{
+"name": "marketing-display",
+"role": "marketing",
+"click": [
+"Display"
+]
+},
+{
+"name": "marketing-edit-price",
+"role": "marketing",
+"click": [
+"✎ Edit price"
+]
+},
+{
+"name": "attention-overstock",
+"role": "attention",
+"click": [
+"Overstock"
+]
+},
+{
+"name": "attention-dead",
+"role": "attention",
+"click": [
+"Dead Stock"
+]
+},
+{
+"name": "shopify_publish-live",
+"role": "shopify_publish",
+"click": [
+"Live"
+]
+},
+{
+"name": "shopify_publish-product",
+"role": "shopify_publish",
+"click": [
+"Atelier Nine Amber Oud"
+]
+},
+{
+"name": "stock_audit-audit",
+"role": "stock_audit",
+"click": [
+"Audit"
+]
+},
+{
+"name": "returns-returned",
+"role": "returns",
+"tap": [
+"[aria-label=\"Show\"] button:nth-of-type(3)"
+]
+},
+{
+"name": "new-arrivals-approved",
+"hash": "#new-arrivals",
+"click": [
+"Approved"
+]
+},
+{
+"name": "black-friday-approved",
+"hash": "#black-friday",
+"click": [
+"Approved"
+]
+},
+{
+"name": "bf-candidates-on-sale",
+"hash": "#bf-candidates",
+"click": [
+"On sale"
+]
+},
+{
+"name": "hub_sneaker_count-count",
+"role": "hub_sneaker_count",
+"click": [
+"Hub count &"
+]
+},
+{
+"name": "stock-recount-row",
+"role": "stock",
+"store": {
+"tabState:stock": "recount"
+},
+"click": [
+"Atelier Nine"
+]
+},
+{
+"name": "stock_hold-lines",
+"role": "stock_hold",
+"click": [
+"Something missing?"
+]
+},
+{
+"name": "total_stock-product",
+"role": "total_stock",
+"click": [
+"Northpeak Court Classic White"
+]
+},
+{
+"name": "barcodes-sizes",
+"role": "barcodes",
+"click": [
+"Northpeak Court Classic White"
+]
+},
+{
+"name": "barcodes-picked",
+"role": "barcodes",
+"click": [
+"Northpeak Court Classic White",
+"5",
+"6",
+"Done"
+]
+},
+{
+"name": "settings",
+"tap": [
+"[aria-label=\"Settings\"]"
+]
+},
+{
+"name": "settings-staff",
+"as": "assistant",
+"tap": [
+"[aria-label=\"Settings\"]"
+]
+},
+{
+"name": "admin-hub",
+"tap": [
+"[data-testid=\"home-tile-admin\"]"
+]
+},
+{
+"name": "assistant-store-picker",
+"role": "assistant",
+"tap": [
+"[data-testid=\"store-pill\"]"
+]
+}
+]

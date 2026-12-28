@@ -70,6 +70,29 @@ export function scrollToAnchor(anchor, win = globalThis.window, doc = globalThis
   return true;
 }
 
+/** How far the anchored row stands from where it was. → px, or null when it is not drawn. */
+export function offAnchor(anchor, doc = globalThis.document) {
+  const el = anchor && doc && doc.querySelector ? doc.querySelector(`[data-row-pid="${String(anchor.pid).replace(/"/g, "")}"]`) : null;
+  return el ? el.getBoundingClientRect().top - Number(anchor.top || 0) : null;
+}
+
+/** How far to scroll to an anchored row that is not drawn: from a drawn row, over the rows in between. rows: in drawn order. → px, or null */
+export function stepsTo(anchor, rows, heightOf, doc = globalThis.document) {
+  if (!anchor || !doc || !doc.querySelectorAll) return null;
+  const at = new Map((rows || []).map((r, i) => [r.pid, i])), to = at.get(anchor.pid);
+  if (to === undefined) return null;
+  let best = null; // the drawn row nearest to it
+  for (const el of doc.querySelectorAll("[data-row-pid]")) {
+    const i = at.get(el.getAttribute("data-row-pid"));
+    if (i !== undefined && (!best || Math.abs(to - i) < Math.abs(to - best.i))) best = { i, top: el.getBoundingClientRect().top };
+  }
+  if (!best) return null;
+  let y = best.top;
+  for (let i = best.i; i < to; i++) y += heightOf(rows[i]);
+  for (let i = to; i < best.i; i++) y -= heightOf(rows[i]);
+  return Math.round(y - Number(anchor.top || 0));
+}
+
 // ── the last list, kept on the phone across app closes (IndexedDB: room for a 2 MB list) ──
 const IDB_NAME = "bf-card";
 const IDB_STORE = "kv";

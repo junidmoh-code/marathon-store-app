@@ -46,7 +46,7 @@ export function TextInput({ value, onChange, placeholder }) {
 }
 
 export function Empty({ children }) {
-  return <div style={{ color: GRAY, fontSize: 13, textAlign: "center", padding: "28px 12px", fontFamily: FONT }}>{children}</div>;
+  return <div className="sky-small" style={{ color: GRAY, fontSize: 13, textAlign: "center", padding: "28px 12px", fontFamily: FONT }}>{children}</div>;
 }
 
 export function Toast({ msg }) {

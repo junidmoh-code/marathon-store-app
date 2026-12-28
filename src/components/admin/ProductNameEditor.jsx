@@ -107,7 +107,7 @@ export function ProductNameEditor({ product, allProducts, call, deviceId = null,
         </div>
       )}
       <div style={{ marginTop:6, fontSize:11.5, color:"rgba(255,255,255,.4)", lineHeight:1.4 }}>
-        A product with stock or sales can only be renamed by Junid, Jafer or MC. Every rename is logged.
+        A product with stock or sales can only be renamed by an owner or a manager. Every rename is logged.
       </div>
     </div>
   );

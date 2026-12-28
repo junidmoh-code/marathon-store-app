@@ -136,7 +136,7 @@ describe("the catch-all survives, and is identifiable", () => {
     const { kind, message, logLine } = describeCallableError({});
     expect(kind).toBe(FAILURE.UNKNOWN);
     expect(message).toMatch(/not identifiable/i);
-    expect(message).toMatch(/Junid/);
+    expect(message).toMatch(/Tell the owner/);
     expect(logLine).toContain("[code=none]");
     expect(logLine).toContain("(no message)");
   });

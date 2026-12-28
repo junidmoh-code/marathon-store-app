@@ -17,7 +17,7 @@
 
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 
 const readCalls = [];
 let readResponses = [];
@@ -41,6 +41,9 @@ vi.mock("../../utils/labelPhoto", () => ({
 }));
 
 const { TongueLabelReader, LabelCamera, cameraStreamAvailable } = await import("./TongueLabelReader.jsx");
+// The barcode reader is fetched on demand; it is here before the first capture, so a busy machine cannot fail the test.
+const { loadScanner } = await import("../../utils/scannerLib.js");
+beforeAll(async () => { await loadScanner(); });
 
 // ── the label fixtures, as the live callable returns them (probed 2026-08-23) ─
 const LACOSTE = {

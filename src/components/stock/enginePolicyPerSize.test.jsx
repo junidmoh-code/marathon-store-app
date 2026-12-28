@@ -13,6 +13,7 @@
 // described in a comment, because a layout fix nobody can see break is a layout
 // fix that comes back.
 
+import { top as innerBack } from "../sky/innerBack";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -614,6 +615,36 @@ describe("the category detail screen", () => {
     expect(textOf(tree)).toContain("Black Cap");
   });
 
+  // Junid, 26 Dec 2026: yes to Back here, navigation only. Back is the page's own "Back to the policy", nothing more.
+  it("Back closes old rows and History first, asks the server nothing, and keeps a half-typed row as the page's own button does", async () => {
+    const press = (tree, label) => act(async () => { tree.root.findAll((n) => n.type === "button" && instText(n).includes(label))[0].props.onClick({ stopPropagation() {} }); });
+    const after = async (leave) => {
+      const tree = await renderCard();
+      await openFirst(tree, "Caps & Beanies");
+      expect(innerBack()?.label).toBe("Engine policy");
+      const category = textOf(tree);
+      await press(tree, "old rows");
+      expect(textOf(tree)).toContain("Black Cap"); expect(innerBack()?.label).toBe("the policy");
+      const field = tree.root.findAll((n) => n.type === "input" && n.props.onChange)[0];
+      await act(async () => { field.props.onChange({ target: { value: "7" } }); });
+      const asked = callableMock.mock.calls.length;
+      await leave(tree);
+      expect(callableMock.mock.calls.length).toBe(asked);
+      expect(textOf(tree)).toBe(category); expect(innerBack()?.label).toBe("Engine policy");
+      // the half-typed row is still there: opening the rows again asks before it is thrown away
+      const ask = vi.fn(() => false), had = globalThis.window; globalThis.window = Object.assign(Object.create(had || null), { confirm: ask });
+      try { await press(tree, "old rows"); } finally { globalThis.window = had; }
+      expect(ask).toHaveBeenCalledTimes(1);
+      await press(tree, "Policy history"); expect(innerBack()?.label).toBe("the policy");
+      await leave(tree); expect(textOf(tree)).toBe(category);
+      await act(async () => tree.unmount());
+      return category;
+    };
+    const own = await after((tree) => press(tree, "Back to the policy"));
+    const back = await after(() => act(async () => { innerBack().run(); }));
+    expect(back).toBe(own);
+  });
+
   it("says in one line that sizes OUTSIDE the run are not set here", async () => {
     const c = { ...CENSUS, categories: [{ ...CENSUS.categories[2], perSize: true,
       entry: { perSize: true, hub2: { sizes: { 7: { target: 3, minQty: 1 } } } }, effectiveEntry: { perSize: true, hub2: { sizes: { 7: { target: 3, minQty: 1 } } } },
@@ -648,11 +679,10 @@ describe("the category detail screen", () => {
     const btn = tree.root.findAll((n) => n.type === "button" && n.props["aria-label"] === "Open member Sneakers")[0];
     await act(async () => { btn.props.onClick(); });
     const t2 = textOf(tree);
-    expect(t2).toContain("Back to Sneakers");
+    expect(innerBack()?.label).toBe("Sneakers"); // the header's one Back button closes the member first
     expect(t2).toContain("its own numbers");
     // Back returns to the GROUP, not the list
-    const back = tree.root.findAll((n) => n.type === "button" && String(n.props.children) === "Back to Sneakers")[0];
-    await act(async () => { back.props.onClick(); });
+    await act(async () => { innerBack().run(); });
     expect(textOf(tree)).toContain("A category's own numbers beat the group's.");
   });
 
@@ -720,7 +750,7 @@ describe("the category detail screen", () => {
     await openFirst(tree, "Sneakers");
     const member = tree.root.findAll((n) => n.type === "button" && n.props["aria-label"] === "Open member Slides")[0];
     await act(async () => { member.props.onClick(); });
-    expect(textOf(tree)).toContain("Back to Sneakers");
+    expect(innerBack()?.label).toBe("Sneakers");
     // preview then save (Slides has its own entry, so no confirm fires)
     callableMock.mockImplementationOnce(async () => ({ data: { ok: true, dryRun: true, changes: [],
       preview: { before: {}, after: { totalRequests: 1, totalUnits: 2, centralOnHand: 9, legs: [], overriddenProducts: 0, cap: 75 } } } }));

@@ -1,33 +1,29 @@
-// ─── DISPLAY CHECKS — Marathon Glass design tokens ───────────────────────────
-// One source for the module's palette so the shell (index.jsx) and the feed
-// (TodayView / CheckCard) can't drift apart. Marathon Glass: pitch-black glossy
-// ground, frosted panels, electric-blue accents. Anything the SYSTEM recorded
-// renders in META (monospace, uppercase, wide tracking — the cold register);
-// human copy stays in FONT (sans). Palette discipline (§8.9): blue = normal,
-// amber = look-at-it (repeat/override), red = marks only (scarce).
+// ─── DISPLAY CHECKS — design tokens ──────────────────────────────────────────
+// One source for the module's palette, so the shell (index.jsx) and the feed
+// (TodayView / CheckCard) can't drift apart. S161 (Junid, 24 Dec 2026): every
+// value is a skin token, so day and night follow the app; META is a quiet small
+// label, no longer spaced-out capitals. Blue/gold = normal, amber = look at it
+// (repeat/override), red = marks only.
 
-export const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
-export const MONO = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace";
-export const BLUE = "#4A7FFF";
-export const BLUE_SOFT = "#6A9FFF";
-export const AMBER = "#E8A54A";
-export const INK = "#f3f6ff";
-export const GLASS_BG = "rgba(255,255,255,.03)";
-export const GLASS_BORDER = "1px solid rgba(74,127,255,.16)";
+export const FONT = "var(--sky-font)";
+export const MONO = "var(--sky-font)";
+export const BLUE = "var(--sky-fill)";
+export const BLUE_SOFT = "var(--sky-navy)";
+export const AMBER = "var(--id-amber)";
+export const INK = "var(--sky-ink-deep)";
+export const GLASS_BG = "var(--id-ctl-bg)";
+export const GLASS_BORDER = "1px solid var(--id-line)";
 
 export const PANEL = {
-  background: GLASS_BG,
+  background: "var(--id-card)",
   border: GLASS_BORDER,
-  borderRadius: 16,
-  backdropFilter: "blur(14px)",
-  WebkitBackdropFilter: "blur(14px)",
+  borderRadius: "var(--id-r-card)",
 };
 
-// Ledger metadata — monospace, uppercase, wide tracking. The cold register.
+// What the system recorded: a small quiet label.
 export const META = {
-  fontFamily: MONO,
-  textTransform: "uppercase",
-  letterSpacing: "0.12em",
-  color: "rgba(233,238,255,.45)",
-  fontSize: 11,
+  fontFamily: FONT,
+  color: "var(--id-quiet)",
+  fontSize: 13,
+  fontVariantNumeric: "tabular-nums",
 };

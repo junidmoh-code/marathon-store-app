@@ -13,8 +13,11 @@
 // The store refuses such writes anyway (code "on_special"); this surface
 // simply doesn't offer them, and says so on the row.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import PriceFlag from "./PriceFlag";
 import { useEffect, useMemo, useState } from "react";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import { applyPriceBatch, restorePriceBatch, previewRestore, loadRecentBatches, loadSpecials, startSpecials } from "./priceStore";
 import { buildBulkChangePlan } from "../../utils/bulkPricing";
 import { buildSpecialStartPlan } from "../../utils/specials";
@@ -37,11 +40,11 @@ const ACTION_LABEL = {
 };
 
 export default function BulkPricingTab({ products = [] }) {
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useKept("BulkPricingTab.search", "");
+  const [filter, setFilter] = useKept("BulkPricingTab.filter", "all");
+  const [page, setPage] = useKept("BulkPricingTab.page", 1);
   const [selected, setSelected] = useState(() => new Set());
-  const [mode, setMode] = useState("percent"); // sales are usually percentages
+  const [mode, setMode] = useKept("BulkPricingTab.mode", "percent"); // sales are usually percentages
   const [stockDraft, setStockDraft] = useState("");
   const [retailDraft, setRetailDraft] = useState("");
   const [percentDraft, setPercentDraft] = useState("");
@@ -194,7 +197,7 @@ export default function BulkPricingTab({ products = [] }) {
         <span style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>Bulk Pricing</span>
         <span style={{ fontSize: 12, color: "rgba(255,255,255,.45)" }}>{list.length} products</span>
       </div>
-      <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
+      <div className="sky-small" style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
         Select products, then set a fixed price or apply a percentage change. Every change previews first and is undoable by batch from History.
       </div>
 
@@ -212,13 +215,11 @@ export default function BulkPricingTab({ products = [] }) {
       )}
 
       {/* Filters */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-        {categories.map((c) => (
-          <button key={c} onClick={() => { setFilter(c); setPage(1); }} style={BTN(filter === c)}>{c === "all" ? "All" : c}</button>
-        ))}
+      <div style={{ marginBottom: 10 }}>
+        <ChipTabs label="Category" value={filter} onChange={(c) => { setFilter(c); setPage(1); }} items={categories.map((c) => ({ id: c, label: c === "all" ? "All" : c }))} />
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search name, SKU, barcode…" style={{ ...INPUT, flex: 1, minWidth: 150, fontSize: 16 }} />
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
+        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search" aria-label="Search name, SKU or barcode" style={{ ...INPUT, flex: 1, minWidth: 0, fontSize: 16 }} />
         <button onClick={togglePage} style={BTN(false)}>{pageAllSelected ? "Unselect page" : "Select page"}</button>
       </div>
 
@@ -264,8 +265,8 @@ export default function BulkPricingTab({ products = [] }) {
           const onSpecial = !!specials[p.id];
           const sel = selected.has(p.id);
           return (
-            <div key={p.id}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, opacity: onSpecial ? 0.55 : 1, background: sel ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (sel ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
+            <div key={p.id} className={sel ? undefined : "prow"}
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, opacity: onSpecial ? 0.82 : 1, background: sel ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (sel ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
               <input type="checkbox" checked={sel} disabled={onSpecial} onChange={() => toggleSelect(p.id)}
                 aria-label={`Select ${p.name || p.id}`}
                 style={{ width: 16, height: 16, accentColor: "#4A7FFF", cursor: onSpecial ? "default" : "pointer", flexShrink: 0 }} />
@@ -273,7 +274,7 @@ export default function BulkPricingTab({ products = [] }) {
                 ? <PrimaryPhoto product={p} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }} />
                 : <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
+                <div style={{ fontSize: 13, color: "#fff", overflowWrap: "anywhere" }}>{p.name}</div>
                 <div style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
                   {typeOf(p)} · SKU {p.sku || "—"}{onSpecial ? " · ON SPECIAL — end the special to reprice" : ""}
                 </div>
@@ -281,7 +282,7 @@ export default function BulkPricingTab({ products = [] }) {
               </div>
               <div style={{ textAlign: "right", flexShrink: 0, fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
                 <div style={{ color: "rgba(255,255,255,.55)" }}>Stock {fmt(typeof p.stockPrice === "number" && p.stockPrice > 0 ? p.stockPrice : null)}</div>
-                <div style={{ color: "#fff", fontWeight: 700 }}>Retail {fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
+                <div style={{ color: "#fff", fontWeight: 700 }}>Retail {typeof p.retailPrice === "number" && p.retailPrice > 0 ? <span className="sky-money">{fmt(p.retailPrice)}</span> : "—"}</div>
               </div>
             </div>
           );
@@ -340,7 +341,7 @@ export default function BulkPricingTab({ products = [] }) {
 
       {/* Restore confirm — shows drift honestly before writing */}
       {restoreCandidate && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 }} onClick={busy ? undefined : () => setRestoreCandidate(null)}>
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 }} onClick={busy ? undefined : () => setRestoreCandidate(null)}><SheetBack onClose={() => setRestoreCandidate(null)} can={!busy} />
           <div style={{ background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 14, padding: 18, maxWidth: 500, width: "100%", maxHeight: "80vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ fontSize: 15, fontWeight: 800, color: "#fff" }}>Restore batch</div>
             <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 4 }}>

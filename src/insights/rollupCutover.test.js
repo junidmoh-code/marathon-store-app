@@ -9,10 +9,11 @@
 // hubIsolation.test.js. It is a coarse test on purpose: it names the call
 // sites, so deleting one is a red build rather than a silent return to the
 // 35.99 MB read.
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
-const APP = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 
 describe("the all-time screens read a window, not the whole node", () => {
   it("nothing calls useInsightsLog() any more", () => {

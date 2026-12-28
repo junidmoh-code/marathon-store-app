@@ -16,8 +16,9 @@
 // Everything goes through two callables (webShelfList / webShelfAnswer), so
 // the panel needs no database rule; a person without the screen's permission
 // simply sees nothing.
+import { useKept } from "../sky/wayBack.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import WebsiteOrdersStrip from "../../pages/DisplayChecks/WebsiteOrdersStrip.jsx";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
@@ -122,7 +123,7 @@ export default function ShelfChecksPanel({ loc, style = null, active = true, mod
   const [hidden, setHidden] = useState(false); // no permission / not a place with a list
   const [busyId, setBusyId] = useState(null);
   const [note, setNote] = useState(null);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useKept(`ShelfChecksPanel.${loc}.open`, true);
   const live = useRef(true);
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;

@@ -122,7 +122,7 @@ export function fetchServerTills(uid, { force = false } = {}) {
   const p = (async () => {
     try {
       if (!slipTillsFn) {
-        const [{ httpsCallable }, { functions }] = await Promise.all([import("firebase/functions"), import("../../firebase")]);
+        const [{ httpsCallable }, { functions }] = await Promise.all([import("../../utils/callable.js"), import("../../firebase")]);
         slipTillsFn = httpsCallable(functions, "cardBatchCapture", { timeout: 30000 });
       }
       const { data } = await slipTillsFn({ action: "slipTills" });

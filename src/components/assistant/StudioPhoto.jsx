@@ -16,9 +16,12 @@ export function withStudioFirst(product, originals) {
   return studio ? [studio, ...originals.filter((u) => u !== studio)] : originals;
 }
 
-export function StudioPhoto({ product, fallback = null, alt = "", ...img }) {
+// An approved studio photo that IS the product's photo has its own small copy like
+// any other, so a list draws `fallback` (that copy) and skips the bfThumb call.
+// `popup`: there `fallback` is the full photo, so the thumbnail stays.
+export function StudioPhoto({ product, fallback = null, popup = false, alt = "", ...img }) {
   const studio = studioPhotoOf(product);
   const [failed, setFailed] = useState(null);
-  if (!studio || failed === studio) return fallback;
+  if (!studio || failed === studio || (!popup && fallback && studio === product?.photoUrl)) return fallback;
   return <img src={studioThumbUrl(studio)} alt={alt} loading="lazy" decoding="async" {...img} onError={() => setFailed(studio)} />;
 }

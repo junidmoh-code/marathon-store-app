@@ -38,7 +38,7 @@
 // No window.confirm — a browser dialog blocks the page. Retire asks inline.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { FONT } from "./cardReconStyles";
 import { captureMode, isRetiredTerminal, terminalBank, isPhotoPrimary, isPortalRecordTerminal } from "./terminalRegistry";

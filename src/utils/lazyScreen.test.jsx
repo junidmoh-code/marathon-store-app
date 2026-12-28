@@ -137,3 +137,27 @@ describe("lazyScreen", () => {
     quiet.mockRestore();
   });
 });
+
+// Last in the file: these leave loaders behind that never load, and the preload tests above fetch everything there is.
+describe("a file that a release removed", () => {
+  // After a release an old file is gone and hosting answers with the app's page. Every way a browser tells it, and the
+  // way Vite hides it (nothing comes back, no error at all), must end at Try again and never at the crash screen.
+  it.each([
+    ["Safari", "'text/html' is not a valid JavaScript MIME type."], ["Safari", "Importing a module script failed."],
+    ["Chrome", "Failed to fetch dynamically imported module: https://x/assets/a.js"], ["Firefox", "error loading dynamically imported module: https://x/assets/a.js"],
+    ["Chrome", 'Failed to load module script: Expected a JavaScript module script but the server responded with a MIME type of "text/html".'],
+    ["Vite, its error event taken by the self-healer", null],
+  ])("a file that a release removed says Try again, not a crash: %s %s", async (_who, message) => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {}), warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const Screen = lazyScreen(async () => { if (message) throw new TypeError(message); return undefined; }, "Removed");
+    vi.useFakeTimers();
+    let r;
+    await act(async () => { r = TestRenderer.create(<Screen />); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    vi.useRealTimers();
+    await settle();
+    expect(text(r)).toContain("This screen could not be loaded.");
+    expect(text(r)).toContain("Try again");
+    quiet.mockRestore(); warn.mockRestore();
+  });
+});

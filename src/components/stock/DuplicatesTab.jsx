@@ -23,6 +23,7 @@
 // a KEY-RANGE page of /insights_log (duplicateSales.js). Both are lazy — this
 // tab costs nothing until it is opened.
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { buildDuplicateGroups } from "./duplicateGroups";
 import { loadSalesByPid, SINCE_LABEL } from "./duplicateSales";
@@ -99,7 +100,7 @@ export default function DuplicatesTab({ products = [], registry }) {
   const [error, setError] = useState("");
   const [picked, setPicked] = useState({});     // groupKey → chosen survivor id
   const [merge, setMerge] = useState(null);     // { loser, survivor }
-  const [limit, setLimit] = useState(25);
+  const [limit, setLimit] = useKept("DuplicatesTab.limit", 25);
 
   const locs = useMemo(() => allLocationIds(registry), [registry]);
 
@@ -141,7 +142,7 @@ export default function DuplicatesTab({ products = [], registry }) {
   }
 
   if (groups === null) {
-    return <div style={{ padding: 24, color: GRAY, fontSize: 13, fontFamily: FONT }}>
+    return <div className="id-card id-wait" role="status">
       Reading stock and sales…{error && <div style={{ color: AMBER, marginTop: 8 }}>{error}</div>}
     </div>;
   }
@@ -150,7 +151,7 @@ export default function DuplicatesTab({ products = [], registry }) {
 
   return (
     <div style={{ fontFamily: FONT, maxWidth: 860 }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.55, marginBottom: 14 }}>
+      <div className="id-card" style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.55, marginBottom: 14, padding: "14px 16px" }}>
         <strong style={{ color: "#fff" }}>{groups.length} groups</strong> of records that look like the
         same product — worst first: the ones whose stock is <em>split</em> across copies lead, because
         those are the ones losing sales at the till. Sold counts cover {SINCE_LABEL} onward (before
@@ -160,7 +161,7 @@ export default function DuplicatesTab({ products = [], registry }) {
       </div>
 
       {groups.length === 0 && (
-        <div style={{ padding: 24, color: GRAY, fontSize: 13 }}>No duplicate groups. Nothing to decide.</div>
+        <div className="id-card" style={{ padding: 24, color: GRAY, fontSize: 13, textAlign: "center" }}>No duplicate groups. Nothing to decide.</div>
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

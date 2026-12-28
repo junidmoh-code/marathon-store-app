@@ -53,7 +53,7 @@
 export const QUARANTINE_NODE = "mirror_switch/quarantine";
 
 // Owner-facing: who clears it, and what the message says.
-export const OWNER_NAME = "Junid";
+export const OWNER_NAME = "the owner";
 
 // A cached "you are quarantined" is trusted for this long without the
 // database confirming it. Long enough to survive a phone being taken out of

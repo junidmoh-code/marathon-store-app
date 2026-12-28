@@ -200,8 +200,8 @@ export default function PolicyCard({ onNotice, notice }) {
   }
 
   return (
-    <div style={{ padding: "12px 14px 40px" }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6 }}>
+    <div style={{ padding: "12px 18px 40px" }}>
+      <div className="sky-small" style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6 }}>
         This is what runs on its own, every morning at 06:00 SAST — no approval needed, the same
         automated run this queue already fills up from. Change what it makes and when here.
       </div>
@@ -226,6 +226,7 @@ export default function PolicyCard({ onNotice, notice }) {
         return (
           <React.Fragment key={s.key}>
             <div style={SECTION_TITLE}>{s.label} — {list.length} a day</div>
+            <div style={{ ...GLASS, padding: "12px 13px" }}>
             <div style={{ fontSize: 11.5, color: GRAY, marginBottom: 8 }}>{s.hint}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               {list.map((t, i) => (
@@ -255,6 +256,7 @@ export default function PolicyCard({ onNotice, notice }) {
             {list.length >= MAX_PER_FORMAT && (
               <div style={{ fontSize: 10.5, color: GRAY, marginTop: 5 }}>{MAX_PER_FORMAT} a day is the most one format runs.</div>
             )}
+            </div>
           </React.Fragment>
         );
       })}
@@ -298,7 +300,7 @@ export default function PolicyCard({ onNotice, notice }) {
         const allStories = stories.length + reelStories;
         const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
         return (
-          <div style={{ fontSize: 11.5, color: GRAY, marginTop: 8, lineHeight: 1.55 }}>
+          <div className="sky-small" style={{ fontSize: 11.5, color: GRAY, marginTop: 8, lineHeight: 1.55 }}>
             On Instagram and Facebook that lands as <strong>{plural(feedPosts, "feed post", "feed posts")}</strong>
             {feedPosts > 0 && <> ({plural(feedPhotos, "photo", "photos")}, {plural(reels.length, "reel", "reels")})</>}
             {allStories > 0 && <> and <strong>{plural(allStories, "story", "stories")}</strong></>}.
@@ -308,14 +310,14 @@ export default function PolicyCard({ onNotice, notice }) {
         );
       })()}
       {overBudget && (
-        <div style={{ fontSize: 11.5, color: RED, marginTop: 8, lineHeight: 1.5 }}>
+        <div className="sky-small" style={{ fontSize: 11.5, color: RED, marginTop: 8, lineHeight: 1.5 }}>
           Only <strong>{MAX_GENERATIONS_PER_DAY} pictures a day</strong> are paid for, so {shortfall} of
           these {total} would be skipped every day. Remove {shortfall} time{shortfall === 1 ? "" : "s"} above,
           or raise the cap in <code>functions/lib/social-budget.cjs</code> — that one is a decision about money.
         </div>
       )}
       {overTotal && (
-        <div style={{ fontSize: 11.5, color: RED, marginTop: 8, lineHeight: 1.5 }}>
+        <div className="sky-small" style={{ fontSize: 11.5, color: RED, marginTop: 8, lineHeight: 1.5 }}>
           {MAX_TOTAL_PER_DAY} a day is the most one unattended run makes — remove a time above to save.
         </div>
       )}

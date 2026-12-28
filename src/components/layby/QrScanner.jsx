@@ -9,21 +9,20 @@
 // we guard against React StrictMode's double-mount and against unmount-before-
 // start with a "live" ref so stop() is only ever called on a running instance.
 
+import { SheetBack } from "../sky/innerBack.js";
 import { useEffect, useRef, useState } from "react";
-import { Html5Qrcode } from "html5-qrcode";
+import { loadScanner, SCANNER_NOT_LOADED } from "../../utils/scannerLib.js";
 
 const READER_ID = "layby-qr-reader";
 
 export default function QrScanner({ onScan, onClose }) {
   const [error, setError] = useState(null);
-  const scannerRef = useRef(null);
   const liveRef = useRef(false);     // true once start() has resolved
   const handledRef = useRef(false);  // ignore frames after the first good read
 
   useEffect(() => {
     let cancelled = false;
-    const instance = new Html5Qrcode(READER_ID, /* verbose */ false);
-    scannerRef.current = instance;
+    let instance = null;   // the reader is fetched on demand (utils/scannerLib.js)
 
     const stop = () => {
       if (!liveRef.current) return Promise.resolve();
@@ -31,8 +30,10 @@ export default function QrScanner({ onScan, onClose }) {
       return instance.stop().then(() => instance.clear()).catch(() => {});
     };
 
-    instance
-      .start(
+    loadScanner().then(({ Html5Qrcode }) => {
+      if (cancelled) return undefined;
+      instance = new Html5Qrcode(READER_ID, /* verbose */ false);
+      return instance.start(
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 240, height: 240 } },
         (decodedText) => {
@@ -40,16 +41,17 @@ export default function QrScanner({ onScan, onClose }) {
           handledRef.current = true;
           stop().finally(() => { if (!cancelled) onScan(decodedText); });
         },
-        () => { /* per-frame decode miss — expected, ignore */ }
-      )
-      .then(() => { if (cancelled) { stop(); } else { liveRef.current = true; } })
+        () => { /* per-frame miss — expected */ }
+      );
+    })
+      .then(() => { if (!instance) return; liveRef.current = true; if (cancelled) stop(); })
       .catch((err) => {
         console.warn("QR scanner start failed:", err?.message || err);
         if (!cancelled) {
           setError(
             err?.name === "NotAllowedError"
               ? "Camera permission denied. Allow camera access, or type the invoice number instead."
-              : "Could not start the camera. Type the invoice number instead."
+              : err?.scannerNotLoaded ? `${SCANNER_NOT_LOADED}, or type the invoice number instead.` : "Could not start the camera. Type the invoice number instead."
           );
         }
       });
@@ -58,7 +60,7 @@ export default function QrScanner({ onScan, onClose }) {
   }, [onScan]);
 
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,.92)", display:"flex", flexDirection:"column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <div style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,.92)", display:"flex", flexDirection:"column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={onClose} />
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 18px", color:"#fff" }}>
         <div style={{ fontWeight:800, fontSize:16, letterSpacing:".04em" }}>Scan layby parcel</div>
         <button onClick={onClose}

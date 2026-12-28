@@ -10,6 +10,7 @@
 //      under the size pills; the swap remembers the shoe for "← back to …";
 //      no full-screen alternatives view remains
 //   5. an empty answer says so; a null answer draws nothing; the quiet line
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -24,7 +25,7 @@ vi.mock("../stock/locations", () => ({ labelFor: (id) => id }));
 const { default: WallAlternatives, quietBlockLine, ALT_PANEL_MAX } = await import("./WallAlternatives.jsx");
 const SRC = readFileSync(new URL("./WallAlternatives.jsx", import.meta.url), "utf8");
 const WALL = readFileSync(new URL("./SneakerWall.jsx", import.meta.url), "utf8");
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 
 const shoe = (i) => ({ id: `p${i}`, name: `Shoe ${i}`, retailPrice: 900 + i, sizes: ["6", "7", "8"], photoUrl: `https://x/${i}.jpg` });
 const rows = (n) => Array.from({ length: n }, (_, i) => ({ product: shoe(i), matchedSize: "7", hasRequestedSize: true, sizes: ["6", "7", "8"], why: "Same model", tier: "a" }));
@@ -68,7 +69,7 @@ describe("the strip", () => {
   it("null draws nothing; [] says nothing in that size is available", () => {
     expect(tiles(mount({ rows: null }))).toHaveLength(0);
     const tr = mount({ rows: [] });
-    expect(textIn(tr.root.find(n => n.props.className === "alt-none"))).toContain("Nothing in size 7 is available");
+    expect(textIn(tr.root.find(n => n.props.className === "alt-none"))).toContain("Nothing else in size 7 is available");
   });
   it("logs shown once per size", () => {
     const onShown = vi.fn();
@@ -107,7 +108,7 @@ describe("the popup hosts it (App.jsx)", () => {
   it("sits inside the normal popup, directly under the size pills", () => {
     const pills = APP.indexOf('<div className="ad-svsz"');
     const strip = APP.indexOf("<WallAlternatives key={`${qv.id}|${qvNa.size}`}");
-    const dp = APP.indexOf("Display Partner (optional)", pills);
+    const dp = APP.indexOf("Request Display Partner", pills);
     expect(pills).toBeGreaterThan(-1);
     expect(strip).toBeGreaterThan(pills);
     expect(dp).toBeGreaterThan(strip);
@@ -120,8 +121,8 @@ describe("the popup hosts it (App.jsx)", () => {
     expect(APP).not.toContain("ad-sv--alt");
     expect(APP).not.toContain("altMode");
     expect(WALL).not.toContain("ad-sv--alt");
-    expect(APP).toContain('<div className="ad-sv" {...(wall ? { role: "dialog", "aria-modal": "true", "aria-label": qv.name, onKeyDown: trapQvTab } : {})}>');
-    expect(APP).toMatch(/\.ad-sv\{width:min\(820px,100%\);/);
+    expect(APP).toContain('role="dialog" aria-modal="true" aria-label={qv.name} onKeyDown={trapQvTab}');
+    expect(APP).toMatch(/\.ad-sv\{width:min\(880px,100%\);/);
     // Measured in Chrome before this rule: the 18 tiles sized the text column
     // to 2116px and squeezed the photo. minmax(0,…) keeps the row scrolling.
     expect(WALL).toContain(".ad-root--wall .ad-sv{max-height:85vh;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}");
@@ -134,7 +135,7 @@ describe("the popup hosts it (App.jsx)", () => {
     expect(body).toContain("const from = { p: qv, size };");
     expect(body).toContain("pickQvAlternative(row, size);");
     expect(body).toContain("setQvFrom(from);");
-    expect(APP).toContain('<button type="button" className="ad-svback" onClick={backToQvFrom}>← back to {qvFrom.p.name}</button>');
+    expect(APP).toContain('<button type="button" className="id-chip id-chip--sm ad-svback" onClick={backToQvFrom}>← back to {qvFrom.p.name}</button>');
     // Back reopens the shoe on the same ✕ size, so its strip returns.
     const j = APP.indexOf("const backToQvFrom = () => {");
     const back = APP.slice(j, APP.indexOf("\n  };", j));

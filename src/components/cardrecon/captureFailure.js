@@ -138,7 +138,7 @@ export function describeCallableError(err, { online = true } = {}) {
   if (!isCallableError(err)) {
     return !online ? offline : {
       kind: FAILURE.UNKNOWN, logLine,
-      message: "The slip was not recorded and the reason was not identifiable. Tell Junid, and say it happened on this till — the details are in the phone's log.",
+      message: "The slip was not recorded and the reason was not identifiable. Tell the owner, and say it happened on this till — the details are in the phone's log.",
     };
   }
 
@@ -182,7 +182,7 @@ export function describeCallableError(err, { online = true } = {}) {
   // The catch-all survives, for this and nothing else. It carries a tag so the
   // owner can read it back and it can be found in the console log above.
   return { kind: FAILURE.UNKNOWN, logLine,
-    message: "The slip was not recorded and the reason was not identifiable. Tell Junid, and say it happened on this till — the details are in the phone's log." };
+    message: "The slip was not recorded and the reason was not identifiable. Tell the owner, and say it happened on this till — the details are in the phone's log." };
 }
 
 /**

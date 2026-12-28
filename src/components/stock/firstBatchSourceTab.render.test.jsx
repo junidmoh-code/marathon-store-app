@@ -5,6 +5,7 @@
 // Marathon tabs (Junid, 5 Dec 2026), but the queue still serves a shop dest
 // (Pine, Concrete), so these component tests stay. The wiring gate at the end
 // pins that SourceView does not mount a Trophy / Marathon lane.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -208,7 +209,7 @@ describe("the badge predicate — the number the tabs promise", () => {
 });
 
 describe("SourceView wiring (source gate on App.jsx) — no Marathon / Trophy tab (Junid, 5 Dec 2026)", () => {
-  const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const APP = appSource();
   const SOURCE = (() => {
     const i = APP.indexOf("function SourceView(");
     const j = APP.indexOf("\nfunction ", i + 1);

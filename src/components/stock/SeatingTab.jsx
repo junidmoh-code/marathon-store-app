@@ -28,6 +28,7 @@
 //     app-wide by useProducts() and is passed in, so the search costs nothing
 //     this app was not already paying.
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ref, get } from "firebase/database";
 import { database } from "../../firebase";
@@ -66,15 +67,15 @@ const TONE = {
 export default function SeatingTab({ products, viewer, flash }) {
   const registry = useLocations();
   const engineConfig = useEngineConfig();
-  const [query, setQuery] = useState("");
-  const [pid, setPid] = useState("");
+  const [query, setQuery] = useKept("SeatingTab.query", "");
+  const [pid, setPid] = useKept("SeatingTab.pid", "");
   const [ctx, setCtx] = useState(null);        // { stock, targets }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [camera, setCamera] = useState(false);
   // The photo being looked at, if any. Looking is not choosing — see PhotoThumb.
   const [photo, setPhoto] = useState("");
-  const [open, setOpen] = useState("");        // the location row with its actions expanded
+  const [open, setOpen] = useKept("SeatingTab.open", "");        // the location row with its actions expanded
 
   // ── TWO LISTS, AND THE DIFFERENCE IS LOAD-BEARING ──────────────────────────
   //
@@ -309,7 +310,7 @@ export default function SeatingTab({ products, viewer, flash }) {
       )}
 
       {!product && !query.trim() && (
-        <div style={{ color: GRAY, fontSize: ".85rem", padding: "1.4rem 0" }}>
+        <div className="sky-small" style={{ color: GRAY, fontSize: ".85rem", padding: "1.4rem 0" }}>
           Search or scan a product to see where it is seated.
         </div>
       )}

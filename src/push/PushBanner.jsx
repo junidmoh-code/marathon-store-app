@@ -20,7 +20,7 @@ export default function PushBanner({ banner, onOpen, onDismiss }) {
         padding: "12px 12px 12px 14px", borderRadius: 15,
         background: "linear-gradient(160deg, rgba(28,34,58,.98), rgba(14,17,30,.98))",
         border: "1px solid rgba(74,127,255,.45)",
-        boxShadow: "0 18px 44px -18px rgba(0,0,0,.9)",
+        boxShadow: "0 12px 24px -6px rgba(0,0,0,.9)",
         color: "#f3f6ff",
         fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif",
       }}>

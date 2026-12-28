@@ -59,15 +59,24 @@ export const TIER_REASON = Object.freeze({
 // size, and a "6Y" is not a "6". Cached per product object — the walk below
 // visits the whole catalogue on every open.
 const sizeKeyCache = new WeakMap();
+// CLOTHING (Junid, 25 Dec 2026: "when you click medium, it doesn't show you what we have in medium"). Letters are
+// compared as letters, with the trade's two spellings of one size made one; a number is a waist or an age as written.
+const LETTERS = { XXS: "2XS", XXL: "2XL", XXXL: "3XL", XXXXL: "4XL", SMALL: "S", MEDIUM: "M", LARGE: "L" };
+export function clothingSizeKey(label, { kidsGrid = false } = {}) {
+  const t = String(label ?? "").trim().toUpperCase().replace(/\s+/g, " ").replace(/_/g, ".");
+  if (!t) return null;
+  if (t === "." || t === "FREE SIZE" || t === "ONE SIZE" || t === "OS") return "one";
+  return `${kidsGrid ? "kids" : "wear"}:${LETTERS[t] || (/^\d+\.0$/.test(t) ? t.slice(0, -2) : t)}`;
+}
 const sameLabels = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
-function sizeKeysOf(product, labels) {
+function sizeKeysOf(product, labels, keyOf) {
   // Compared by CONTENT: the screen's sizesOf returns a fresh filtered array on
   // every call, so an identity check would never hit (architect review).
   const hit = sizeKeyCache.get(product);
-  if (hit && sameLabels(hit.labels, labels)) return hit.keys;
+  if (hit && hit.keyOf === keyOf && sameLabels(hit.labels, labels)) return hit.keys;
   const kidsGrid = productIsKidsGrid(product);
-  const keys = labels.map((s) => shoeSizeKey(s, { kidsGrid }));
-  sizeKeyCache.set(product, { labels: [...labels], keys });
+  const keys = labels.map((s) => keyOf(s, { kidsGrid }));
+  sizeKeyCache.set(product, { labels: [...labels], keys, keyOf });
   return keys;
 }
 
@@ -76,16 +85,16 @@ function sizeKeysOf(product, labels) {
  * The label returned is the candidate's own spelling — the one its cells, its
  * size chip and its cart line are keyed by.
  */
-export function matchingSizeLabel(product, labels, wantKey) {
+export function matchingSizeLabel(product, labels, wantKey, keyOf = shoeSizeKey) {
   if (!wantKey || !Array.isArray(labels)) return undefined;
-  const keys = sizeKeysOf(product, labels);
+  const keys = sizeKeysOf(product, labels, keyOf);
   const i = keys.indexOf(wantKey);
   return i === -1 ? undefined : labels[i];
 }
 
 /** The requested size's comparison key, read on the SOURCE shoe's scale. */
-export function requestedSizeKey(requestedSize, sourceProduct) {
-  return shoeSizeKey(requestedSize, { kidsGrid: productIsKidsGrid(sourceProduct) });
+export function requestedSizeKey(requestedSize, sourceProduct, keyOf = shoeSizeKey) {
+  return keyOf(requestedSize, { kidsGrid: productIsKidsGrid(sourceProduct) });
 }
 
 const eq = (a, b) => (a && b && a === b ? 1 : 0);
@@ -165,6 +174,7 @@ function reasonFor(tier, src, c, storedCode) {
  *                         size that shoe's own chip would show as available.
  * @param isSellable       product -> not deactivated, has a photo, has a price
  * @param profileOf        product -> profile (altProfile.profileOfProduct)
+ * @param sizeKey          how two labels are compared: shoes by default, clothingSizeKey for clothing
  * @param limit            default MAX_ALTERNATIVES_SHOWN
  *
  * rows: [{ product, sizes, why, code, tier, hasRequestedSize, matchedSize }].
@@ -179,9 +189,10 @@ function reasonFor(tier, src, c, storedCode) {
 export function alternativesForSize({
   neighbours, requestedSize, sourceProduct = null, candidates = null, resolveProduct, sizesOf,
   availabilityKnown, sizeAvailable, isSellable, profileOf = profileOfProduct, limit = MAX_ALTERNATIVES_SHOWN,
+  sizeKey = shoeSizeKey,
 }) {
   const parsed = parseNeighbours(neighbours);
-  const wantKey = requestedSizeKey(requestedSize, sourceProduct);
+  const wantKey = requestedSizeKey(requestedSize, sourceProduct, sizeKey);
   const sourceId = sourceProduct?.id || null;
   const tiers = { a: 0, b: 0, c: 0, d: 0 };
 
@@ -208,7 +219,7 @@ export function alternativesForSize({
     seen.add(product.id);
     if (!isSellable(product)) continue;
     const grid = sizesOf(product) || [];
-    const matchedSize = matchingSizeLabel(product, grid, wantKey);
+    const matchedSize = matchingSizeLabel(product, grid, wantKey, sizeKey);
     if (matchedSize === undefined) continue;
     if (!availabilityKnown(product)) continue;
     if (!sizeAvailable(product, matchedSize)) continue;

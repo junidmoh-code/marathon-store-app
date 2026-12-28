@@ -8,6 +8,7 @@
 //     the top of every screen — "Working in X (your store: Y)" — with a one-tap
 //     "Back to Y" that needs no confirmation.
 //   • A one-minute timer sends an away choice home at SA midnight.
+import { SheetBack } from "./sky/innerBack.js";
 import { useEffect, useRef } from "react";
 import {
   useActiveStore, confirmSwitch, cancelSwitch, backToHome, checkDayRollover, isAwayFromHome,
@@ -46,11 +47,11 @@ export function SwitchStoreModal({ from, to, onConfirm, onCancel }) {
     <div role="dialog" aria-modal="true" aria-label="Switching store" data-testid="store-switch-modal"
          onClick={onCancel} onKeyDown={onKeyDown}
          style={{ position: "fixed", inset: 0, zIndex: 100000, background: "rgba(0,0,0,.92)",
-                  display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: FONT }}>
+                  display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: FONT }}><SheetBack onClose={onCancel} />
       <div ref={cardRef} onClick={(e) => e.stopPropagation()}
            style={{ width: "100%", maxWidth: 560, boxSizing: "border-box", borderRadius: 22, padding: "30px 26px 24px",
                     background: "linear-gradient(180deg, rgba(255,159,10,.16), rgba(255,107,0,.06))",
-                    border: `2px solid ${WARN}`, boxShadow: `0 0 40px rgba(255,159,10,.25)`, color: "#fff", textAlign: "center" }}>
+                    border: `2px solid ${WARN}`, boxShadow: `0 0 24px rgba(255,159,10,.19)`, color: "#fff", textAlign: "center" }}>
         <div style={{ fontSize: 46, lineHeight: 1 }}>⚠️</div>
         <div style={{ marginTop: 14, fontSize: 32, fontWeight: 850, letterSpacing: "-0.01em", color: WARN }}>Switching store</div>
         <div style={{ marginTop: 16, fontSize: 21, fontWeight: 650, lineHeight: 1.4 }}>

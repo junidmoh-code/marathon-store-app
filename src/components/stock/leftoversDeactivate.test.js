@@ -8,6 +8,7 @@
 //   • buildDeactivatedRows lists EVERY deactivated product, stock-holders
 //     first — the "never silently lost" visibility guarantee.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { buildLeftovers, buildFinishedLines, buildDeactivatedRows } from "./hubCleanupCore.js";
 
@@ -144,11 +145,11 @@ describe("source pins — the call sites exist", () => {
   it("all three assistant ordering chip surfaces use orderSizeOut", () => {
     // The hover grid's (and the sneaker wall's) call lives in the shared
     // quick-add gate since 2026-10-19 — read it alongside App.jsx.
-    const app = src("../../App.jsx") + "\n" + src("../assistant/assistantOrderModel.js");
+    const app = appSource() + "\n" + src("../assistant/assistantOrderModel.js");
     expect(app.split("orderSizeOut(").length - 1).toBeGreaterThanOrEqual(3);
   });
   it("the global ReactivationNotice is mounted", () => {
-    const app = src("../../App.jsx");
+    const app = appSource();
     expect(app).toContain("<ReactivationNotice />");
   });
   it("MissingFootwear write paths carry the stale-screen guard, on both (the Marathon hubs' and Hub 3's)", () => {
@@ -158,7 +159,7 @@ describe("source pins — the call sites exist", () => {
     expect(mf.split("isDeactivated(byId.get(card.pid))").length - 1).toBe(2);
   });
   it("placeOrders carries the submit-time stale-cart guard", () => {
-    const app = src("../../App.jsx");
+    const app = appSource();
     // 2026-09-05: the predicate became `deadForOrder` — isDeactivated composed
     // with the per-store Pine exemption, so an exempt store may still place the
     // line it was deliberately shown. Same guard, one gate wider.

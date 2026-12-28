@@ -1,3 +1,4 @@
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
@@ -142,7 +143,7 @@ describe("labels", () => {
 // The screens use the rule — the tracker and the Returns search never match a
 // number as a substring of the key again.
 describe("wiring", () => {
-  const APP = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+  const APP = appSource();
   const body = (start, end) => APP.slice(APP.indexOf(start), APP.indexOf(end, APP.indexOf(start)));
   it("the tracker resolves a typed number through lookupOrderByNumber, scoped to the person's shop", () => {
     const cv = body("function CustomerView(", "// ─── TV DISPLAY VIEW");

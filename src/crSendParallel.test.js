@@ -4,12 +4,13 @@
 // writers: what each line writes is unchanged, different sizes overlap, two
 // lines of the same size still run one after the other, a deactivated product
 // goes one line at a time, and one line's throw no longer stops the others.
+import { appSource } from "./testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { runPerCell } from "./utils/perCellParallel.js";
 import { stockSizeKey } from "./utils/sizeKey.js";
 
-const APP = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 const start = APP.indexOf("  const fulfillCRBatch = async (batch, plan) => {");
 const end = APP.indexOf("  // Undo a resolved batch", start);
 if (start < 0 || end < 0) throw new Error("fulfillCRBatch markers not found in App.jsx");

@@ -11,6 +11,7 @@
 // this codebase went out 2-5 times and got the gateway number banned. One
 // order, one message, ever.
 
+const { appSource } = require("../../src/testing/appSource.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert");
 const { readFileSync } = require("node:fs");
@@ -263,7 +264,7 @@ test.skip("4 · no other order transition wakes this trigger", async () => {
 test.skip("4b · the other three sends are still the CLIENT's, on their own transitions", () => {
   // Restoring the fourth message must neither move nor duplicate the three that
   // never broke. They stay exactly where they have always been, in updateStatus.
-  const app = readFileSync(join(__dirname, "..", "..", "src", "App.jsx"), "utf8");
+  const app = appSource();
   const calls = app.match(/sendWhatsAppTemplate\(/g) || [];
   assert.equal(calls.length, 4, "1 declaration + 3 client call sites — no more, no fewer");
   assert.match(app, /sendWhatsAppTemplate\(normalizedPhone, "order_placed"/);

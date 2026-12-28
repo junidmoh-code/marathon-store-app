@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
@@ -6,7 +7,7 @@ import { readFileSync } from "node:fs";
 // which cannot be reached without a live firebase subscription. What they are
 // worth: both facts are ones an edit elsewhere could silently undo, where the
 // failure is invisible on screen and expensive when a customer meets it.
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 
 describe("routing and availability are ONE computation", () => {
   // They were two, and they disagreed: the resolver decided the hub from stock

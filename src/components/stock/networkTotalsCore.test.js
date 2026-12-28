@@ -5,7 +5,7 @@
 // meaning zero — and then break each one on purpose to prove the test would
 // notice (a green test over a property nobody can violate proves nothing).
 import { describe, it, expect } from "vitest";
-import { sumProduct, sortRows, visibleProducts, countedLocations, EXCLUDED_LOCATIONS } from "./networkTotalsCore";
+import { sumProduct, sortRows, visibleProducts, countedLocations, EXCLUDED_LOCATIONS, keepPlaces } from "./networkTotalsCore";
 
 const cell = (qty) => ({ qty, v: 3, mv: "m1", lastType: "received", state: "live" });
 
@@ -237,4 +237,42 @@ describe("visibleProducts — the card never asks for more than it shows", () =>
     expect(visibleProducts(cat.slice(0, 3), [], "", 25)).toHaveLength(3);
     expect(visibleProducts(cat, [], "", 0)).toHaveLength(0);
   });
+});
+
+describe("keepPlaces: no row moves under the finger while more pages come in (Junid, 27 Dec 2026)", () => {
+  const row = (id, n) => ({ id, totals: n == null ? null : { total: n } });
+  const ids = (l) => l.map((r) => r.id);
+  it("at the top the list is sorted as before; away from it the rows stand still and a new page follows below", () => {
+    const placed = { key: "", ids: [], settled: false };
+    expect(ids(keepPlaces(placed, "k", true, [row("a", 9), row("b", 5)]))).toEqual(["a", "b"]);
+    expect(ids(keepPlaces(placed, "k", false, [row("x", 50), row("a", 9), row("y", 7), row("b", 5)]))).toEqual(["a", "b", "x", "y"]);
+    expect(ids(keepPlaces(placed, "k", true, [row("x", 50), row("a", 9), row("y", 7), row("b", 5)]))).toEqual(["x", "a", "y", "b"]);
+  });
+  it("a new page waits until every number is in, or its read failed", () => {
+    const placed = { key: "", ids: [], settled: false };
+    keepPlaces(placed, "k", true, [row("a", 9)]);
+    expect(ids(keepPlaces(placed, "k", false, [row("x", 50), row("a", 9), row("y", null)]))).toEqual(["a"]);
+    expect(ids(keepPlaces(placed, "k", false, [row("x", 50), row("a", 9), { ...row("y", null), failed: true }]))).toEqual(["a", "x", "y"]);
+  });
+  it("another search or direction, and a first page still landing, are sorted at once", () => {
+    const placed = { key: "", ids: [], settled: false };
+    expect(ids(keepPlaces(placed, "k", false, [row("a", 1), row("b", null)]))).toEqual(["a", "b"]);
+    expect(ids(keepPlaces(placed, "k", false, [row("b", 3), row("a", 1)]))).toEqual(["b", "a"]);
+    expect(ids(keepPlaces(placed, "other", false, [row("a", 1), row("b", 3)]))).toEqual(["a", "b"]);
+  });
+  it("a number that changes shows in place", () => {
+    const placed = { key: "", ids: [], settled: false };
+    keepPlaces(placed, "k", true, [row("a", 9), row("b", 5)]);
+    expect(keepPlaces(placed, "k", false, [row("b", 12), row("a", 9)]).map((r) => [r.id, r.totals.total])).toEqual([["a", 9], ["b", 12]]);
+  });
+});
+it("the next page is drawn as soon as its own numbers are in, though a later one still waits (it stood at the end for 3.6 s)", () => {
+  const row = (id, n) => ({ id, totals: n == null ? null : { total: n } }), ids = (l) => l.map((r) => r.id);
+  const placed = { key: "", ids: [], settled: false }, pageOf = (id) => ({ a: 0, b: 1, c: 1, d: 2, e: 2 })[id];
+  keepPlaces(placed, "k", true, [row("a", 9)], pageOf);
+  expect(ids(keepPlaces(placed, "k", false, [row("d", 99), row("c", 50), row("a", 9), row("b", 1), row("e", null)], pageOf))).toEqual(["a", "c", "b"]);
+  expect(ids(keepPlaces(placed, "k", false, [row("d", 99), row("c", 50), row("a", 9), row("e", 2), row("b", 1)], pageOf))).toEqual(["a", "c", "b", "d", "e"]);
+  // an earlier page still waiting: the later one is not put before it
+  const p2 = { key: "", ids: [], settled: false }; keepPlaces(p2, "k", true, [row("a", 9)], pageOf);
+  expect(ids(keepPlaces(p2, "k", false, [row("d", 99), row("a", 9), row("e", 2), row("b", null), row("c", 5)], pageOf))).toEqual(["a"]);
 });

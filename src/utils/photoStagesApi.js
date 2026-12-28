@@ -3,7 +3,7 @@
 // this device at once (localStorage, per person) and on the server (functions/newArrivals/stagesConfig.js —
 // newArrivalsStages), which also says whether Photoroom is connected. The Photoroom key itself is never here: the
 // app only ever learns "connected: true | false".
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./callable.js";
 import { functions, auth } from "../firebase";
 import { normalizePipeline } from "../../functions/lib/photo-stages.mjs";
 

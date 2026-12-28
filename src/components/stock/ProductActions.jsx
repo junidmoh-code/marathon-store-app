@@ -29,6 +29,7 @@
 // Admin-gated (stockRole admin or super-admin) — the same gate the Leftovers
 // tab's deactivate action uses.
 
+import { SheetBack } from "../sky/innerBack.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { get, ref } from "firebase/database";
 import { database } from "../../firebase";
@@ -198,7 +199,7 @@ export function ProductActionSheet({ product, products = [], onChanged, onClose 
 
   if (merge) {
     return (
-      <div onClick={swallow}>
+      <div data-pa-sheet="" onClick={swallow}>
         <MergeProducts initialLoser={product} products={products} allStock={mergeStock} registry={registry}
                        onEnsureStock={async () => {
                          const loaded = await loadAllStock(locs);
@@ -213,8 +214,8 @@ export function ProductActionSheet({ product, products = [], onChanged, onClose 
 
   return (
     <div onClick={(e) => { swallow(e); onClose && onClose(); }}
-         style={{ position: "fixed", inset: 0, zIndex: 1400, background: "rgba(0,0,0,.8)",
-                  display: "flex", alignItems: "center", justifyContent: "center", padding: 16, fontFamily: FONT }}>
+         data-pa-sheet="" style={{ position: "fixed", inset: 0, zIndex: 1400, background: "rgba(0,0,0,.8)",
+                  display: "flex", alignItems: "center", justifyContent: "center", padding: 16, fontFamily: FONT }}><SheetBack onClose={() => onClose && onClose()} can={!busy} />
       <div onClick={swallow} style={{ ...GLASS_SOLID, width: "min(520px, 100%)", maxHeight: "86vh", overflowY: "auto", padding: 18 }}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
           {product.photoUrl

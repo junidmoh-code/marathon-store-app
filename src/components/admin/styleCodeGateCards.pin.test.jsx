@@ -76,8 +76,17 @@ describe("the intake gate's cards survived the lift into shared/", () => {
   it("renders BYTE-FOR-BYTE what SimilarCards rendered before the move", () => {
     const before = render(<SimilarCardsOriginal suggestions={SUGGESTIONS} onAddStock={() => {}} />);
     const after = render(<CandidateCards suggestions={SUGGESTIONS} onPick={() => {}} />);
-    // The photo is now <PrimaryPhoto> (one primary, list-size thumb), which adds lazy/async loading.
-    const afterJson = JSON.stringify(after.toJSON()).split('"loading":"lazy","decoding":"async",').join("");
+    // Only the picture element is another part now (<PrimaryPhoto>, which draws CardPhoto). It carries the same photo,
+    // alt text and style as before, and exactly three more attributes: drawn late, decoded aside, not draggable.
+    const photos = [];
+    const afterJson = JSON.stringify(after.toJSON(), (k, v) => {
+      if (v?.type !== "img") return v;
+      const { loading, decoding, draggable, src, alt, style, ...more } = v.props;
+      photos.push({ loading, decoding, draggable });
+      expect(Object.entries(more).filter(([, x]) => x !== undefined && typeof x !== "function")).toEqual([]);
+      return { ...v, props: { src, alt, style } };
+    });
+    expect(photos).toEqual(Array(3).fill({ loading: "lazy", decoding: "async", draggable: false }));
     expect(afterJson).toBe(JSON.stringify(before.toJSON()));
   });
 

@@ -27,8 +27,7 @@
 // name, photos, publish, on/off. The list keeps exactly two kinds of control:
 // the condition chips (batch selection needs a grade settable in place — a
 // condition-unset row is unselectable) and the batch checkboxes with Publish
-// Selected. Back from a product returns here at the same scroll position
-// (UserManagement.jsx's listScrollRef treatment) with the same tab, search and
+// Selected. Back from a product returns here at the top (Junid, 25 Dec 2026), with the same tab, search and
 // selection (this component stays mounted under the detail).
 //
 // Publishing writes desiredState INTENT only. The reconciler
@@ -51,8 +50,13 @@
 // Thumb follow LabelPrintView.jsx, rows use the home list's separator
 // treatment (RoleCard in App.jsx), and every colour/spacing value comes from
 // stock/ui.js. Writes go ONLY to /shopify_publish, through the store.
+import { SheetBack } from "../sky/innerBack.js";
+import { go, leaveScreen, useAddress, useKept, useOnChange } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import { isConcreteProduct } from "../../utils/concreteListing";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { FONT, GRAY, GREEN, RED, BLUE_L, GLASS_SOLID, tabOn, tabOff, input as inputStyle, bGray, bGreen } from "../stock/ui";
 import {
   OFFERED_CONDITIONS, STATE_FILTERS, checkCleanName, blockStatus, reviewStateFor, publishTabFor,
@@ -89,9 +93,8 @@ const PAGE_SIZE = 60;
 // `#shopify/{pid}` is the product-page route — the publishing twin of the
 // admin catalogue's #product/{id}. Returns null when the hash is anything
 // else.
-function parseShopifyHash() {
-  if (typeof window === "undefined") return null;
-  const m = (window.location.hash || "").match(/^#shopify\/(.+)$/);
+function parseShopifyHash(hash) {
+  const m = (hash || "").match(/^#shopify\/(.+)$/);
   return m ? m[1] : null;
 }
 
@@ -104,7 +107,7 @@ const STATE_BADGE = {
   approved:   { label: "approved",        color: "#dfe7ff", border: "rgba(255,255,255,.3)" },
   publishing: { label: "publishing…",     color: BLUE_L,  border: "rgba(74,127,255,.5)" },
   switching:  { label: "switching…",      color: BLUE_L,  border: "rgba(74,127,255,.5)" },
-  on:         { label: "ON — LIVE",       color: GREEN,   border: "rgba(74,222,128,.8)" },
+  on:         { label: "On, live",       color: GREEN,   border: "rgba(74,222,128,.8)" },
   off:        { label: "off",             color: GRAY,    border: "rgba(255,255,255,.18)" },
   blocked:    { label: "blocked",         color: RED,     border: "rgba(248,113,113,.55)" },
 };
@@ -117,12 +120,23 @@ function chipFor(state, node) {
   return state;
 }
 
+// The empty thumbnail's line icon (a photo frame) — sky-admin.css shows it on
+// neutral glass in place of the emoji.
+function EmptyPhotoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="sky-thumb-empty__ic">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" />
+    </svg>
+  );
+}
+
 function StateChip({ chip }) {
   const b = STATE_BADGE[chip] || STATE_BADGE.awaiting;
   return (
-    <span style={{ fontSize: 9.5, fontWeight: 800, color: b.color, border: `1px solid ${b.border}`,
+    <span data-status={chip === "on" ? "live" : chip === "blocked" ? "blocked" : "awaiting"}
+          style={{ fontSize: 9.5, fontWeight: 800, color: b.color, border: `1px solid ${b.border}`,
                    borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
-      {b.label.toUpperCase()}
+      {b.label}
     </span>
   );
 }
@@ -134,12 +148,15 @@ function StateChip({ chip }) {
 function Thumb({ p, node }) {
   const primary = primaryPhotoUrl(p) || effectivePhotoList(p, node).photos[0];
   if (primary) {
-    return <PrimaryPhoto product={p} snapshot={primary} alt=""
+    return <PrimaryPhoto product={p} snapshot={primary} alt="" className="sky-li__thumb"
                 style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 10, flexShrink: 0 }}
                 onError={(e) => { e.currentTarget.style.display = "none"; }} />;
   }
-  return <div style={{ width: 44, height: 44, borderRadius: 10, background: "rgba(120,150,255,.08)",
-                       display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>{p?.photo || "👟"}</div>;
+  return <div className="sky-li__thumb sky-thumb-empty" aria-hidden="true"
+              style={{ width: 44, height: 44, borderRadius: 10, background: "rgba(120,150,255,.08)",
+                       display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>
+    <span className="sky-thumb-empty__glyph">{p?.photo || "👟"}</span><EmptyPhotoIcon />
+  </div>;
 }
 
 // ─── BATCH CONFIRMATION ──────────────────────────────────────────────────────
@@ -163,8 +180,7 @@ function BatchPublishConfirmDialog({ items, busy, onCancel, onConfirm }) {
   return (
     <div onClick={onCancel}
       style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)",
-               backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
-               display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+               display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={onCancel} can={!busy} />
       <div onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label="Put products on the public storefront?"
         style={{ ...GLASS_SOLID, width: "100%", maxWidth: 460, padding: "22px 20px", fontFamily: FONT }}>
@@ -178,7 +194,7 @@ function BatchPublishConfirmDialog({ items, busy, onCancel, onConfirm }) {
                 {it.name}
               </div>
               <div style={{ fontSize: 11, color: "rgba(255,255,255,.75)", marginTop: 2 }}>
-                {it.condition} · {it.price}
+                {it.condition} · <span className={it.price.startsWith("R") ? "sky-money" : undefined}>{it.price}</span>
               </div>
             </div>
           ))}
@@ -240,7 +256,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
   };
 
   return (
-    <div style={{ display: "flex", gap: 11, padding: "12px 2px", borderBottom: "1px solid rgba(255,255,255,.04)" }}>
+    <div className="sky-lirow sky-lirow--card prow" style={{ display: "flex", gap: 11 }}>
       {selection && (
         <input type="checkbox"
           checked={selection.selected}
@@ -273,51 +289,51 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
             e.preventDefault();
             onOpen(product.id);
           }}
-          style={{ display: "flex", gap: 11, minWidth: 0, cursor: "pointer" }}>
+          className="sky-li" style={{ display: "flex", gap: 11, minWidth: 0, cursor: "pointer" }}>
           <Thumb p={product} node={node} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ flex: 1, minWidth: 0, fontSize: 11, color: "rgba(255,255,255,.3)",
-                            whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {product.name}
-              </div>
-              <StateChip chip={chipFor(state, node)} />
-            </div>
-            {/* The name a publish would ship — read-only here; the page edits it. */}
+          <div className="sky-li__body" style={{ flex: 1, minWidth: 0 }}>
+            {/* Title: the name a publish would ship — read-only here; the page edits it. */}
             {effective.name ? (
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", marginTop: 5, lineHeight: 1.3,
+              <div className="sky-li__title" style={{ fontSize: 14, fontWeight: 700, color: "#fff", lineHeight: 1.3,
                             overflowWrap: "break-word" }}>
                 {effective.name}
-                {!nameVerdict.ok && (
-                  <span style={{ fontSize: 10, fontWeight: 700, color: RED, marginLeft: 7 }}>
-                    {nameVerdict.problems.join(" · ")}
-                  </span>
-                )}
               </div>
             ) : (
-              <div style={{ fontSize: 12.5, color: GRAY, marginTop: 5 }}>
+              <div className="sky-li__title" style={{ fontSize: 12.5, color: GRAY }}>
                 needs a name{effective.reason ? ` — ${effective.reason}` : ""} — tap to fix
               </div>
             )}
+            {/* One secondary line: the original name, the photo count. */}
+            <div className="sky-li__sub" style={{ fontSize: 11, color: "rgba(255,255,255,.3)", marginTop: 4,
+                          whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {product.name} · {photoCount} photo{photoCount === 1 ? "" : "s"}
+            </div>
           </div>
-          <span style={{ color: "rgba(255,255,255,.18)", fontSize: 14, alignSelf: "center", flexShrink: 0 }}>›</span>
+          <div className="sky-li__end">
+            <StateChip chip={chipFor(state, node)} />
+            <span style={{ color: "rgba(255,255,255,.18)", fontSize: 14, flexShrink: 0 }}>›</span>
+          </div>
         </div>
 
         {/* Everything below sits OUTSIDE the navigable element, indented to
             the thumbnail's width so the column still reads as one row. */}
-        <div style={{ marginLeft: 55 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 5, marginTop: 7 }}>
-            {!(state === "live" && on) && OFFERED_CONDITIONS.map((c) => (
+        <div className="sky-lirow__more" style={{ marginLeft: 67 }}>
+          {!nameVerdict.ok && effective.name && (
+            <div style={{ fontSize: 10, fontWeight: 700, color: RED, marginTop: 6 }}>
+              {nameVerdict.problems.join(" · ")}
+            </div>
+          )}
+          {!(state === "live" && on) && (
+          <div className="sky-row1" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 5, marginTop: 7 }}>
+            {OFFERED_CONDITIONS.map((c) => (
               <button key={c} disabled={busy}
-                onClick={() => setGrade(c)}
+                onClick={() => setGrade(c)} aria-pressed={node?.condition === c}
                 style={{ ...(node?.condition === c ? tabOn : tabOff), padding: "4px 9px", fontSize: "0.68rem" }}>
                 {c.split(" — ")[0]}
               </button>
             ))}
-            <span style={{ fontSize: 10.5, color: GRAY }}>
-              {photoCount} photo{photoCount === 1 ? "" : "s"}
-            </span>
           </div>
+          )}
           {pending && (
             // The plain sentence is deliberate (owner feedback 2026-08-14):
             // the chip alone read as "in progress", and Junid didn't know a
@@ -346,7 +362,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
             // back (docs/PUBLISH-AUTO-OFF.md). describeOff is the one builder
             // for that sentence; it degrades honestly for a node that went off
             // before the audit shipped.
-            <div style={{ fontSize: 10, color: GRAY, marginTop: 4 }}>
+            <div className="sp-when" style={{ fontSize: 12.5, color: GRAY, marginTop: 4 }}>
               {on
                 ? (node?.liveAt ? `Went live ${new Date(node.liveAt).toLocaleDateString()}` : "Live")
                 : (offStory?.text || "On Shopify, not published")}
@@ -373,44 +389,18 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
   );
 }
 
-// Home-badge hook: how many products have never been seen by the review flow.
-// One shallow KEY read (session-cached in the store) against the in-memory
-// catalogue — no bodies, no extra catalogue read. null until known (the row
-// simply shows no badge while loading, matching the other home badges' "no
-// count, no badge" behaviour).
-export function useShopifyAwaitingCount(products, enabled) {
-  const [keys, setKeys] = useState(null);
-  const [hidden, setHidden] = useState(null);
-  useEffect(() => {
-    if (!enabled) return undefined;
-    let on = true;
-    loadPublishKeys().then((k) => { if (on) setKeys(k); }).catch(() => {});
-    // Never rejects (fail-open to an empty set), so the badge always arrives.
-    loadReviewHidden().then((h) => { if (on) setHidden(h); });
-    return () => { on = false; };
-  }, [enabled]);
-  return useMemo(() => {
-    if (!enabled || !keys || !hidden) return null;
-    let n = 0;
-    // Price records are not merchandise and never enter the review flow, so
-    // counting them would leave the home badge permanently 35 too high with
-    // nothing on the page to work off.
-    // A product with no sellable stock online is not on the page to work off
-    // either (docs/SHOPIFY-REVIEW-INSTOCK.md), so it is not counted.
-    // Concrete-only products (Junid, 20 Nov 2026) are not Marathon's to publish.
-    for (const p of products || []) if (p?.id && isPublishableProduct(p) && !isConcreteProduct(p) && !keys.has(p.id) && !hidden.has(p.id)) n += 1;
-    return n;
-  }, [enabled, keys, hidden, products]);
-}
+// The Home badge's count lives in its own small file; this name stays for whoever imports it from here.
+export { useShopifyAwaitingCount } from "./shopifyAwaitingCount.js";
 
 export default function ShopifyPublishView({ products = [], onExit, topSlot = null, title = "SHOPIFY PUBLISHING" }) {
-  const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [query, setQuery] = useKept("ShopifyPublishView.query", "");
+  const [debouncedQuery, setDebouncedQuery] = useKept("ShopifyPublishView.debouncedQuery", "");
   // Opens on Awaiting review — the work. "All" is gone with the categories,
   // and the home badge this page is reached from counts exactly this tab, so
   // landing anywhere else would answer a different question than the one that
   // was tapped.
-  const [filter, setFilter] = useState("awaiting");
+  const [filter, setFilter] = useKept("ShopifyPublishView.filter", "awaiting");
+useOpenAtTop(filter);
 
   // The search drives section matching (and, when narrow enough, section
   // auto-open + body fetches) — debounce it so a fast typist doesn't fan out
@@ -436,54 +426,16 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
   const requestedPids = useRef(new Set());         // in-flight/done per-pid body fetches
 
   // ── Product-page routing (hash-driven, matching AdminProductDetail) ────────
-  // #shopify/{pid} opens the product page, browser back clears it. The list
+  // #shopify/{pid} opens the product page, Back closes it. The list
   // stays mounted underneath (this component keeps rendering), so open
-  // sections, filter, search and batch selection all survive the round trip;
-  // the scroll position is saved on open and restored on return
-  // (UserManagement.jsx's listScrollRef treatment).
-  const [detailPid, setDetailPid] = useState(() => parseShopifyHash());
-  const listScrollRef = useRef(0);
-  useEffect(() => {
-    const onHashChange = () => setDetailPid(parseShopifyHash());
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
-  // The pid THIS view pushed onto the history stack, if any. Back can only
-  // safely pop when the product on screen is the one we pushed.
-  const pushedPid = useRef(null);
-  const openProduct = (pid) => {
-    listScrollRef.current = window.scrollY;
-    pushedPid.current = pid;
-    window.location.hash = "shopify/" + pid;
-    // The document keeps its offset across the swap, so a row tapped far down
-    // the list would open the product already scrolled past its photos —
-    // which are its first section. Open at the top; the list's own position
-    // is remembered above and restored on the way back.
-    window.scrollTo(0, 0);
-  };
-  // Back to the list. Pop the history entry only when it is OURS — i.e. this
-  // product is the one a row tap pushed. Anything else (a tab opened straight
-  // onto a shared #shopify/{pid} link, a hand-edited address bar) has no
-  // in-app entry to pop: history.back() would either do nothing, stranding
-  // the page with a dead Back button, or leave the app entirely for whatever
-  // the tab was showing before. Clearing the hash always lands on the list.
-  // (window.history.length can't answer this — it counts the whole tab's
-  // history, including pages from other sites.)
-  const backToList = () => {
-    if (pushedPid.current && pushedPid.current === detailPid) {
-      pushedPid.current = null;
-      window.history.back();
-    } else {
-      window.location.hash = "";
-    }
-  };
-  const prevDetailPid = useRef(detailPid);
-  useEffect(() => {
-    if (prevDetailPid.current && !detailPid) {
-      requestAnimationFrame(() => window.scrollTo(0, listScrollRef.current));
-    }
-    prevDetailPid.current = detailPid;
-  }, [detailPid]);
+  // sections, filter, search and batch selection all survive the round trip.
+  // The product opens at the top; the list is where it was left.
+  const detailPid = parseShopifyHash(useAddress());
+  useOpenAtTop(detailPid);
+  const openProduct = (pid) => go({ role: "shopify_publish", hash: "#shopify/" + pid });
+  // Back to the list, or to whatever screen the product was opened from; a product opened straight by its link goes up
+  // to the list (sky/wayBack.js, the one way back of the app).
+  const backToList = leaveScreen;
 
   // Mount reads: shallow keys + the indexed pipeline queries. Both are
   // partial by design — never get(/shopify_publish).
@@ -600,8 +552,8 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
   // stale pair, so Clothing→Tees → tap Footwear would paint one frame filtered
   // on "Footwear AND Tees" — an empty list lying "nothing matches" — before
   // correcting itself (reviewer finding, 2026-08-28).
-  const [catTop, setCatTop] = useState("all");
-  const [catSub, setCatSub] = useState("all");
+  const [catTop, setCatTop] = useKept("ShopifyPublishView.catTop", "all");
+  const [catSub, setCatSub] = useKept("ShopifyPublishView.catSub", "all");
   const pickTop = useCallback((top) => { setCatTop(top); setCatSub("all"); }, []);
 
   // Membership first (tab logic only), then the chips are counted from it,
@@ -672,8 +624,8 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
   //
   // Reset on a tab change and on a new search, because "show 60 more" means
   // nothing against a list you are no longer looking at.
-  const [shown, setShown] = useState(PAGE_SIZE);
-  useEffect(() => { setShown(PAGE_SIZE); }, [filter, q, catTop, catSub]);
+  const [shown, setShown] = useKept("ShopifyPublishView.shown", PAGE_SIZE);
+  useOnChange(() => { setShown(PAGE_SIZE); }, [filter, q, catTop, catSub]);
   const visible = useMemo(() => (fullList ? fullList.slice(0, shown) : null), [fullList, shown]);
   // Pids whose body read FAILED. They must not count as pending: a read that
   // errored is never coming back on its own — the effect below is keyed on the
@@ -1032,13 +984,10 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
 
   // Product-page stale-hash guard: a hash pointing at a product that no
   // longer exists (deleted in another tab, or a mistyped link) returns to the
-  // list — same treatment as AdminView's detailProduct guard, except the hash
-  // is CLEARED rather than popped. There may be nothing to pop (a tab opened
-  // straight onto the bad link), and a no-op back() would leave the page
-  // stuck on "Loading product…" with no way out.
+  // list — same treatment as AdminView's detailProduct guard.
   useEffect(() => {
     if (detailPid && products.length > 0 && !productById.get(detailPid)) {
-      window.location.hash = "";
+      leaveScreen();
     }
   }, [detailPid, products.length, productById]);
 
@@ -1130,7 +1079,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
         : sectionError;
       return (
         <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", paddingBottom: 40 }}>
-          <div style={{ display: "flex", alignItems: "center", padding: "50px 14px 12px" }}>
+          <div className="one-back" style={{ display: "flex", alignItems: "center", padding: "50px 14px 12px" }}>
             <button onClick={backToList} type="button"
               style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", cursor: "pointer", fontFamily: FONT }}>
               <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Publishing</span>
@@ -1163,7 +1112,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
   return (
     <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
       {/* TOP BAR — same shape as the other full-page views (LabelPrintView) */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
+      <div data-legacy-header="" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
         <div onClick={onExit}
           style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Switch View</span>
@@ -1176,67 +1125,48 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
       </div>
       {topSlot}
 
-      {/* STICKY HEADER — search + state filter, nothing else */}
-      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "10px 14px 12px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search the original name (as on the label)…"
-          style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
-        />
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+      {/* STICKY HEADER (Junid, 6 Nov): Live / Awaiting review as ONE
+          segmented toggle, then ONE scrolling department row (with counts),
+          then the search. Rows never wrap; nothing overlaps. */}
+      <div className="sp-band" style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "6px 18px 10px" }}>
+        <PinnedPhoto />
+        <div className="sky-seg" role="group" aria-label="Publishing state">
           {STATE_FILTERS.map(({ key, label }) => (
-            <button key={key} onClick={() => setFilter(key)}
+            <button key={key} onClick={() => setFilter(key)} aria-pressed={filter === key} data-testid={`shopify-tab-${key}`}
               style={{ ...(filter === key ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.74rem" }}>
               {label}
             </button>
           ))}
         </div>
+        {/* THE CATALOGUE — department, then shelf, as one-tap filter chips over
+            the same flat list. Awaiting review only: that is where the work
+            is, and where "show me just the sneakers" was asked for. */}
+        {filter === "awaiting" && catalogueTops && catalogueTops.length > 0 && (
+          <>
+            <div style={{ marginTop: 10 }}>
+              <ChipTabs label="Departments" max={2} value={catTop} onChange={pickTop}
+                items={[{ id: "all", label: "All departments" }, ...catalogueTops.map(([top, n]) => ({ id: top, label: top, count: n }))]} />
+            </div>
+            {catalogueSubs && catalogueSubs.length > 1 && (
+              <div style={{ marginTop: 8 }}>
+                <ChipTabs label="Shelves" max={2} value={catSub} onChange={setCatSub}
+                  items={[{ id: "all", label: `All ${catTop.toLowerCase()}` }, ...catalogueSubs.map(([sub, n]) => ({ id: sub, label: sub, count: n }))]} />
+              </div>
+            )}
+          </>
+        )}
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search the original name (as on the label)…"
+          style={{ ...inputStyle, width: "100%", boxSizing: "border-box", marginTop: 10 }}
+        />
         {filter === "awaiting" && hiddenInReview > 0 && (
           <div style={{ fontSize: 11, color: GRAY, marginTop: 8 }}>
             {hiddenInReview === 1
               ? "1 product with no stock online is hidden. It comes back when stock arrives."
               : `${hiddenInReview} products with no stock online are hidden. They come back when stock arrives.`}
           </div>
-        )}
-        {/* THE CATALOGUE — department, then shelf, as one-tap filter chips over
-            the same flat list. Awaiting review only: that is where the work
-            is, and where "show me just the sneakers" was asked for. */}
-        {filter === "awaiting" && catalogueTops && catalogueTops.length > 0 && (
-          <>
-            <div style={{ display: "flex", gap: 6, marginTop: 10, overflowX: "auto",
-                          WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
-              <button onClick={() => pickTop("all")}
-                style={{ ...(catTop === "all" ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.72rem", flexShrink: 0 }}>
-                All departments
-              </button>
-              {catalogueTops.map(([top, n]) => (
-                <button key={top} onClick={() => pickTop(top)}
-                  style={{ ...(catTop === top ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.72rem",
-                           flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}>
-                  {top}
-                  <span style={{ fontSize: 10, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>
-                </button>
-              ))}
-            </div>
-            {catalogueSubs && catalogueSubs.length > 1 && (
-              <div style={{ display: "flex", gap: 6, marginTop: 8, overflowX: "auto",
-                            WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
-                <button onClick={() => setCatSub("all")}
-                  style={{ ...(catSub === "all" ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.7rem", flexShrink: 0 }}>
-                  All {catTop.toLowerCase()}
-                </button>
-                {catalogueSubs.map(([sub, n]) => (
-                  <button key={sub} onClick={() => setCatSub(sub)}
-                    style={{ ...(catSub === sub ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.7rem",
-                             flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}>
-                    {sub}
-                    <span style={{ fontSize: 10, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
         )}
       </div>
 
@@ -1277,7 +1207,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
             <div style={{ fontSize: 12, color: GRAY, padding: "12px 2px" }}>Loading…</div>
           ) : (
             <>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 2px 2px" }}>
+              <div className="sp-count" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 2px 2px" }}>
                 <div style={{ flex: 1, fontSize: 11.5, color: GRAY }}>
                   {/* The count is the WHOLE list, not the window — "60" under a
                       Show more button would read as the answer to "how many
