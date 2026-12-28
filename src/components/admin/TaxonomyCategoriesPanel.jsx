@@ -13,6 +13,7 @@
 // the registry is on the seed fallback (see TaxonomyTab header).
 
 import { useMemo, useState } from "react";
+import { useKept } from "../sky/wayBack.js";
 import { ref, runTransaction, update, serverTimestamp } from "firebase/database";
 import { database } from "../../firebase.js";
 import { TAXONOMY_TOPS } from "../../utils/productTaxonomy.js";
@@ -185,7 +186,7 @@ function CreateCard({ registry, runs, live }) {
 
 // ─── EXISTING CATEGORY ROW — edit label + size run, nothing else ─────────────
 function CatRow({ cat, runs, live }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useKept(`TaxonomyCategories.editing.${cat.key}`, false);   // open when left: open again on Back; what was changed in it is not kept, as before
   const [label, setLabel] = useState(cat.label || cat.key);
   const [runKey, setRunKey] = useState(cat.sizeRunKey || "");
   const [busy, setBusy] = useState(false);

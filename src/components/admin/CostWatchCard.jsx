@@ -32,6 +32,7 @@
 // carries on working.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useKept } from "../sky/wayBack.js";
 import { getDatabase, ref, get, onValue } from "firebase/database";
 import { isSuperAdmin as isSuperAdminEmail, SUPER_ADMIN_RULE_EXPR } from "../../config/superAdmins";
 
@@ -116,7 +117,7 @@ function Ranking({ title, rows, total, unattributed = null }) {
 
 function Suggestion({ item }) {
   const [copied, setCopied] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept(`CostWatch.prompt.${item.id}`, false);
   const onCopy = async () => {
     const ok = await copyText(item.prompt || "");
     setCopied(ok ? "copied" : "could not copy — open it and select the text");

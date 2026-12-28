@@ -9,6 +9,7 @@
 import React, { useState } from "react";
 import { rowTimeline, OPEN_VIA_TEXT, closeEffectLine, rowSizeText } from "./displayRowCore";
 import { labelFor } from "./locations";
+import { useKept } from "../sky/wayBack.js";
 import { CardPhoto } from "../shared/CardPhoto.jsx";
 import { formatSize } from "../../utils/sizeLabel";
 import { CARD, BORDER, BLUE, BLUE_L, GREEN, GRAY, AMBER, FONT, bGray } from "./ui";
@@ -125,7 +126,7 @@ export function RowHistory({ row }) {
 
 /** A collapsible "history" affordance — clause 6 asks for it on both tabs. */
 export function HistoryToggle({ row }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept(`displayRow.history.${row?.rowId}`, false);
   return (
     <div style={{ marginTop: 6 }}>
       <button type="button" onClick={() => setOpen((v) => !v)}

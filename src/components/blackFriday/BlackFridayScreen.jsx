@@ -27,7 +27,7 @@ import PhotoPair, { ViewImg, ZOOM_MAX, ZOOM_DOUBLE, DOUBLE_TAP_MS, TAP_PX, clamp
 import { shownName } from "./shownName.js";
 import "../../styles/new-arrivals.css";
 import { reloadedOn, toTop } from "../sky/openAtTop.js";
-import { keptValue, holdKept, placeMyself } from "../sky/wayBack.js";
+import { keptValue, holdKept, placeMyself, useKept } from "../sky/wayBack.js";
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
 import { standIn, SHAPES } from "./standIn";
@@ -846,7 +846,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   // A batch, or a row whose photo service runs Gemini alone: the same sheet, Photoroom's tiles saying so.
   const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
   useInnerBack(sched ? () => setSched(false) : null, "Black Friday"); // Back closes Scheduling first
-  const [showRejected, setShowRejected] = useState(false);
+  const [showRejected, setShowRejected] = useKept("NewArrivals.showRejected", false);
   const [selectOn, setSelectMode] = useState(!!su.selectMode);
   // notEdit: selections the card made itself (the first empty one, ticks put back, the server's copy, rows
   // filled in) — never stamped as his change, never saved by themselves.
