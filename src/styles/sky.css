@@ -126,7 +126,9 @@ html[data-sky="on"]:has(.sky-home:not([data-panel])) .sky-bg { --bg-cap: linear-
 /* One layer of its own, drawn once: it keeps its size when the browser's bar slides away, and nothing outside can make it draw again. */
 /* From its icon on an iPhone (index.html sets --screen-h only there) the page reports 62 px less while a screen opens: a flat blue strip
    stood under the picture for up to half a second (28 Dec 2026). There the picture is as high as the glass from the start. */
-@media (max-width: 767px) and (orientation: portrait) { html[data-screen-h] { --bg-h: max(100lvh, var(--screen-h)); } }
+@media (max-width: 767px) and (orientation: portrait) { html[data-screen-h] { --bg-h: max(100lvh, var(--screen-h)); }
+  /* It is 62 px less only while what stands in the page is that short (the loading page): so the page is never shorter than the glass. */
+  html[data-screen-h] body { min-height: var(--screen-h); } }
 body > .sky-bg { height: 100vh; height: var(--bg-h, 100lvh); contain: strict; transform: translateZ(0); }
 html[data-sky="off"] .sky-bg { display: none; }
 

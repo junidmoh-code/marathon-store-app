@@ -48,6 +48,7 @@ export function measureNew(cards, most = PER_FRAME) {
 }
 
 export const STILL_MS = 160, STILL_FRAMES = 3, AHEAD = "2500px 0px";
+const AHEAD_WAIT = 350, AHEAD_STEP = 3;   // ahead without hold: first the cards on the glass, then the others, a few in each frame
 const FINGER_MS = 5000;   // a finger whose lifting was never told (its button is gone) does not hold the list for ever
 /**
  * The list as it was until the page stands still; then the new one. Another view (`hold`), or a first list: at once.
@@ -87,14 +88,30 @@ export function useWhenStill(items, hold) {
 export class KeepPlace extends React.Component {
   box = React.createRef();
   componentDidMount() { if (this.props.hold == null) { if (this.props.ahead) this.ahead(); return; } measureNew(cardsOf(this.box.current)); this.ahead(); }
-  componentWillUnmount() { this.eye?.disconnect(); }
+  componentWillUnmount() { this.eye?.disconnect(); clearTimeout(this.later); cancelAnimationFrame?.(this.turn); }
+  /** Orders are tall cards: all of them drawn in one go left the glass bare for half a second on Back. The nearest first, a few in each frame. */
+  mark(all) {
+    if (this.props.hold != null) { for (const e of all) e.target.toggleAttribute("data-near", e.isIntersecting); return; }
+    this.line ||= new Map();
+    for (const e of all) { this.line.delete(e.target); if (e.isIntersecting) this.line.set(e.target, Math.abs(e.boundingClientRect?.top ?? 0)); else e.target.toggleAttribute("data-near", false); }
+    const step = () => {
+      const next = [...this.line].sort((a, b) => a[1] - b[1]).slice(0, AHEAD_STEP);
+      for (const [el] of next) { this.line.delete(el); el.toggleAttribute("data-near", true); }
+      this.turn = this.line.size ? requestAnimationFrame(step) : 0;
+    };
+    if (!this.turn && this.line.size) this.turn = requestAnimationFrame(step);
+  }
   /** The cards near the screen are drawn before they come into it. */
   ahead() {
     if (typeof IntersectionObserver === "undefined" || !this.box.current) return;
+    if (this.props.hold == null && !this.began) {
+      this.later ||= setTimeout(() => { this.began = true; this.ahead(); }, AHEAD_WAIT);
+      return;
+    }
     const root = scrollerOf(this.box.current);
     if (!this.eye || this.root !== root) {
       this.eye?.disconnect(); this.root = root; this.seen = new WeakSet();
-      this.eye = new IntersectionObserver((all) => { for (const e of all) e.target.toggleAttribute("data-near", e.isIntersecting); }, { root, rootMargin: AHEAD });
+      this.eye = new IntersectionObserver((all) => this.mark(all), { root, rootMargin: AHEAD });
     }
     const cards = this.props.hold == null ? this.box.current.querySelectorAll("[data-room]") : cardsOf(this.box.current);
     for (const el of cards) if (!this.seen.has(el)) { this.seen.add(el); this.eye.observe(el); }
