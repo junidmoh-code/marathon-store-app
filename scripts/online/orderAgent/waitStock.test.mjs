@@ -144,7 +144,7 @@ describe("when an old answer stops standing", () => {
     const refused = answered({ by: "order-agent", state: "refused", why: "failed: timeout", answeredAt: NOW - 3600e3 });
     expect(ask(refused, { waitTries: WAIT_TRIES, stockAt: { hub1: { updatedAtMs: NOW - 1 } } })).toBe(true);
     expect(waitRepickAllowed({ routeGen: 0 }, { free: { hub1: 1 }, lastRepick: refused, waitTries: 1 }, { now: NOW })).toMatchObject({ ok: false, later: true });
-    for (const why of ["failed: timeout", "Jamie's money records could not be read", "the customer no longer waits for this item", "a refund case is on record (R: DUE)", "the website-order feeds are switched off, so no pick can be raised"]) expect(ask(answered({ state: "refused", why }))).toBe(true);
+    for (const why of ["failed: timeout", "Jamie's money records could not be read", "the customer no longer waits for this item", "a refund case is on record (R: DUE)", "the order is marked on Jamie's Refunds tab: \"x\"", "the website-order feeds are switched off, so no pick can be raised"]) expect(ask(answered({ state: "refused", why }))).toBe(true);
   });
   it("a refusal about that moment passes; a lasting one stands", () => {
     expect(ask(answered({ state: "refused", why: "Jamie is waiting on the customer about this line" }))).toBe(true);
