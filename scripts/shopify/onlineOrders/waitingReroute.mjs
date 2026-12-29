@@ -95,7 +95,7 @@ export async function applyWaitingReroutes(ctx, id, order, helpers) {
     // wanted back. Any record of theirs, not only "chose to wait": who waited and then asked for a refund reads otherwise.
     const said = order.jimmyStatus?.[i];
     if (routable && said && (!said.pid || String(said.pid) === String(line.pid))) {
-      const stop = isHeld(order) ? "the order is on hold" : await waitMoneyStop(ctx.moneyRecords, order, i);
+      const stop = isHeld(order) ? "the order is on hold" : /refund|credit/.test(String(said.state || "")) ? `Jamie has it as "${said.state}"` : await waitMoneyStop(ctx.moneyRecords, order, i);
       if (stop) { ctx.log(`  · ${orderLabel(order)} line ${i + 1}: stock is here for a waiting customer, not picked: ${stop}`); continue; }
     }
     const centralQty = Number(await ctx.get(`stock/central/${r.pid}/${r.sizeKey}/qty`)) || 0;

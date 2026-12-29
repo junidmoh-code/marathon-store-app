@@ -148,8 +148,9 @@ export function repickAllowed(line, facts) {
 export const WAIT_AGAIN_MS = 6 * 3600e3;
 /** …and at most this many times: a shelf that never moves but always reads "free" is one the poller may not use. */
 export const WAIT_TRIES = 4;
-// Refusals that were about that moment, not about the line. Jamie "waiting on the customer" is one: they have chosen since.
-const PASSING_REFUSAL = /being packed|still being applied|Jamie is waiting on the customer|customer is being asked|changed since the agent looked|routed again since|on hold|too long ago|^failed:|switched off/;
+// Refusals that were about that moment, not about the line. Money ones too: the agent looks at the money again before it
+// asks (waitBlocker), so a refund that is off again does not end the wait. Jamie "waiting on the customer" is one: they have chosen since.
+const PASSING_REFUSAL = /being packed|still being applied|Jamie is waiting on the customer|customer is being asked|changed since the agent looked|routed again since|on hold|too long ago|^failed:|switched off|could not be read|no longer waits|refund|store credit of|settled with the customer/;
 /**
  * THE CUSTOMER WAITS FOR THIS ITEM (S179, Junid 29 Dec 2026, #3806). One "not in stock" answer used to end it for good, so
  * the line was never picked when the stock did arrive. For a waiting line that answer only stands until a place it found

@@ -144,7 +144,7 @@ describe("when an old answer stops standing", () => {
     const refused = answered({ by: "order-agent", state: "refused", why: "failed: timeout", answeredAt: NOW - 3600e3 });
     expect(ask(refused, { waitTries: WAIT_TRIES, stockAt: { hub1: { updatedAtMs: NOW - 1 } } })).toBe(true);
     expect(waitRepickAllowed({ routeGen: 0 }, { free: { hub1: 1 }, lastRepick: refused, waitTries: 1 }, { now: NOW })).toMatchObject({ ok: false, later: true });
-    for (const why of ["failed: timeout", "the website-order feeds are switched off, so no pick can be raised"]) expect(ask(answered({ state: "refused", why }))).toBe(true);
+    for (const why of ["failed: timeout", "Jamie's money records could not be read", "the customer no longer waits for this item", "a refund case is on record (R: DUE)", "the website-order feeds are switched off, so no pick can be raised"]) expect(ask(answered({ state: "refused", why }))).toBe(true);
   });
   it("a refusal about that moment passes; a lasting one stands", () => {
     expect(ask(answered({ state: "refused", why: "Jamie is waiting on the customer about this line" }))).toBe(true);
@@ -204,6 +204,7 @@ describe("where the request is applied", () => {
     expect(await go({}, { moneyRecords: async () => ({ ...clear, pin: "Requested from PayFast" }) })).toEqual([false, "unavailable"]);
     const wants = { jimmyStatus: { 0: { pid: "SHOE", state: "refund_pending" } } };
     expect(await go(wants, { moneyRecords: async () => ({ ...clear, cases: [{ id: "R", line_index: 0, state: "DUE", choice: "refund" }] }) })).toEqual([false, "unavailable"]);
+    expect(await go(wants)).toEqual([false, "unavailable"]); // nothing on record yet, but Jamie knows
     expect(await go({ courierHold: { at: 1 }, jimmyStatus: null })).toEqual([true, "reroute"]); // nobody waits: as before
   });
 });
