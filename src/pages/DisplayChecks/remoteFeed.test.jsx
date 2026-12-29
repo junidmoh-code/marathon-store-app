@@ -52,7 +52,7 @@ describe("useTodayFeedSources through the server", () => {
     expect(out.activeItems.map((r) => r.key).sort()).toEqual(["b", "d"]);
     expect(out.completedItems).toHaveLength(1);
   });
-  it("a first read that fails is an error; a later failure keeps what is on screen", async () => {
+  it("a first read that fails is an error; one later failure keeps what is on screen, three in a row do not", async () => {
     call.mockRejectedValueOnce({ code: "functions/unavailable" });
     await mount({ store: "trophy", direct: false });
     expect(out).toMatchObject({ ready: true, error: "functions/unavailable" });
@@ -63,6 +63,17 @@ describe("useTodayFeedSources through the server", () => {
     await act(async () => { await out.refresh(); });
     expect(out).toMatchObject({ ready: true, error: null });
     expect(out.activeItems).toHaveLength(1);
+    call.mockRejectedValue({ code: "functions/unavailable" });
+    await act(async () => { await out.refresh(); });
+    await act(async () => { await out.refresh(); });
+    expect(out).toMatchObject({ ready: true, error: "functions/unavailable", activeItems: [] });
+  });
+  it("an older answer arriving late never replaces a newer one", async () => {
+    let late; call.mockReturnValueOnce(new Promise((r) => { late = r; })).mockResolvedValueOnce(full("trophy", { b: rec("B") }));
+    const first = R.fetchRemoteFeed("u1", "trophy");
+    await R.fetchRemoteFeed("u1", "trophy");
+    late(full("trophy", { a: rec("A") })); await first;
+    expect(Object.keys(R.heldFeed("u1", "trophy").items)).toEqual(["b"]);
   });
   it("a packed list is unpacked; one that cannot be is asked for again plain", async () => {
     const { gzipSync } = await import("node:zlib");

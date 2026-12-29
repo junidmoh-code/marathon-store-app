@@ -76,7 +76,7 @@ async function holdNoStock(db, store, record) {
 const { locationName, SEED_REGISTRY } = require("../lib/network-registry.cjs");
 const { loadNetwork } = require("../lib/network-load.cjs");
 const { loadStoreSettings } = require("./settings.cjs");
-const { isStaffAccount } = require("./staffAccess.cjs");
+const { isStaffAccount, isTvAccount } = require("./staffAccess.cjs");
 
 if (!admin.apps.length) {
   admin.initializeApp({
@@ -251,7 +251,8 @@ function displayCheckAllowed({ email, emailVerified, userRec, store }) {
   // Central is not a shop: display_checks does not reach it.
   if (store === "central") return isSuper || perms.includes("source");
   if (typeof store !== "string" || !store) return isSuper;
-  return isSuper || perms.includes("display_checks") || isStaffAccount({ email, userRec });
+  if (isSuper) return true;
+  return !isTvAccount({ email, userRec }) && (perms.includes("display_checks") || isStaffAccount({ email, userRec }));
 }
 
 // The completer's stamp: who, plus the shop the action counted for and their

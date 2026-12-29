@@ -33,7 +33,7 @@ const { isRegistryStore, triggerStoreFlags, isTriggerStoreEnabled, isWebsiteStri
 const { loadNetwork } = require("../lib/network-load.cjs");
 const { loadStoreSettings, loadSettingsFor } = require("./settings.cjs");
 const { isSuperAdmin } = require("../lib/super-admins.cjs");
-const { isStaffAccount } = require("./staffAccess.cjs");
+const { isStaffAccount, isTvAccount } = require("./staffAccess.cjs");
 const etag = require("../lib/etag-read.cjs");
 
 if (!admin.apps.length) {
@@ -132,7 +132,7 @@ async function runGetFeed(db, { uid, email, emailVerified, data, nowMs, network,
   if (!isSuper) {
     const userRec = (await db.ref(`users/${uid}`).once("value")).val();
     const ticked = Array.isArray(userRec?.permissions) && userRec.permissions.includes("display_checks");
-    if (!ticked && !isStaffAccount({ email, userRec })) return { error: ["permission-denied", "Staff only."] };
+    if (isTvAccount({ email, userRec }) || (!ticked && !isStaffAccount({ email, userRec }))) return { error: ["permission-denied", "Staff only."] };
   }
   const stores = Object.keys(triggerStoreFlags(network));
   const all = await loadSettingsFor(db, stores);

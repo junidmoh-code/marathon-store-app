@@ -42,7 +42,9 @@ export function heldFeed(uid, store) {
   return held.uid === uid ? held.stores[store] || null : null;
 }
 
+let asked = 0;   // requests in the order they were made: an older answer never replaces a newer one
 export async function fetchRemoteFeed(uid, store) {
+  const seq = ++asked;
   if (held.uid !== uid) { held.uid = uid; held.stores = {}; }
   const prev = held.stores[store] || null;
   const ask = { store, rev: (prev && prev.rev) || null };
@@ -54,7 +56,9 @@ export async function fetchRemoteFeed(uid, store) {
   }
   if (!data || data.store !== store) throw Object.assign(new Error("bad answer"), { code: "read-error" });
   if (held.uid !== uid) return null;                       // another account signed in meanwhile
-  const next = mergeFeed(prev, data);
+  const now = held.stores[store];
+  if (now && now.seq > seq) return now;
+  const next = { ...mergeFeed(prev, data), seq };
   held.stores[store] = next;
   noteDisplayCheckSwitches(data.switches);
   return next;

@@ -10,7 +10,7 @@ const NOW = Date.parse("2026-12-29T06:00:00Z");
 const rec = (checkId, status = "open", more = {}) => ({ checkId, status, productId: "p", productName: "Cap", createdAt: 1, appliedMovements: { x: true }, ...more });
 function world() {
   return {
-    users: { none: { displayName: "Kalid" }, wh: { role: "warehouse", permissions: ["warehouse"] }, pe: { destShop: "marathon-pe", permissions: [] }, tv: { username: "tv", role: "admin", permissions: ["display"] } },
+    users: { none: { displayName: "Kalid" }, wh: { role: "warehouse", permissions: ["warehouse"] }, pe: { destShop: "marathon-pe", permissions: [] }, tv: { username: "tv", role: "admin", permissions: ["display", "display_checks"] } },
     displayChecks_settings: { trophy: { enabled: true }, "marathon-pine": { enabled: false } },
     displayChecks_active: {
       "marathon-pe": { a: rec("A"), b: rec("B", "held"), c: rec("C", "completed") },

@@ -106,8 +106,10 @@ function useSaDate(override) {
 // The feed through the server (remoteFeed.js), for a store this account may not
 // listen to. Refreshed on open / store switch / day rollover, once a minute
 // while the page is in front, when it comes back to the front, and by
-// `refresh()` after a confirm. A failed refresh keeps what is on screen; with
-// nothing on screen yet it is an ERROR, never an empty day.
+// `refresh()` after a confirm. One failed refresh keeps what is on screen (shop
+// wifi blinks); MAX_MISSES in a row, or a failure with nothing on screen yet, is
+// an ERROR, never an empty day.
+const MAX_MISSES = 3;
 function useRemoteFeed(store, day, enabled) {
   const authReady = useAuthReady();
   const uid = (authReady && auth.currentUser && auth.currentUser.uid) || null;
@@ -116,17 +118,20 @@ function useRemoteFeed(store, day, enabled) {
   const loadRef = useRef(null);
   useEffect(() => {
     if (!want) { loadRef.current = null; return undefined; }
-    let live = true, running = null, again = null;
+    let live = true, running = null, again = null, misses = 0;
     const show = (copy) => setState({ want, lists: feedLists(copy), error: null });
     const have = heldFeed(uid, store);
     if (have && have.saDate === day) show(have);
     const run = async () => {
       try {
         const copy = await fetchRemoteFeed(uid, store);
+        misses = 0;
         if (live && copy) show(copy);
       } catch (err) {
         console.warn(`Display Checks feed read failed for ${store}:`, err?.code || err);
-        if (live) setState((s) => (s.want === want && s.lists ? s : { want, lists: null, error: err?.code || "read-error" }));
+        misses += 1;
+        const giveUp = misses >= MAX_MISSES;
+        if (live) setState((s) => (s.want === want && s.lists && !giveUp ? s : { want, lists: null, error: err?.code || "read-error" }));
       }
     };
     // One call at a time. A refresh asked for DURING a call runs after it, so a
