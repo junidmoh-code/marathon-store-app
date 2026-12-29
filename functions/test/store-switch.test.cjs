@@ -58,12 +58,16 @@ test("runLogStoreSwitch refuses a bad line and writes nothing", async () => {
   assert.equal(readAt(db.state.root, "store_switch_log"), null);
 });
 
-test("completeDisplayCheck gate: display_checks holders may complete for ANY shop; no grant still fails", () => {
+test("completeDisplayCheck gate: ANY staff account may complete for ANY shop (29 Dec 2026); no record, or the TV login, may not", () => {
   const staff = { permissions: ["display_checks"], destShop: "marathon-pe" };
   for (const store of SHOPS) {
     assert.equal(_displayCheckAllowed({ email: "s@x", emailVerified: true, userRec: staff, store }), true, store);
   }
-  assert.equal(_displayCheckAllowed({ email: "s@x", emailVerified: true, userRec: { permissions: [] }, store: "concrete" }), false);
+  for (const userRec of [{ permissions: [] }, { displayName: "No list" }, { stockRole: "pos" }, { role: "warehouse", destShop: "trophy" }]) {
+    for (const store of SHOPS) assert.equal(_displayCheckAllowed({ email: "s@x", emailVerified: false, userRec, store }), true);
+  }
+  for (const userRec of [null, undefined, {}]) assert.equal(_displayCheckAllowed({ email: "s@x", emailVerified: true, userRec, store: "concrete" }), false);
+  assert.equal(_displayCheckAllowed({ email: "tv@marathon.internal", userRec: { username: "Tv", role: "admin", permissions: ["display"] }, store: "trophy" }), false);
   assert.equal(_displayCheckAllowed({ email: "s@x", emailVerified: true, userRec: staff, store: "" }), false);
 });
 

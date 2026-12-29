@@ -38,7 +38,7 @@ export const SWITCH_REASON = Object.freeze({
   SIGN_OUT_FAILED: "sign-out-failed", // the sign-out line above it did not happen: still away         // Junid changed this person's home shop: they go to it
 });
 
-const blank = () => ({ uid: null, name: null, homeShop: null, activeShop: null, pending: null, saDate: null, signIn: null, deviceId: null });
+const blank = () => ({ uid: null, name: null, homeShop: null, activeShop: null, pending: null, pendingFrom: null, saDate: null, signIn: null, deviceId: null });
 let state = blank();
 let deps = { storage: null, log: null, today: () => saDateString(), now: () => serverNowMs() };
 const listeners = new Set();
@@ -242,8 +242,20 @@ export function checkDayRollover() {
 // Tap a shop chip anywhere. Same shop → nothing. Your home shop → straight back,
 // no question. Any other shop while you have a home → the confirmation modal
 // (state.pending). No home → switch at once (there is nothing to leave).
-export function requestSwitch(shop) {
+//
+// `confirmFrom` (Display Checks; Junid, 29 Dec 2026: "when a user taps a
+// different store, show a warning"): the shop on screen now. EVERY move away
+// from it is confirmed first — back to your own shop, and an account with no
+// home, included.
+export function requestSwitch(shop, { confirmFrom = null } = {}) {
   if (!state.uid || !shop) return;
+  if (confirmFrom) {
+    state.pending = shop === confirmFrom ? null : shop;
+    state.pendingFrom = confirmFrom;
+    emit();
+    return;
+  }
+  state.pendingFrom = null;
   if (shop === state.activeShop) { if (state.pending) { state.pending = null; emit(); } return; }
   if (state.homeShop && shop === state.homeShop) { commit(shop, SWITCH_REASON.BACK_HOME); return; }
   if (state.homeShop) { state.pending = shop; emit(); return; }
@@ -251,7 +263,7 @@ export function requestSwitch(shop) {
 }
 export function confirmSwitch() {
   if (!state.pending) return;
-  commit(state.pending, SWITCH_REASON.SWITCH);
+  commit(state.pending, state.homeShop && state.pending === state.homeShop ? SWITCH_REASON.BACK_HOME : SWITCH_REASON.SWITCH);
 }
 export function cancelSwitch() {
   if (!state.pending) return;

@@ -44,7 +44,7 @@ function useIsWide(px = 1024) {
   return w;
 }
 
-export default function CheckSheet({ store, check, onClose, styleCodeProgress, product }) {
+export default function CheckSheet({ store, check, onClose, onDone = null, styleCodeProgress, product }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [override, setOverride] = useState(null); // { stockQty } when soft-blocked
@@ -110,6 +110,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
         return;
       }
       onClose(); // committed — the live feed will reflect it
+      if (onDone) onDone(); // a feed read through the server is told to read again
     } catch (err) {
       setError((err && (err.message || err.code)) || "Couldn't save. Try again.");
       setBusy(false);

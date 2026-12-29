@@ -42,7 +42,7 @@ describe("switch confirmation modal", () => {
     expect(t).toContain("Switching store");
     expect(t).toContain("You are leaving MARATHON PE and working in CONCRETE.");
     expect(t).toContain("Everything you pick, check, hand over or order will count for CONCRETE.");
-    expect(text(byId(tree, "store-switch-confirm")[0])).toBe("Yes, switch to CONCRETE");
+    expect(text(byId(tree, "store-switch-confirm")[0])).toBe("Confirm: switch to CONCRETE");
     expect(text(byId(tree, "store-switch-cancel")[0])).toBe("Cancel");
   });
 

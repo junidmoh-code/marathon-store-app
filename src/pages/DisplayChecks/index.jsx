@@ -37,7 +37,9 @@ import {
   primeDisplayCheckSwitches,
   currentDisplayCheckSwitches,
   onDisplayCheckSwitchesChange,
-  noteDisplayCheckSwitches,
+  canListenToDisplayChecks,
+  isDisplayChecksStoreEnabled,
+  isDisplayCheckSwitchKnown,
 } from "../../config/displayChecks";
 import { FONT, BLUE, BLUE_SOFT, INK, GLASS_BG, GLASS_BORDER, META } from "./tokens";
 import TodayView from "./TodayView";
@@ -45,6 +47,7 @@ import AvailabilityView from "./AvailabilityView";
 import AnalyticsView from "./AnalyticsView";
 import SettingsView from "./SettingsView";
 import { useTodayFeedSources } from "./useDisplayChecks";
+import { fetchRemoteSwitches } from "./remoteFeed";
 import { dcSession, bindDcSession } from "./session";
 
 const TABS = [
@@ -121,8 +124,10 @@ export default function DisplayChecks({ onExit, products }) {
   useEffect(() => {
     const off = onDisplayCheckSwitchesChange(setSwitches);
     primeDisplayCheckSwitches().catch(() => {});
+    // The rules let staff read only their own store's switch: the server answers for all of them.
+    if (!isSuper) fetchRemoteSwitches().catch((err) => console.warn("Display Checks switches unread:", err?.code || err));
     return off;
-  }, []);
+  }, [isSuper]);
   const ENABLED_STORES = enabledStores(switches);
   // The picker lists EVERY store for EVERY user. "(off)" keeps its meaning: that
   // shop's sale-driven Display Checks are switched off (its Settings switch /
@@ -169,7 +174,9 @@ export default function DisplayChecks({ onExit, products }) {
   // Today AND Analytics read from this single listener (props), so a tab switch
   // never detaches, re-subscribes, or runs two listeners on the same store. It is
   // detached only when the module unmounts (leave) or on the SA-midnight rollover.
-  const live = useTodayFeedSources(store);
+  const live = useTodayFeedSources(store, undefined, { direct: canListenToDisplayChecks(gateUser, store) });
+  // Stated only when the switch was really read, never guessed from a failed read.
+  const storeOff = !!store && isDisplayCheckSwitchKnown(store, switches) && !isDisplayChecksStoreEnabled(store, undefined, switches);
   // Cache the last good snapshot → a remount paints known checks instantly instead
   // of flashing empty while the listener re-attaches (no-empty-flash on return).
   useEffect(() => {
@@ -211,7 +218,7 @@ export default function DisplayChecks({ onExit, products }) {
     ? PICKER_STORES.map((s) => {
         const on = s.id === store;
         return (
-          <button key={s.id} type="button" onClick={() => requestSwitch(s.id)} data-testid={`dc-store-${s.id}`}
+          <button key={s.id} type="button" onClick={() => { if (!on) requestSwitch(s.id, { confirmFrom: store }); }} data-testid={`dc-store-${s.id}`}
                   style={{ ...META, letterSpacing: "0.08em", cursor: "pointer", padding: "6px 12px", borderRadius: 999,
                            background: on ? "rgba(74,127,255,.18)" : GLASS_BG, border: on ? `1px solid ${BLUE}` : GLASS_BORDER,
                            color: on ? BLUE_SOFT : "rgba(233,238,255,.5)" }}>
@@ -227,7 +234,8 @@ export default function DisplayChecks({ onExit, products }) {
   const bodies = (
     <>
       <div style={{ display: tab === "today" ? "block" : "none" }}>
-        <TodayView store={store} active={tab === "today"} activeItems={feed.activeItems} completedItems={feed.completedItems} ready={feed.ready} error={feed.error} products={products} />
+        <TodayView store={store} active={tab === "today"} activeItems={feed.activeItems} completedItems={feed.completedItems} ready={feed.ready} error={feed.error} products={products}
+                   off={storeOff} storeLabel={storeLabel} onChanged={live.refresh || null} />
       </div>
       {/* Mounted for every shop (it is what says whether the tab shows); polled only while in front. */}
       <div style={{ display: tab === "shelf" ? "block" : "none" }}>

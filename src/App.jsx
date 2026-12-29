@@ -108,7 +108,7 @@ import { createVoiceKeeper, isKioskLaunch, readVoiceArmed, shouldShowVoiceHint, 
 import { useSpecials } from "./components/TvSpecialsRail";
 import AppErrorBoundary from "./AppErrorBoundary";
 import DisplayChecks from "./pages/DisplayChecks";
-import { displayChecksVisibleForViewer, primeDisplayCheckSwitches } from "./config/displayChecks";
+import { displayChecksVisibleForViewer, isDisplayChecksStaff, primeDisplayCheckSwitches } from "./config/displayChecks";
 import StockView from "./components/stock/StockView";
 // TEMPORARY — hub sneaker stock-take. Both of these render nothing once
 // HUB_SNEAKER_COUNT_ENABLED is flipped off; removing the feature is deleting
@@ -3762,11 +3762,11 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   }, []);
 
   // Display Checks card — behind the master flag + the module's own access gate
-  // (super-admin, or a store-scoped display_checks grant). Dark by default. The
+  // (super-admin, or any staff account: Junid, 29 Dec 2026). The
   // badge slot is intentionally omitted (wired to nothing yet — a later PR feeds
   // it the store's outstanding count).
   const dcVisible = displayChecksVisibleForViewer(
-    { email: homeUser?.email, permissions: homePerm?.permissions, destShop: homePerm?.destShop }
+    { email: homeUser?.email, permissions: homePerm?.permissions, destShop: homePerm?.destShop, staff: isDisplayChecksStaff(homeUser, homePerm) }
   );
 
   // TEMPORARY — Hub Sneaker Count card. Its own card rather than a role tile
@@ -22421,11 +22421,11 @@ function AppInner() {
   // Gates the shared /insights_log subscription (mounted at the bottom of this
   // component): the read is rules-gated on a non-anonymous user.
   const insightsAuthReady = useAuthReady();
-  // Display Checks route access — master flag + module gate (super-admin, or a
-  // store-scoped display_checks grant). Used both to guard a stale persisted role
+  // Display Checks route access — master flag + module gate (super-admin, or any
+  // staff account). Used both to guard a stale persisted role
   // and to mount the view. Dark by default (master flag off).
   const displayChecksRouteOpen = displayChecksVisibleForViewer(
-    { email: authUser?.email, permissions: permRecord?.permissions, destShop: permRecord?.destShop }
+    { email: authUser?.email, permissions: permRecord?.permissions, destShop: permRecord?.destShop, staff: isDisplayChecksStaff(authUser, permRecord) }
   );
   // Stock access is gated by stockRole, NOT an app permission, so warehouse seed
   // counters keep it. canMint = may create NEW barcodes (writes /barcodes — any

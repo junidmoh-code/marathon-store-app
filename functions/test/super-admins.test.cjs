@@ -192,11 +192,12 @@ test("eftPool isOwner: Jafer, Junid pass; staff fails", () => {
   assert.equal(_isOwner(req(STAFF)), false);
 });
 
-test("display checks completion: Jafer, Junid pass for any store; staff with no grant fails", () => {
+test("display checks completion: Jafer, Junid pass for any store; so does staff (29 Dec 2026); an account with no record fails", () => {
   const userRec = { permissions: [] };
   assert.equal(_displayCheckAllowed({ email: JAFER, emailVerified: true, userRec, store: "pe" }), true);
   assert.equal(_displayCheckAllowed({ email: JUNID, emailVerified: true, userRec, store: "pe" }), true);
-  assert.equal(_displayCheckAllowed({ email: STAFF, emailVerified: true, userRec, store: "pe" }), false);
+  assert.equal(_displayCheckAllowed({ email: STAFF, emailVerified: true, userRec, store: "pe" }), true);
+  assert.equal(_displayCheckAllowed({ email: STAFF, emailVerified: true, userRec: {}, store: "pe" }), false);
 });
 
 test("mergeProducts access: Jafer, Junid pass as super; staff without stock admin fails", async () => {

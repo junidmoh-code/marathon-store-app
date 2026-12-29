@@ -81,7 +81,7 @@ function CardGrid({ children }) {
 
 // Feed arrives as props from the module shell's ONE lifted listener — this view
 // no longer opens its own subscription, so switching tabs never churns it.
-export default function TodayView({ store, active, activeItems, completedItems, ready, error, products }) {
+export default function TodayView({ store, active, activeItems, completedItems, ready, error, products, off = false, storeLabel = "", onChanged = null }) {
   const feed = useMemo(() => deriveFeed(activeItems, completedItems), [activeItems, completedItems]);
   // Website rows live in their own strip at the top; the grid is display checks only.
   const websiteRows = useMemo(() => feed.outstanding.filter(isOnlinePick), [feed]);
@@ -102,6 +102,20 @@ export default function TodayView({ store, active, activeItems, completedItems, 
       <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
                     ...META, color: "rgba(233,238,255,.4)" }}>
         NO STORE IN SCOPE
+      </div>
+    );
+  }
+
+  // Switched off for this store: one plain line, never a read error. Website
+  // orders still reach a store whose checks are off, so their strip stays.
+  if (off) {
+    return (
+      <div>
+        <WebsiteOrdersStrip store={store} rows={websiteRows} onDone={onChanged} />
+        <div data-testid="dc-store-off" style={{ ...PANEL, padding: "40px 24px", textAlign: "center", fontFamily: FONT, fontSize: 15, color: "rgba(233,238,255,.7)" }}>
+          Display Checks is not switched on for {storeLabel || store}.
+          {ready && error && <div style={{ marginTop: 10, fontSize: 13, color: AMBER }}>Its website orders could not be loaded just now.</div>}
+        </div>
       </div>
     );
   }
@@ -129,7 +143,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
     <div>
       {/* The ONLY place a shop sees its clothing website lines. The shop's shelf check has its own tab (Junid, 24 Nov
           2026 evening), so it never covers this strip or the display refills below. */}
-      <WebsiteOrdersStrip store={store} rows={websiteRows} />
+      <WebsiteOrdersStrip store={store} rows={websiteRows} onDone={onChanged} />
       <StatStrip stats={feed.stats} />
 
       {!ready && (
@@ -187,7 +201,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
       )}
 
       {sheetCheck && (
-        <CheckSheet store={store} check={sheetCheck} onClose={() => setSheetCheck(null)}
+        <CheckSheet store={store} check={sheetCheck} onClose={() => setSheetCheck(null)} onDone={onChanged}
                     styleCodeProgress={codeProgress}
                     product={(products || []).find((p) => p && p.id === sheetCheck.productId) || null} />
       )}
