@@ -564,7 +564,8 @@ export async function bookReturn(key, deps = {}) {
     dropOffRef: door ? null : (res.custom_tracking_reference || null),
     service: res.service_level_code ?? plan.rate.code,
     cost: finiteOrNull(res.charged_amount ?? res.rate ?? plan.rate.rate),
-    parcel: plain(plan.parcel.parcels?.[0] ?? null),
+    // the small parcel declared, with what the goods were worked out to be kept beside it (as an outbound booking does)
+    parcel: plain({ ...(plan.parcel.parcels?.[0] ?? {}), estimated: plan.parcel.estimated ?? [] }),
     locker: plain(plan.locker),
     // How the item comes back: "locker_dropoff" (the customer drops it at `locker`) or "door_collection" (a courier
     // collects it from the customer's address: `collection`, and `doorFallback` says why there was no locker).
