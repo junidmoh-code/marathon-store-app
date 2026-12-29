@@ -317,7 +317,7 @@ export async function swapOnlineOrderLine({
     // A completed money action moves to moneySettled; one that never moved money is kept as supersededMoney (doNotIssue).
     void conv;
     const resolution0 = swapResolution(cur.resolution, { now, outcome, closeConversation: via, owedToUsCents: plan.price.owedToUsCents });
-    if (reopening) resolution0.takenBack = { ...cur.resolution.outcome, takenBackAt: now };
+    if (creditProof?.how === "taken_back") resolution0.takenBack = { ...cur.resolution.outcome, takenBackAt: creditProof.debitAt };
     // A difference the customer PAID for this dearer item counts as paid for the line (review of #847, spec; CodeRabbit on
     // #848): only a confirmed payment the caller passes (paidInCents, e.g. the PayFast difference) is "done". Junid's
     // "customer pays" decision is owed, not paid: recorded as to_collect (never counted) until a payment confirms it.
