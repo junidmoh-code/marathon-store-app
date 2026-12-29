@@ -104,6 +104,13 @@ export function repickBlocker({ line, req, enabled, order = null, i = Number(req
   if (!line?.pid) return "the line is gone or not linked to a product";
   // A line waiting for stock never goes to picking on a held order (S179): somebody stopped it, often for a refund.
   if (req?.by === "order-agent" && isHeld(order) && customerChoseToWait(order, i, line)) return "the order is on hold";
+  // Asked for a customer waiting for stock: they must still be waiting at the moment the pick is written (this runs again
+  // inside the transaction), not turned to a refund or another item while the shelves were read.
+  if (req?.evidence?.waiting) {
+    if (isHeld(order)) return "the order is on hold";
+    const rec = order?.jimmyStatus?.[i] ?? order?.jimmyStatus?.[String(i)];
+    if (rec?.state !== "chose") return "the customer no longer waits for this item";
+  }
   if (line.reship) return "the line is a re-sent item already sold (a second parcel)";
   if (String(line.pid) !== String(req?.expectPid ?? "") || String(line.sizeKey ?? "") !== String(req?.expectSizeKey ?? "")) return "the line changed since the agent looked (another item or size)";
   if ((Number(line.routeGen) || 0) !== (Number(req?.expectRouteGen) || 0)) return "the line was routed again since the agent looked";
@@ -207,7 +214,7 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
       // For a customer waiting for stock: still waiting, asked just now, and no money going back.
       if (req.evidence?.waiting) {
         const rec = fresh.jimmyStatus?.[i];
-        const stop = ctx.now - Number(req.at) > WAIT_ASK_MS ? "asked too long ago; the agent looks again" : rec?.state !== "chose" ? "the customer no longer waits for this item" : await waitMoneyStop(ctx.moneyRecords, fresh, i);
+        const stop = ctx.now - Number(req.at) > WAIT_ASK_MS ? "asked too long ago; the agent looks again" : await waitMoneyStop(ctx.moneyRecords, fresh, i);
         if (stop) { await answer({ state: REPICK.REFUSED, why: stop }); continue; }
       }
       // A hub already SENT a unit of this line: a fresh pick would bring it twice. Not for a relocate: the sent unit is the

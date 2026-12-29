@@ -101,6 +101,16 @@ describe("stock is back for a waiting line", () => {
     await run(g);
     expect(asks(g, 100)).toHaveLength(2);
   });
+  it("a younger order's request names the place kept for the older one as one to skip, so the poller cannot give it away", async () => {
+    const old = order(100, { createdAt: 1, agentRepicks: { x: answered({ by: "order-agent", answeredAt: NOW - 3600e3 }) } });
+    const f = fakeDb(world({ 100: old, 200: order(200) }, 1, { stock: { hub1: { SHOE: { 8: { qty: 1 } } }, hub2: { SHOE: { 8: { qty: 1 } } } } }));
+    await run(f);
+    expect(asks(f, 200)).toEqual([expect.objectContaining({ exclude: ["hub1"] })]);
+    // Two pairs there, one kept: the other may go.
+    const g = fakeDb(world({ 100: old, 200: order(200) }, 2));
+    await run(g);
+    expect(asks(g, 200)[0].exclude || []).toEqual([]);
+  });
   it("switched off: as before, the old answer stands", async () => {
     const f = fakeDb(world({ 3806: order(3806) }, 1, { config: { onlineOrders: { waitStockRepickOff: true } } }));
     await run(f);
@@ -187,6 +197,13 @@ describe("where the request is applied", () => {
     const { r, line } = await apply(over, ctx);
     expect(r).toMatchObject({ state: "refused", why: expect.stringMatching(why) });
     expect(line.source.status).toBe("unavailable");
+  });
+  it.each([["asks for a refund", { jimmyStatus: { 0: { pid: "SHOE", size: "8", state: "refund_pending" } } }], ["is held", { courierHold: { at: 1 } }]])("the order %s while the shelves are read: no pick is written", async (_n, change) => {
+    const o = order(3806, { agentRepicks: asked({ expectStatus: "no_stock" }), lines: [{ ...order(1).lines[0], source: { status: "no_stock", locationId: "hub2" } }] });
+    const f = fakeDb(world({ 3806: o }));
+    await applyAgentRepicks(ctxOf(f), "3806", o, { ...helpers, availabilityFor: async (...a) => { await f.db.ref("online_orders/3806").update(change); return helpers.availabilityFor(...a); } });
+    expect(f.read("online_orders/3806/agentRepicks/r1/state")).not.toBe("ordered");
+    expect(f.read("online_orders/3806/lines/0/source/status")).toBe("no_stock");
   });
   it("a failed line whose customer stopped waiting: refused", async () => {
     const { r } = await apply({ lines: [{ ...order(1).lines[0], source: { status: "not_found", locationId: "hub2" } }], agentRepicks: asked({ expectStatus: "not_found" }), jimmyStatus: { 0: { pid: "SHOE", state: "refund_pending" } } });

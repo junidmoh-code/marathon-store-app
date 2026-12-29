@@ -241,6 +241,10 @@ export function judgeLine(order, i, line, facts = {}, now = Date.now()) {
   // What is left after the units this run keeps for orders that wait longer (facts.claimed: { loc: units }).
   const unclaimed = (exclude) => firstFree(Object.fromEntries(Object.entries(facts.free || {}).map(([l, n]) => [l, Math.max(0, num(n) - num(facts.claimed?.[l]))])), exclude, isFootwear, qty);
 
+  // The places a request must skip: those that failed, and those whose last free units are kept for an older waiting order
+  // (the poller plans from the live shelf and knows nothing of this run's `claimed`).
+  const skipping = (exclude) => [...exclude, ...Object.keys(facts.claimed || {}).filter((l) => !exclude.includes(l) && num(facts.claimed[l]) > 0 && num(facts.free?.[l]) - num(facts.claimed[l]) < qty)];
+
   // The customer chose to wait for this very item: it goes on a pick the moment a place has it.
   if (rec && choseToWait(rec) && (st === "unavailable" || FAILED.has(st))) {
     const exclude = excludedPlaces(line, facts, failedAtOf(line, order));
@@ -251,7 +255,7 @@ export function judgeLine(order, i, line, facts = {}, now = Date.now()) {
     if (to && !unclaimed(exclude)) return out("wait_stock", PRIORITY.wait_stock, "Customer waiting for stock — what is free goes to an order that waits longer");
     // Not due yet: the unit is kept for it all the same, so a younger order does not jump the queue (run.mjs `claimed`).
     if (to && gate.later) return { ...out("wait_stock", PRIORITY.wait_stock, `Customer waiting for stock — seen at ${place(to)}, asked again shortly`), reserve: unclaimed(exclude) };
-    if (to) return out("finding", PRIORITY.finding, `Customer waiting — found at ${place(unclaimed(exclude))}, re-picking`, [{ type: "repick", i, exclude, to: unclaimed(exclude), evidence: { waiting: true, free: facts.free || {}, exclude, ...(gate.again ? { again: true } : {}), choseAt: rec.customerSaid?.at || null } }]);
+    if (to) return out("finding", PRIORITY.finding, `Customer waiting — found at ${place(unclaimed(exclude))}, re-picking`, [{ type: "repick", i, exclude: skipping(exclude), to: unclaimed(exclude), evidence: { waiting: true, free: facts.free || {}, exclude, ...(gate.again ? { again: true } : {}), choseAt: rec.customerSaid?.at || null } }]);
     return out("wait_stock", PRIORITY.wait_stock, num(facts.central) > 0 ? "Customer waiting for stock (coming from Central)" : "Customer waiting for stock");
   }
 
@@ -269,7 +273,7 @@ export function judgeLine(order, i, line, facts = {}, now = Date.now()) {
     }
     // Only the units kept for a waiting customer are left: nothing is asked and nobody is told this run; the next one looks again.
     if (to && !unclaimed(exclude)) return out("finding", PRIORITY.finding, `${head} — finding stock`);
-    if (to) return out("finding", PRIORITY.finding, `${head} — re-picking at ${place(unclaimed(exclude))}`, [{ type: "repick", i, exclude, to: unclaimed(exclude), evidence: { failed: { status: st, at: loc, since: failedAt || null }, free: facts.free || {}, exclude, restockedAt: exclude.length ? null : facts.stockAt?.[loc]?.updatedAtMs || null } }]);
+    if (to) return out("finding", PRIORITY.finding, `${head} — re-picking at ${place(unclaimed(exclude))}`, [{ type: "repick", i, exclude: skipping(exclude), to: unclaimed(exclude), evidence: { failed: { status: st, at: loc, since: failedAt || null }, free: facts.free || {}, exclude, restockedAt: exclude.length ? null : facts.stockAt?.[loc]?.updatedAtMs || null } }]);
     if (num(facts.central) > 0) return out("wait_stock", PRIORITY.wait_stock, `${head} — waiting on refill from Central`);
     // Genuinely unavailable: Jamie offers alternatives at once (unless the line is already his).
     const recent = failedAt > 0 && now - failedAt < JAMIE_GAP_MS;
