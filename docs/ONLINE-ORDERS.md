@@ -675,7 +675,8 @@ Jimmy (`scripts/swap-online-order-line.mjs`, in its own process), the POS
   closed with it, only when `scripts/lib/credit-back.mjs` proves live that the credit was taken back (ledger AND Shopify)
   or never loaded, and no refund stands beside it. The credit's note counts too: "refunded in cash", "refund batch" = no (#3599). Otherwise refused in plain words. Trace: `reopenedLines/{i}_{gen}` on
   the order. It never takes back or gives a credit.
-  From Jamie and the command line only: the POS shows no Replace on such a line, and the poller reads no request on a closed order.
+  Jamie and the command line use it. The POS shows no Replace button on such a line; a POS request on an order still open
+  would run the same live check, and on a closed order the poller reads no request at all.
 - **Atomic with the pack**: the swap is ONE transaction on the order — refused
   when a `packClaim` / `pack` exists — and clears the old item's `basket/{i}`,
   `basketBy/{i}` and `codesIn/{old codes}` in the same write. The clean-up
