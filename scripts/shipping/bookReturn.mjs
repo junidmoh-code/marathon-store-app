@@ -17,8 +17,9 @@
 //   delivery     the shop: /config/shipping collectionAddress (where outgoing parcels leave from) and returnContact (Junid,
 //                20 Nov 2026: Yusuf takes every incoming exchange, so The Courier Guy's OTPs and calls go to him; never
 //                collectionContact, which stays on outbound parcels only)
-//   parcels      the parcel rule over the exchange's lines (the replacement is the same kind of item as the one coming back)
-//   service      the cheapest LOCKER rate quoted (L2D* - ECO). No locker rate (too big, unplaceable) → refused: a person
+//   parcels      ONE small parcel, the one-shoebox size and weight, whatever comes back (Junid, 29 Dec 2026:
+//                src/shipping/smallParcel.js)
+//   service      the cheapest LOCKER rate quoted (L2D* - ECO). No locker rate → refused: a person
 //                books it — unless the door collection below is switched on.
 //
 // NO LOCKER → A COURIER COLLECTS FROM THE CUSTOMER'S DOOR (Junid, 24 Nov 2026, STANDING RULE: "if no Courier Guy locker is
@@ -30,7 +31,6 @@
 // switch and the same one-booking claim. It replaces the refusal only when there is NO LOCKER for the parcel:
 //   "none_near"    no fitting locker near, the nearest further than MAX_LOCKER_KM, or (street not on the map) the one
 //                  nearest their town further than MAX_TOWN_LOCKER_KM
-//   "too_big"      the parcel fits no locker (it must still fit a standard box)
 //   "none_priced"  Courier Guy quotes no locker rate for that locker (an answer, not a failed lookup)
 // Everything else is refused or retried exactly as before: an address that cannot be placed on the map, a lookup that
 // failed, missing details, the return contact not set, a quote over the ceiling. The courier's driver has to reach the
@@ -56,7 +56,7 @@
 // The result is written to /online_orders/<key>/returnShipping = { provider, shipmentId, waybill (the short tracking
 // reference, what tracking reads), dropOffRef (the locker reference, e.g. LD-RFR518), locker { id, name, address, hours,
 // km }, service, cost, parcel, bookedAt, mode: "locker_dropoff" } (a door collection: see above).
-import { estimateParcel } from "../../src/shipping/estimateParcel.js";
+import { smallParcel } from "../../src/shipping/smallParcel.js";
 import { mergeShippingConfig } from "../../src/shipping/shippingConfig.js";
 import { normalizeRates, chooseRate } from "../../src/shipping/chooseService.js";
 import { orderLines, deliveryAddress, deliveryContact } from "../../src/shipping/orderShipment.js";
@@ -325,7 +325,8 @@ export async function planReturn(order, { db, client, products = null, email = n
   // A return is ALWAYS a locker drop-off, whatever the outgoing drop-box switch says.
   const lockerCfg = { ...cfg, dropBox: { ...cfg.dropBox, enabled: true } };
   const lines = orderLines(order, products ?? (await productsFor(db, order)));
-  const parcel = estimateParcel(lines, lockerCfg);
+  // One small parcel, like every booking (Junid, 29 Dec 2026): never refused for its size, weight or box.
+  const parcel = smallParcel(lockerCfg, lines);
   const { address: from, missing: addrMissing } = deliveryAddress(order);
   const contact = returnContact(order, email);
   const shop = cfg.collectionAddress;
@@ -357,11 +358,11 @@ export async function planReturn(order, { db, client, products = null, email = n
   if (!at) return { ok: false, transient: true, reason: "the customer's address could not be placed on a map (no nearest locker)", parcel };
   // The customer chose a door collection: no locker search, straight to the door plan (it keeps its own checks).
   if (collection === "door") return planDoorCollection(CUSTOMER_CHOICE.reason, CUSTOMER_CHOICE.kind);
-  if (!parcel.fits || !parcel.dropBoxEligible) return noLocker("the parcel fits no Courier Guy locker", "too_big");
+  const size = parcel.lockerSize ?? "M"; // the locker box a shoebox takes
   let locker;
-  try { locker = await nearestLocker(client, at, parcel.lockerSize); }
+  try { locker = await nearestLocker(client, at, size); }
   catch (err) { return { ok: false, transient: true, reason: `the locker list could not be read (${String(err?.message || err).slice(0, 200)})`, parcel }; }
-  if (!locker) return noLocker(`no Courier Guy locker near the customer fits a ${parcel.lockerSize} parcel`, "none_near");
+  if (!locker) return noLocker(`no Courier Guy locker near the customer fits a ${size} parcel`, "none_near");
   // "The nearest one" must be near (architect review 5): further than MAX_LOCKER_KM, a person picks it with the customer.
   if (locker.km != null && locker.km > MAX_LOCKER_KM) return noLocker(`the nearest locker (${locker.name}) is ${locker.km} km from the customer's address`, "none_near");
   locker.placedBy = at.from === "address" || at.from === "locker" || at.from === tryLabels(from)[0] ? "street" : "town";
@@ -410,7 +411,6 @@ export async function planReturn(order, { db, client, products = null, email = n
   async function planDoorCollection(why, kind) {
     const doorFallback = { reason: why, kind };
     const refuse = (reason, extra = {}) => ({ ok: false, reason: `${why}; a door collection was not booked either: ${reason}`, doorFallback, doorTried: true, parcel, ...extra });
-    if (!parcel.fits) return refuse("no standard box fits the parcel");
     // The driver phones the customer to collect: an email alone is not enough (a locker drop-off never needed the call).
     if (!SA_MOBILE.test(str(contact.mobile_number).replace(/[\s-]/g, ""))) return refuse("the customer's SA mobile number is missing (the courier's driver calls them to collect)");
     const doorBody = (collection) => ({ collection_address: collection, delivery_address: shop, parcels: tcgParcels(parcel.parcels) });

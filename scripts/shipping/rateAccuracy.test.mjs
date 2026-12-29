@@ -1,8 +1,9 @@
 // THE OVER-QUOTE (Junid, 6 Nov 2026). Waybill TCG200369959T, order #1942, five
 // pairs: we declared 34×46×39 cm (a 2 × 3 grid with one slot EMPTY), 6.1 kg →
 // 16 kg volumetric → R355.68 ECO. TCG measured 59.1×37×26.7 cm, 4.75 kg →
-// 15 kg → re-rated R249.60. With the fix the quote must land within 5% of
-// R249.60. The rate fake below answers exactly as TCG's /rates did for that
+// 15 kg → re-rated R249.60. Since 29 Dec 2026 (Junid) every booking declares the
+// one small parcel instead and Courier Guy bills what it measures, so the quote
+// is the small parcel's. The rate fake below answers exactly as TCG's /rates did for that
 // lane on 6 Nov (fixtures/tcg200369959t.json): price by charged weight, where
 // charged = whole kg above max(actual, L×W×H ÷ 4000).
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -66,7 +67,7 @@ describe("TCG200369959T — the over-declared five pairs", () => {
     expect(ecoFor(16) / fx.shipment.rate).toBeGreaterThan(1.4);
   });
 
-  it("now declares the five boxes as they are: 34×46×32.5, no empty slot", () => {
+  it("the estimate (what the packer sees) is the five boxes as they are: 34×46×32.5, no empty slot", () => {
     const r = estimateParcel(LINES_1942);
     expect(r.parcels[0]).toMatchObject({ kind: "shoebox", pairs: 5, lengthCm: 34, widthCm: 46, heightCm: 32.5, layout: { columns: 2, rows: 3 } });
     // Five boxes' own volume: 5 × 34 × 23 × 13.
@@ -75,15 +76,13 @@ describe("TCG200369959T — the over-declared five pairs", () => {
     expect(p.actualKg).toBe(5.6); // four pairs up to UK 6.5 at 1.1 kg, one UK 8 at 1.2 kg
   });
 
-  it("the quote lands within 5% of the R249.60 TCG invoiced, on ECO", async () => {
+  it("booked as the one small parcel, on ECO, at the small parcel's quote (Junid, 29 Dec 2026)", async () => {
     const d = fakeDb({ config: { shipping: { deliveryMode: "door", live: true, collectionContact: CONTACT, maxChargeRand: 300 } } });
     const plan = await planShipment(ORDER_1942, { db: d, client: laneClient(), products: {} });
     expect(plan.ok).toBe(true);
-    expect(plan.chosen.rate.code).toBe("ECO");
-    const q = plan.chosen.rate.rate;
-    expect(Math.abs(q - fx.shipment.rate) / fx.shipment.rate).toBeLessThanOrEqual(0.05);
-    expect(plan.payload.parcels[0]).toMatchObject({ submitted_length_cm: 34, submitted_width_cm: 46, submitted_height_cm: 32.5 });
-    expect(plan.liveBlockers).toEqual([]); // under the R300 ceiling now
+    expect(plan.chosen.rate).toMatchObject({ code: "ECO", rate: ecoFor(3), chargedKg: 3 }); // 34×23×13 ÷ 4000 = 2.54 kg
+    expect(plan.payload.parcels).toEqual([expect.objectContaining({ submitted_length_cm: 34, submitted_width_cm: 23, submitted_height_cm: 13, submitted_weight_kg: 1.5 })]);
+    expect(plan.liveBlockers).toEqual([]);
   });
 
   it("every service quoted is on the plan, cheapest first, SDX included but never chosen", async () => {
@@ -95,24 +94,25 @@ describe("TCG200369959T — the over-declared five pairs", () => {
 });
 
 describe("THE R300 CEILING — one line to Junid with the cheaper option", () => {
-  // Seven pairs: 34×46×45.5 → 17.8 kg → R352.72 on this lane.
+  // Seven pairs, declared as the small parcel like every order: the ceiling is held against that quote.
   const SEVEN = { ...ORDER_1942, lines: ["8", "8", "8", "8", "8", "8", "8"].map(pair) };
 
   it("over the ceiling → not booked, and the line names the quote, the parcel and the cheaper option", async () => {
-    const d = fakeDb({ config: { shipping: { deliveryMode: "door", live: true, collectionContact: CONTACT, maxChargeRand: 300 } }, online_orders: { [SEVEN.key]: { shopifyGid: SEVEN.shopifyGid } } });
+    const d = fakeDb({ config: { shipping: { deliveryMode: "door", live: true, collectionContact: CONTACT, maxChargeRand: 50 } }, online_orders: { [SEVEN.key]: { shopifyGid: SEVEN.shopifyGid } } });
     const client = laneClient();
     const res = await bookShipment(SEVEN, { db: d, client, log: () => {}, now: () => 1 });
     expect(res.skipped).toBe(true);
-    expect(res.reason).toMatch(/over the R300 ceiling/);
-    // 60×41×41 locker L holds 34×46×45.5? No (45.5 > 41): no locker asked, no cheaper option.
-    expect(res.junidLine).toBe("#1942: Courier Guy quotes R352.72 (ECO, 34×46×45.5 cm, 18 kg), over the R300 ceiling, not booked. No cheaper service quoted. Book it in the portal.");
-    expect(client.calls.every((b) => !b.collection_pickup_point_id)).toBe(true);
+    expect(res.reason).toMatch(/over the R50 ceiling/);
+    expect(res.junidLine).toBe(`#1942: Courier Guy quotes R${ecoFor(3).toFixed(2)} (ECO, 34×23×13 cm, 3 kg), over the R50 ceiling, not booked. No cheaper service quoted. Book it in the portal.`);
   });
 
-  it("a parcel that fits a locker gets the locker price as the cheaper option, even with the drop box off", async () => {
-    const d = fakeDb({ config: { shipping: { deliveryMode: "door", live: true, collectionContact: CONTACT, maxChargeRand: 200 } }, online_orders: { [ORDER_1942.key]: { shopifyGid: ORDER_1942.shopifyGid } } });
-    const res = await bookShipment(ORDER_1942, { db: d, client: laneClient(), log: () => {}, now: () => 1 });
-    expect(res.junidLine).toBe("#1942: Courier Guy quotes R247.52 (ECO, 34×46×32.5 cm, 13 kg), over the R200 ceiling, not booked. Cheaper: locker drop-off L2DL - ECO R193.60. Book it in the portal.");
+  it("the locker price is the cheaper option when it is cheaper, even with the drop box off", async () => {
+    const d = fakeDb({ config: { shipping: { deliveryMode: "door", live: true, collectionContact: CONTACT, maxChargeRand: 50 } }, online_orders: { [ORDER_1942.key]: { shopifyGid: ORDER_1942.shopifyGid } } });
+    const client = laneClient();
+    const base = client.getRates;
+    client.getRates = async (b) => (b.collection_pickup_point_id ? { rates: [{ rate: 60, service_level: { code: "L2DM - ECO" } }] } : base(b));
+    const res = await bookShipment(ORDER_1942, { db: d, client, log: () => {}, now: () => 1 });
+    expect(res.junidLine).toMatch(/over the R50 ceiling, not booked\. Cheaper: locker drop-off L2DM - ECO R60\.00\. Book it in the portal\.$/);
   });
 
   it("ceiling 0 = off: books nothing extra, no line", async () => {

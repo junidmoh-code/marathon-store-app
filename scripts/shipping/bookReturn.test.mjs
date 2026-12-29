@@ -291,7 +291,7 @@ describe("no locker for the return → a door collection from the customer's add
     expect(client.creates()).toHaveLength(0);
   });
 
-  it("every no-locker reason falls back: the nearest too far, only the town placed and its locker too far, no locker rate quoted, a parcel no locker takes", async () => {
+  it("every no-locker reason falls back: the nearest too far, only the town placed and its locker too far, no locker rate quoted", async () => {
     const plan = (o) => planReturn({ ...EXCHANGE(), key: KEY, ...(o.exchange ?? {}) }, { db: db(ON), client: o.client ?? fakeClient({ rates: DOOR }), geocoder: o.geocoder ?? geocoder, key: KEY, products: {} });
     const far = await plan({ geocoder: async () => ({ lat: -30, lng: 25, from: "x" }) });
     expect(far).toMatchObject({ ok: true, mode: "door_collection", doorFallback: { kind: "none_near" } });
@@ -303,9 +303,10 @@ describe("no locker for the return → a door collection from the customer's add
     // a locker near, but Courier Guy quotes no locker service for it (only door services)
     const unpriced = await plan({ client: fakeClient({ rates: { rates: [{ rate: 140, service_level: { code: "ECO" } }] } }) });
     expect(unpriced).toMatchObject({ ok: true, mode: "door_collection", rate: { code: "ECO" }, doorFallback: { kind: "none_priced", reason: "no locker rate (none quoted)" } });
-    // ten pairs: no locker compartment takes the parcel, a standard box does
-    const big = await plan({ exchange: { lines: [{ pid: "p1", category: "Footwear", isFootwear: true, title: "Diesel", size: "7", qty: 10 }] } });
-    expect(big).toMatchObject({ ok: true, mode: "door_collection", doorFallback: { kind: "too_big", reason: "the parcel fits no Courier Guy locker" } });
+    // ten pairs are the same small parcel (Junid, 29 Dec 2026): the size never decides, so the locker near them is booked
+    const big = await plan({ client: fakeClient(), exchange: { lines: [{ pid: "p1", category: "Footwear", isFootwear: true, title: "Diesel", size: "7", qty: 10 }] } });
+    expect(big).toMatchObject({ ok: true, mode: "locker_dropoff", payload: { parcels: [{ submitted_length_cm: 34, submitted_width_cm: 23, submitted_height_cm: 13, submitted_weight_kg: 1.5 }] } });
+    expect(big.payload.parcels).toHaveLength(1);
   });
 
   it("everything else still refuses or retries exactly as before, even switched on", async () => {
