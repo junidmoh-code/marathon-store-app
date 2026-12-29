@@ -58,7 +58,8 @@ import { placeName, linesOf, holdRowsFor, displayKey } from "../shopify/onlineOr
 import { withdrawRequest, ESCALATIONS_PATH } from "../shopify/onlineOrders/escalate.mjs";
 import { websitePriceFor, upliftPathFor } from "../../functions/lib/web-price-rule.mjs";
 import { paidCents, rands, lineLedger, swapResolution } from "../online/agent/core.mjs";
-import { ONLINE_ORDERS_PATH, ONLINE_RESERVATIONS_PATH, PACKING_STORE, LINE_STATUS, ONLINE_RETURN_KIND } from "../../src/utils/onlineOrders.js";
+import { ONLINE_ORDERS_PATH, ONLINE_RESERVATIONS_PATH, PACKING_STORE, LINE_STATUS, ONLINE_RETURN_KIND, ORDER_STATUS, deriveOrderStatus } from "../../src/utils/onlineOrders.js";
+import { closedByCredit, creditBackCheck } from "./credit-back.mjs";
 import { stockSizeKey } from "../../src/utils/sizeKey.js";
 import { productIsFootwear } from "../../src/utils/footwearLine.js";
 
@@ -79,7 +80,13 @@ export { lineLedger };
 
 /** "Customer agreed to pay the difference" / "we absorb it" — the only ways a dearer item is allowed. */
 export const PRICE_DECISIONS = Object.freeze(["customer_pays", "we_absorb"]);
-/** A line in one of these states cannot be swapped. */
+/**
+ * A line in one of these states cannot be swapped. The one exception (S179, Junid 29 Dec 2026: #3933, #3658): a line closed
+ * by STORE CREDIT is opened again by the swap itself, but only when credit-back.mjs has just proven that the customer no
+ * longer holds that credit and is not getting the money another way. Credit still there, partly spent or unclear: refused
+ * in plain words, nothing written. The swap never takes a credit back. Who, when and on what proof stays on the order
+ * (`reopenedLines`) and the line (`resolution.takenBack`), and an order closed because that was its last line is open again.
+ */
 const NOT_SWAPPABLE = new Set([LINE_STATUS.MOVED, LINE_STATUS.RESOLVED, LINE_STATUS.CANCELLED]);
 const CLOSED_ORDER = new Set(["packed", "cancelled", "fulfilled_elsewhere", "closed", "release_requested"]);
 
@@ -169,6 +176,7 @@ async function defaultAvailable({ get, orderKey, order, i, pid, sizeKey, display
 export async function swapOnlineOrderLine({
   orderKey, lineIndex, newPid, size, dry = false, allowHigher = false, priceDecision = null, paidInCents = null, paidInRef = null, refuseIfFound = false,
   by = null, via = "cli", requestId = null, expect = null, db = null, admin = null, increment = null, now = Date.now(), log = () => {}, displayFeedOn = null,
+  creditCheck = creditBackCheck,
 }) {
   // A payment amount, when given, is a positive whole number of cents (CodeRabbit on #848); null/0 means none.
   if (paidInCents != null && paidInCents !== 0 && !(Number.isInteger(paidInCents) && paidInCents > 0)) throw new Error(`paidInCents must be a positive whole number of cents (got ${paidInCents})`);
@@ -195,8 +203,12 @@ export async function swapOnlineOrderLine({
   // item with no sale (architect review 3).
   if (line.reship) return refuse(`line ${i} is a re-sent item already sold on ${line.reship.receiptNumber || line.reship.saleId || "the first parcel's sale"}; it is never swapped`);
   if (order.status === "packed") return refuse("the order is packed: a swap now ships as a follow-up (the store customer agent's path)");
-  if (CLOSED_ORDER.has(order.status)) return refuse(`the order is ${order.status}`);
-  if (NOT_SWAPPABLE.has(line.source?.status)) return refuse(`line ${i} is ${line.source.status}`);
+  // Closed by store credit: judged below, live, once everything else about the swap is known to be possible.
+  const reopening = closedByCredit(line);
+  // An order closed only because every line on it was settled opens again with this line; any other closed order never does.
+  const mayOpen = (o) => reopening && o.status === ORDER_STATUS.CLOSED && !o.cancelledAt && deriveOrderStatus({ ...o, status: ORDER_STATUS.NEW }, { enabled: true }) === ORDER_STATUS.CLOSED;
+  if (CLOSED_ORDER.has(order.status) && !mayOpen(order)) return refuse(`the order is ${order.status}`);
+  if (NOT_SWAPPABLE.has(line.source?.status) && !reopening) return refuse(`line ${i} is ${line.source.status}`);
   // ITEM FOUND (17 Dec 2026): the packer has the original in hand. Jamie (the CLI, --refuse-if-found) never swaps such a line; the POS Replace (a person) may.
   if (refuseIfFound && line.itemFound) return refuse(`line ${i}: the packer found the item (Item found) — the original ships; no swap`);
   if (expect && (expect.pid !== line.pid || String(expect.sizeKey ?? "") !== String(line.sizeKey ?? ""))) return refuse("the line changed since it was looked at (someone swapped or rerouted it)");
@@ -259,8 +271,17 @@ export async function swapOnlineOrderLine({
   // stale amount is refused, nothing written.
   if (paidIn > 0 && !(plan.price.extraCents > 0)) return refuse(`a ${rands(paidIn)} payment was given, but this swap has no difference to pay; nothing written`, { plan });
   if (paidIn > plan.price.extraCents) return refuse(`the ${rands(paidIn)} payment given is more than the ${rands(plan.price.extraCents)} difference; check the amount, nothing written`, { plan });
+  // THE CREDIT, live, last before the write (a dry run too): a refusal says what is wrong, and nothing is written.
+  let creditProof = null;
+  if (reopening) {
+    const check = await creditCheck({ order, orderKey: String(orderKey), i, line }, { db, now });
+    if (!check?.ok) return refuse(`line ${i + 1} was closed with store credit, and ${check?.why || "the credit could not be checked"}`, { plan, creditNotBack: true });
+    creditProof = check.proof;
+    plan.reopens = { orderWas: order.status, credit: creditProof };
+  }
+  const reopenedSay = reopening ? `. The line was closed by store credit ${creditProof.ref}, which was ${creditProof.how === "taken_back" ? "taken back" : "never loaded"}: opened again${order.courierHold ? ". The order still has a courier hold on it" : ""}` : "";
   const superseded = plan.voids ? ` The earlier ${rands(plan.voids.amountCents)} ${plan.voids.kind || "money"} task (${plan.voids.state}) is cancelled: do not issue it.` : "";
-  const summary = `#${ref} updated: ${plan.from} → ${plan.to}, ${piece.status === "display" ? "display pick" : "pick"} raised at ${placeName(piece.locationId)}${superseded}`;
+  const summary = `#${ref} updated: ${plan.from} → ${plan.to}, ${piece.status === "display" ? "display pick" : "pick"} raised at ${placeName(piece.locationId)}${superseded}${reopenedSay}`;
   if (dry) return { ok: true, dry: true, summary: `DRY RUN — ${summary}`, plan, creditCents: plan.price.creditCents, extraCents: plan.price.extraCents };
   // ── 1. The line — ONE transaction on the order, so it is atomic with what a
   // pack does: a pack claimed (or landed) since the read refuses the swap, and
@@ -279,11 +300,13 @@ export async function swapOnlineOrderLine({
   let busy = false;
   const res = await db.ref(`${ONLINE_ORDERS_PATH}/${orderKey}`).transaction((ord) => {
     if (ord == null) return null; // the cold pass; the server value decides
-    if (ord.status === "packed" || CLOSED_ORDER.has(ord.status)) { why = `the order is ${ord.status}`; return undefined; }
+    if (ord.status === "packed" || (CLOSED_ORDER.has(ord.status) && !mayOpen(ord))) { why = `the order is ${ord.status}`; return undefined; }
     if (ord.packClaim || ord.pack) { why = "the order is being packed"; return undefined; }
     const cur = linesOf(ord)[i];
     if (refuseIfFound && cur?.itemFound) { why = "the packer found the item (Item found) — the original ships; no swap"; return undefined; } // found between the read and this write
     if (!cur || `${cur.pid}|${cur.sizeKey ?? ""}|${cur.source?.status ?? ""}|${Number(cur.routeGen) || 0}` !== expectKey) { why = "the line changed meanwhile"; return undefined; }
+    // Reopening: exactly the settlement that was judged, never one written since.
+    if (reopening && (JSON.stringify(cur.resolution) !== JSON.stringify(line.resolution) || JSON.stringify(cur.escalationOverride ?? null) !== JSON.stringify(line.escalationOverride ?? null))) { why = "the line's store credit record changed meanwhile"; return undefined; }
     // An open customer-agent conversation is closed: the line is settled by this swap.
     const conv = cur.resolution?.conversation;
     // A money slot that never moved money (pending / failed) is superseded by this swap's ledger; a settled one stays.
@@ -294,6 +317,7 @@ export async function swapOnlineOrderLine({
     // A completed money action moves to moneySettled; one that never moved money is kept as supersededMoney (doNotIssue).
     void conv;
     const resolution0 = swapResolution(cur.resolution, { now, outcome, closeConversation: via, owedToUsCents: plan.price.owedToUsCents });
+    if (reopening) resolution0.takenBack = { ...cur.resolution.outcome, takenBackAt: now };
     // A difference the customer PAID for this dearer item counts as paid for the line (review of #847, spec; CodeRabbit on
     // #848): only a confirmed payment the caller passes (paidInCents, e.g. the PayFast difference) is "done". Junid's
     // "customer pays" decision is owed, not paid: recorded as to_collect (never counted) until a payment confirms it.
@@ -310,10 +334,13 @@ export async function swapOnlineOrderLine({
     const resolution = inEntry ? { ...resolution0, moneyIn: { ...(cur.resolution?.moneyIn || {}), [inKey(cur.resolution?.moneyIn)]: inEntry } } : resolution0;
     const next = { ...ord, lines: Array.isArray(ord.lines) ? [...ord.lines] : { ...ord.lines } };
     next.lines[i] = swappedLine(cur, item, { swappedFrom, outcome, resolution, at: now });
+    // On the ORDER, not the line: a later re-route rebuilds the line, and who opened it on what proof must outlive that.
+    if (reopening) next.reopenedLines = { ...(ord.reopenedLines || {}), [`${i}_${next.lines[i].routeGen}`]: { lineIndex: i, at: now, by, via, requestId, orderWas: ord.status, from: plan.from, to: plan.to, outcome: cur.resolution.outcome, override: cur.escalationOverride ?? null, proof: creditProof } };
     const drop = (node, key) => { if (node && typeof node === "object" && key in node) { const c = Array.isArray(node) ? [...node] : { ...node }; if (Array.isArray(c)) c[key] = null; else delete c[key]; return c; } return node; };
     next.basket = drop(ord.basket, i);
     next.basketBy = drop(ord.basketBy, i);
     for (const k of oldKeys) next.codesIn = drop(next.codesIn ?? ord.codesIn, k);
+    if (reopening && ord.status === ORDER_STATUS.CLOSED) next.status = deriveOrderStatus({ ...next, status: ORDER_STATUS.NEW }, { enabled: true });
     next.updatedAt = now;
     return clean(next);
   });
