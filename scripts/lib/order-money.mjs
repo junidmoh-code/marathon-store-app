@@ -53,8 +53,23 @@ export async function readMoneyRecords(orderNumber, { file = JAMIE_DB } = {}) {
   }
 }
 
+/** Just before a waiting line goes to picking: money back or wanted back on Jamie's records (unreadable counts)? → words | null. */
+export async function waitMoneyStop(moneyRecords, order, i) {
+  if (!moneyRecords) return null; // a caller without the reader (tests, other shops): the agent checked when it asked
+  return refundOnRecord(await moneyRecords(order.orderNumber || String(order.shopifyName || "").replace(/\D/g, "")), i, { wish: true });
+}
+
+/** Is this credit plainly for something other than line i (the delivery fee, or another line)? Unlabelled ones are not. PURE. */
+export function creditIsElsewhere(row, i) {
+  const key = String(row?.line_key || "");
+  if (key === "delivery-fee") return true;
+  const m = /^line_choice:[^:]*:(\d+)$/.exec(key) || /^R-\d+-L(\d+)$/.exec(key);
+  return !!m && Number(m[1]) !== i;
+}
+
 /**
  * Is the customer's money going back, gone back, or (wish: true) asked back, for line i or the whole order? PURE.
+ * With `wish`, store credit already given for the line counts too: the customer has something instead of the goods.
  * → plain words, or null. `creditRow` is the store credit under judgement: a case that is only about that credit is not a refund.
  */
 export function refundOnRecord(records, i, { wish = false, creditRow = null } = {}) {
@@ -64,6 +79,8 @@ export function refundOnRecord(records, i, { wish = false, creditRow = null } = 
   if (records.batches.length) return `the order is on a refund list (${records.batches.map((b) => b.day).join(", ")})`;
   if (records.settledInStore) return "the order was settled with the customer in the shop";
   if (records.pin && !PIN_CLEARED_RE.test(records.pin)) return `the order is marked on Jamie's Refunds tab: "${records.pin.slice(0, 120)}"`;
+  const given = wish && records.money.find((r) => r.kind === "credit" && !r.released_at && LIVE_MONEY.has(String(r.status)) && !creditIsElsewhere(r, i));
+  if (given) return `store credit of R${Number(given.amount_cents) / 100} may be given for this line (${given.reference || `entry ${given.id}`})`;
   const quiet = wish ? NO_WISH_CASE : NO_MONEY_CASE;
   const ofThisCredit = (c) => !!creditRow && c.choice !== "refund" && ((c.money_log_id != null && Number(c.money_log_id) === Number(creditRow.id)) || (!!creditRow.reference && (c.reference === creditRow.reference || String(c.reason || "").includes(creditRow.reference))));
   const open = records.cases.find((c) => (c.line_index == null || Number(c.line_index) === i) && !quiet.has(String(c.state)) && !ofThisCredit(c));

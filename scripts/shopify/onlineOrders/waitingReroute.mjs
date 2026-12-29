@@ -23,6 +23,8 @@
 // (the same conditions "Order it now" refuses on).
 import { ONLINE_ORDERS_PATH, LINE_STATUS, orderLabel } from "../../../src/utils/onlineOrders.js";
 import { linesOf } from "./orderModel.mjs";
+import { isHeld } from "./courierHold.mjs";
+import { waitMoneyStop } from "../../lib/order-money.mjs";
 import { routeLines } from "./routing.mjs";
 
 export const WAITING_ON_REFILL = "refill";
@@ -89,6 +91,13 @@ export async function applyWaitingReroutes(ctx, id, order, helpers) {
     const qty = Math.max(1, Number(line.qty) || 1);
     const pieces = routeLines([{ key, qty, isFootwear: r.isFootwear }], { [key]: available })[0] || [];
     const routable = pieces.some((p) => p.locationId);
+    // A line Jamie spoke to the customer about (S179, Junid 29 Dec 2026): never picked on a held order, or with money back or
+    // wanted back. Any record of theirs, not only "chose to wait": who waited and then asked for a refund reads otherwise.
+    const said = order.jimmyStatus?.[i];
+    if (routable && said && (!said.pid || String(said.pid) === String(line.pid))) {
+      const stop = isHeld(order) ? "the order is on hold" : /refund|credit/.test(String(said.state || "")) ? `Jamie has it as "${said.state}"` : await waitMoneyStop(ctx.moneyRecords, order, i);
+      if (stop) { ctx.log(`  · ${orderLabel(order)} line ${i + 1}: stock is here for a waiting customer, not picked: ${stop}`); continue; }
+    }
     const centralQty = Number(await ctx.get(`stock/central/${r.pid}/${r.sizeKey}/qty`)) || 0;
     // The pack is claimed on the ORDER, which this line transaction cannot see:
     // re-read the claim right before it (CodeRabbit #899). A waiting line also

@@ -20,6 +20,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { graphql } from "./client.mjs";
+import { readMoneyRecords } from "../lib/order-money.mjs";
 import "./env.mjs";
 import { serverNowMs } from "./publishNode.mjs";
 import { runOrdersPoll } from "./onlineOrders/poll.mjs";
@@ -161,6 +162,7 @@ try {
     // A cancelled order the courier already has: emailed at once (Junid, 4 Dec 2026).
     sendStop: COMMIT ? mailSender() : null,
     refundCases,
+    moneyRecords: readMoneyRecords, // a customer waiting for stock: no pick while money goes back (S179)
     whatsappJunid: COMMIT ? whatsappHeld() : null,
     increment: (n) => admin.database.ServerValue.increment(n),
     resolveAssignment,

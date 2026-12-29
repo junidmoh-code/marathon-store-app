@@ -35,12 +35,16 @@
 // written. The routing order is routing.mjs's, unchanged.
 import { ONLINE_ORDERS_PATH, LINE_STATUS, orderLabel } from "../../../src/utils/onlineOrders.js";
 import { linesOf } from "./orderModel.mjs";
+import { waitMoneyStop } from "../../lib/order-money.mjs";
+import { isHeld } from "./courierHold.mjs";
 import { routeLines, routeFor, chainOrder } from "./routing.mjs";
 import { clearAttentionIfSettled, PLACE } from "./orderNowRequests.mjs";
 
 export const REPICK = Object.freeze({ PENDING: "pending", APPLYING: "applying", ORDERED: "ordered", NOT_IN_STOCK: "not_in_stock", REFUSED: "refused" });
 export const REPICK_PATH = "agentRepicks";
 export const STUCK_REPICK_MS = 5 * 60 * 1000;
+/** The agent's ask for a waiting line stands this long (S179): refunds and stock were looked at when it asked. */
+export const WAIT_ASK_MS = 30 * 60 * 1000;
 // The statuses a place gave when it could not produce the line. Only these are re-picked.
 export const REPICK_LINE = Object.freeze([LINE_STATUS.NOT_FOUND, LINE_STATUS.NO_STOCK, LINE_STATUS.NEEDS_ATTENTION]);
 // OTHER LOCATIONS BEFORE ALTERNATIVES (Junid, 20 Nov 2026): Jamie (src/jimmy/relocateFirst.js in the DM agent) asks for a
@@ -98,6 +102,15 @@ export function repickBlocker({ line, req, enabled, order = null, i = Number(req
   if (!enabled) return "the website-order feeds are switched off, so no pick can be raised";
   if (order?.packClaim || order?.pack) return "the order is being packed";
   if (!line?.pid) return "the line is gone or not linked to a product";
+  // A line waiting for stock never goes to picking on a held order (S179): somebody stopped it, often for a refund.
+  if (req?.by === "order-agent" && isHeld(order) && customerChoseToWait(order, i, line)) return "the order is on hold";
+  // Asked for a customer waiting for stock: they must still be waiting at the moment the pick is written (this runs again
+  // inside the transaction), not turned to a refund or another item while the shelves were read.
+  if (req?.evidence?.waiting) {
+    if (isHeld(order)) return "the order is on hold";
+    const rec = order?.jimmyStatus?.[i] ?? order?.jimmyStatus?.[String(i)];
+    if (rec?.state !== "chose") return "the customer no longer waits for this item";
+  }
   if (line.reship) return "the line is a re-sent item already sold (a second parcel)";
   if (String(line.pid) !== String(req?.expectPid ?? "") || String(line.sizeKey ?? "") !== String(req?.expectSizeKey ?? "")) return "the line changed since the agent looked (another item or size)";
   if ((Number(line.routeGen) || 0) !== (Number(req?.expectRouteGen) || 0)) return "the line was routed again since the agent looked";
@@ -198,6 +211,12 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
       }
       const blocked = repickBlocker({ line, req, enabled: ctx.enabled, order: fresh, i });
       if (blocked) { await answer({ state: REPICK.REFUSED, why: blocked }); continue; }
+      // For a customer waiting for stock: still waiting, asked just now, and no money going back.
+      if (req.evidence?.waiting) {
+        const rec = fresh.jimmyStatus?.[i];
+        const stop = ctx.now - Number(req.at) > WAIT_ASK_MS ? "asked too long ago; the agent looks again" : await waitMoneyStop(ctx.moneyRecords, fresh, i);
+        if (stop) { await answer({ state: REPICK.REFUSED, why: stop }); continue; }
+      }
       // A hub already SENT a unit of this line: a fresh pick would bring it twice. Not for a relocate: the sent unit is the
       // one the packer found missing or damaged (its source is kept on line.unavailable.fromSource, not line.source).
       for (const k of isRelocate(req, line) ? [] : Array.isArray(line.source?.orderKeys) ? line.source.orderKeys : []) {

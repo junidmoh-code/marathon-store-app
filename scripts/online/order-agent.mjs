@@ -8,7 +8,8 @@
 //   --force                                        run outside 08:00–18:30 SAST too
 //
 // launchd keeps it alive: KeepAlive + ThrottleInterval 900 → one run every 15 minutes; outside the run window a
-// start exits at once. Kill switch: /config/onlineOrders/orderAgentOff === true → no run.
+// start exits at once. /config/onlineOrders/waitStockRepickOff === true → a line waiting for stock is not asked for again
+// after a "not in stock" answer (S179), the rest runs. Kill switch: /config/onlineOrders/orderAgentOff === true → no run.
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,6 +19,7 @@ import { graphql } from "../shopify/client.mjs";
 import { runOrderAgent } from "./orderAgent/run.mjs";
 import { openChaseQueue } from "./orderAgent/chaseQueue.mjs";
 import { makeHubPush } from "./orderAgent/push.mjs";
+import { readMoneyRecords } from "../lib/order-money.mjs";
 import { inRunWindow, hhmm } from "./orderAgent/hours.mjs";
 
 const COMMIT = process.argv.includes("--commit");
@@ -49,7 +51,7 @@ if (COMMIT) {
 }
 console.log(`[order-agent] ${new Date(now).toISOString()} (${hhmm(now)} SAST) ${COMMIT ? "COMMIT" : "dry run"}`);
 try {
-  const r = await runOrderAgent({ db, graphql, chase, push, now, commit: COMMIT, log: (m) => console.log(m) });
+  const r = await runOrderAgent({ db, graphql, chase, push, moneyRecords: readMoneyRecords, now, commit: COMMIT, log: (m) => console.log(m) });
   console.log(`[order-agent] run ${r.runId}: ${r.checked} checked · ${r.green} green · ${r.red} red · ${r.incoming} incoming · ${r.actions.length} actions`);
   if (r.summary) console.log(`[order-agent] daily summary${COMMIT ? " queued for the Jamie app" : " (dry)"}:\n${r.summary}`);
   if (process.argv.includes("--json")) console.log(JSON.stringify(r.outcomes, null, 1));

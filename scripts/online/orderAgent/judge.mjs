@@ -23,6 +23,7 @@
 // Never: a stock or refill request created, changed or cancelled; a policy value; a stock movement.
 import { tradingHoursBetween } from "./hours.mjs";
 import { routeFor } from "../../shopify/onlineOrders/routing.mjs";
+import { isHeld } from "../../shopify/onlineOrders/courierHold.mjs";
 import { isReturnOnlyOrder, isReturnOnlyLine } from "../../../src/utils/onlineOrders.js";
 
 export const PACKING_STORE = "marathon-pe";
@@ -139,9 +140,46 @@ export function repickAllowed(line, facts) {
   const last = facts?.lastRepick;
   if (last && num(last.expectRouteGen) === num(line?.routeGen)) {
     if (last.state === "refused") return { ok: false, why: last.why || "refused", escalate: "refused" };
+    // Not the last word when a place still showing it was skipped only because its unit was kept for a waiting order (S179).
+    if (last.state === "not_in_stock" && (last.evidence?.kept || []).some((l) => num(facts.free?.[l]) > 0)) return { ok: true };
     if (last.state === "not_in_stock") return { ok: false, why: "no free unit after all" };
   }
   return { ok: true };
+}
+/** After its own "not in stock", a waiting line is asked for again at once when that shelf moved since; else after this long… */
+export const WAIT_AGAIN_MS = 6 * 3600e3;
+/** …and at most this many times: a shelf that never moves but always reads "free" is one the poller may not use. */
+export const WAIT_TRIES = 4;
+// Refusals that were about that moment, not about the line. Money ones too: the agent looks at the money again before it
+// asks (waitBlocker), so a refund that is off again does not end the wait. Jamie "waiting on the customer" is one: they have chosen since.
+const PASSING_REFUSAL = /being packed|still being applied|Jamie is waiting on the customer|customer is being asked|changed since the agent looked|routed again since|on hold|too long ago|^failed:|switched off|could not be read|no longer waits|refund|Refunds tab|store credit of|settled with the customer/;
+/**
+ * THE CUSTOMER WAITS FOR THIS ITEM (S179, Junid 29 Dec 2026, #3806). One "not in stock" answer used to end it for good, so
+ * the line was never picked when the stock did arrive. For a waiting line that answer only stands until a place it found
+ * empty (or skipped) has the item free. The re-pick itself is the same request as always.
+ * → repickAllowed's shape, plus `later`: stock is back for it, but its next try is not due yet. PURE.
+ */
+export function waitRepickAllowed(line, facts, { exclude = [], qty = 1, now = 0 } = {}) {
+  const gate = repickAllowed(line, facts);
+  const last = facts?.lastRepick;
+  if (gate.ok || facts?.waitRepickOff || num(line?.repickCount) >= MAX_REPICKS || !last) return gate;
+  const own = last.by === "order-agent";
+  const answeredAt = num(last.answeredAt) || num(last.at);
+  const due = !own || now - answeredAt >= WAIT_AGAIN_MS;
+  const triesLeft = !own || num(facts.waitTries) < WAIT_TRIES;
+  const refused = last.state === "refused";
+  if (refused && !PASSING_REFUSAL.test(String(last.why || ""))) return gate;
+  const then = Object.fromEntries((Array.isArray(last.checked?.free) ? last.checked.free : []).filter(Boolean).map((c) => [c.loc, c]));
+  const back = Object.entries(facts.free || {}).filter(([loc, n]) => !exclude.includes(loc) && num(n) >= qty && (refused || !then[loc] || then[loc].excluded || num(then[loc].free) < qty)).map(([loc]) => loc);
+  if (!back.length) return gate;
+  if (back.some((loc) => num(facts.stockAt?.[loc]?.updatedAtMs) > answeredAt) || (due && triesLeft)) return { ok: true, again: true };
+  return triesLeft ? { ...gate, later: true } : gate;
+}
+/** Why a waiting line must not go to picking now, or null. facts.moneyBack: undefined = not read, which is a no. PURE. */
+export function waitBlocker(order, facts) {
+  if (isHeld(order)) return "the order is on hold";
+  if (facts?.moneyBack === undefined) return "refunds could not be checked";
+  return facts.moneyBack || null;
 }
 // The router's own chain (routing.mjs routeFor; shop strips for footwear since 1 Dec 2026), never a copy of it: a copy
 // kept footwear hub-only here and would send a shop-only pair to "alternatives now" (architect review of PR #1052, 1).
@@ -202,12 +240,24 @@ export function judgeLine(order, i, line, facts = {}, now = Date.now()) {
   const qty = Math.max(1, num(line.qty) || 1);
   const freeAnywhere = (exclude) => firstFree(facts.free, exclude, isFootwear, qty);
 
+  // What is left after the units this run keeps for orders that wait longer (facts.claimed: { loc: units }).
+  const unclaimed = (exclude) => firstFree(Object.fromEntries(Object.entries(facts.free || {}).map(([l, n]) => [l, Math.max(0, num(n) - num(facts.claimed?.[l]))])), exclude, isFootwear, qty);
+
+  // The places a request must skip: those that failed, and those whose last free units are kept for an older waiting order
+  // (the poller plans from the live shelf and knows nothing of this run's `claimed`).
+  const skipping = (exclude) => [...exclude, ...Object.keys(facts.claimed || {}).filter((l) => !exclude.includes(l) && num(facts.claimed[l]) > 0 && num(facts.free?.[l]) - num(facts.claimed[l]) < qty)];
+
   // The customer chose to wait for this very item: it goes on a pick the moment a place has it.
   if (rec && choseToWait(rec) && (st === "unavailable" || FAILED.has(st))) {
     const exclude = excludedPlaces(line, facts, failedAtOf(line, order));
-    const gate = repickAllowed(line, facts);
-    const to = line.pid && gate.ok ? freeAnywhere(exclude) : null;
-    if (to) return out("finding", PRIORITY.finding, `Customer waiting — found at ${place(to)}, re-picking`, [{ type: "repick", i, exclude, to, evidence: { free: facts.free || {}, exclude, choseAt: rec.customerSaid?.at || null } }]);
+    const gate = waitRepickAllowed(line, facts, { exclude, qty, now });
+    const to = line.pid && (gate.ok || gate.later) ? freeAnywhere(exclude) : null;
+    const stop = to ? waitBlocker(order, facts) : null;
+    if (stop) return out("wait_stock", PRIORITY.wait_stock, `Customer waiting for stock — found at ${place(to)}, not picked: ${stop}`);
+    if (to && !unclaimed(exclude)) return out("wait_stock", PRIORITY.wait_stock, "Customer waiting for stock — what is free goes to an order that waits longer");
+    // Not due yet: the unit is kept for it all the same, so a younger order does not jump the queue (run.mjs `claimed`).
+    if (to && gate.later) return { ...out("wait_stock", PRIORITY.wait_stock, `Customer waiting for stock — seen at ${place(to)}, asked again shortly`), reserve: unclaimed(exclude) };
+    if (to) return out("finding", PRIORITY.finding, `Customer waiting — found at ${place(unclaimed(exclude))}, re-picking`, [{ type: "repick", i, exclude: skipping(exclude), to: unclaimed(exclude), evidence: { waiting: true, free: facts.free || {}, exclude, ...(gate.again ? { again: true } : {}), choseAt: rec.customerSaid?.at || null } }]);
     return out("wait_stock", PRIORITY.wait_stock, num(facts.central) > 0 ? "Customer waiting for stock (coming from Central)" : "Customer waiting for stock");
   }
 
@@ -223,7 +273,9 @@ export function judgeLine(order, i, line, facts = {}, now = Date.now()) {
     if (!gate.ok && gate.escalate && line.pid && freeAnywhere(exclude)) {
       return out("finding", PRIORITY.finding, `${head} — Junid deciding (${gate.why})`, [{ type: "escalate", i, level: gate.escalate, evidence: { at: loc, why: gate.why, free: facts.free || {}, exclude } }]);
     }
-    if (to) return out("finding", PRIORITY.finding, `${head} — re-picking at ${place(to)}`, [{ type: "repick", i, exclude, to, evidence: { failed: { status: st, at: loc, since: failedAt || null }, free: facts.free || {}, exclude, restockedAt: exclude.length ? null : facts.stockAt?.[loc]?.updatedAtMs || null } }]);
+    // Only the units kept for a waiting customer are left: nothing is asked and nobody is told this run; the next one looks again.
+    if (to && !unclaimed(exclude)) return out("finding", PRIORITY.finding, `${head} — finding stock`);
+    if (to) return out("finding", PRIORITY.finding, `${head} — re-picking at ${place(unclaimed(exclude))}`, [{ type: "repick", i, exclude: skipping(exclude), to: unclaimed(exclude), evidence: { failed: { status: st, at: loc, since: failedAt || null }, free: facts.free || {}, exclude, kept: skipping(exclude).slice(exclude.length), restockedAt: exclude.length ? null : facts.stockAt?.[loc]?.updatedAtMs || null } }]);
     if (num(facts.central) > 0) return out("wait_stock", PRIORITY.wait_stock, `${head} — waiting on refill from Central`);
     // Genuinely unavailable: Jamie offers alternatives at once (unless the line is already his).
     const recent = failedAt > 0 && now - failedAt < JAMIE_GAP_MS;
