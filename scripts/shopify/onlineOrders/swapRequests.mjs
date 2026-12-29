@@ -65,6 +65,7 @@ export async function applySwapRequests(ctx, id, order) {
           priceDecision: req.priceDecision || null, by: clean(req.by) || null, via: "pos", requestId: rid,
           expect: { pid: req.expectPid ?? null, sizeKey: req.expectSizeKey ?? null },
           now: ctx.now, increment: ctx.increment, log: (m) => ctx.log(`  ${m}`),
+          ...(ctx.creditCheck ? { creditCheck: ctx.creditCheck } : {}),
           displayFeedOn: ctx.displayFeedEnabled ? async (shop) => (await ctx.displayFeedEnabled(shop)) !== false : null,
         });
       } catch (e) {
