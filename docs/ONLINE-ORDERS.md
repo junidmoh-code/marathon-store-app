@@ -671,6 +671,10 @@ Jimmy (`scripts/swap-online-order-line.mjs`, in its own process), the POS
   `applied {summary, creditCents, extraCents}` or `refused {why}`; the POS may
   take back a request still `pending` (`cancelled`). The POS refuses Pack while
   any request is pending, and re-reads the order after its pack claim.
+- **A line closed by store credit** (Junid, 29 Dec 2026, #3933 / #3658): the swap opens it again, and the order that
+  closed with it, only when `scripts/lib/credit-back.mjs` proves live that the credit was taken back (ledger AND Shopify)
+  or never loaded, and no refund stands beside it. Otherwise refused in plain words. Trace: `reopenedLines/{i}_{gen}` on
+  the order. It never takes back or gives a credit.
 - **Atomic with the pack**: the swap is ONE transaction on the order — refused
   when a `packClaim` / `pack` exists — and clears the old item's `basket/{i}`,
   `basketBy/{i}` and `codesIn/{old codes}` in the same write. The clean-up
