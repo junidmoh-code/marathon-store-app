@@ -66,6 +66,12 @@ describe("the price line and the wording", () => {
     const m = costAlertMail(order, { ...caps, cost: 400, priced: { base: 100, surcharges: [], adjustments: [] } });
     expect(m.text).toMatch(/Price: R400\.00 \(incl\. VAT\); Courier Guy's quote listed base R100\.00\./);
   });
+  it("the small parcel every booking declares (Junid, 29 Dec 2026) is never blamed for its box size", () => {
+    const shipping = { waybill: "WB1", cost: 300, service: "ECOR", parcel: { declaredAs: "one_shoe", actualKg: 1.5, parcels: [{ kind: "oneShoe", lengthCm: 34, widthCm: 23, heightCm: 13, actualKg: 1.5, volumetricKg: 2.54 }] }, priced: { chargedKg: 3, actualKg: 1.5, volumetricKg: 2.54, surcharges: [{ name: "Outlying area", charge: 90 }] } };
+    expect(expensiveWhy(shipping)).toEqual(["Surcharge: Outlying area R90.00."]);
+    expect(JSON.stringify(costAlertMail({ orderNumber: 1 }, shipping))).not.toMatch(/box size|smaller box|custom box/i);
+  });
+
   it("shoeboxes are not told to use a smaller box", () => {
     const why = expensiveWhy({ parcel: { parcels: [{ kind: "shoebox", pairs: 4, volumetricKg: 12 }] }, priced: { chargedKg: 12, actualKg: 5, volumetricKg: 12 } });
     expect(why[0]).toMatch(/^Box size:/);

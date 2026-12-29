@@ -108,8 +108,8 @@ const MUTATIONS = [
     from: "(cur && now() - Number(cur.at) < REBOOK_LOCK_MS ? undefined :", to: "(false ? undefined :" },
   { id: "D12", file: LOCKER, guard: "an address placed only by its town gets the tighter limit",
     from: "const limit = byStreet ? pos(lk.maxKm, 30) : pos(lk.maxTownKm, 20);", to: "const limit = pos(lk.maxKm, 30);" },
-  { id: "D13", file: LOCKER, guard: "every parcel is declared as one shoe, never the estimate",
-    from: "    parcels: [tcgParcel(shoe)],\n    service_level_code: rate.code,", to: "    parcels: (estimate?.parcels ?? []).map((p) => tcgParcel(p)),\n    service_level_code: rate.code," },
+  { id: "D13", file: "src/shipping/smallParcel.js", guard: "every booking declares the one small parcel, never the estimate of the goods (Junid, 29 Dec 2026)",
+    from: "parcels: [{ ...shoe, volumetricKg, chargeableKg }],", to: "parcels: estimate?.parcels ?? [{ ...shoe, volumetricKg, chargeableKg }]," },
   { id: "D14", file: BOOK, guard: "a split interrupted mid-way books only the rest on retry",
     from: "const made = partial ? [...partial.shipments] : [];", to: "const made = [];" },
 

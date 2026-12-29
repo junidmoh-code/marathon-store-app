@@ -193,10 +193,10 @@ export const DEFAULT_SHIPPING_CONFIG = Object.freeze({
   // "locker".
   deliveryMode: "locker",
   locker: {
-    // The M box is declared as this one shoe; the box itself is chosen from
-    // the order's lines (lockerDelivery.mjs lockerSizeFor, Junid 21 Nov 2026:
-    // the smallest real locker box the parcel fits, priced right up front).
-    // Courier Guy still measures at collection; any difference lands on the
+    // THE SMALL PARCEL: what EVERY Courier Guy booking declares, door or
+    // locker, out or return, whatever is in the order (Junid, 29 Dec 2026,
+    // replacing 21 Nov's "real box size"; src/shipping/smallParcel.js).
+    // Courier Guy measures at collection and bills that; any difference lands on the
     // order at shipping/adjustment (scripts/shipping/reconcile.mjs).
     parcel: { lengthCm: 34, widthCm: 23, heightCm: 13, kg: 1.5 },
     // The nearest locker must be near enough to be "the customer's locker":

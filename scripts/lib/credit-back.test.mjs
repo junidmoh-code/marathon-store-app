@@ -152,7 +152,7 @@ describe("the swap on a line closed by store credit", () => {
     stock: { hub1: { SNK: { 9: { qty: 1 } } } },
     online_orders: { [KEY]: orderOf(over) },
   });
-  const proof = { ref: REF, how: "taken_back", amountCents: 84000 };
+  const proof = { ref: REF, how: "taken_back", amountCents: 84000, debitAt: NOW - 5000 };
   const run = (f, over = {}) => swapOnlineOrderLine({ db: f.db, increment, orderKey: KEY, lineIndex: 0, newPid: "SNK", size: "9", now: NOW, by: { uid: "u1", name: "Yasmin" }, via: "pos", requestId: "r1", creditCheck: async () => ({ ok: true, proof }), ...over });
 
   it("opens the line and its closed order, same price, one pick, and keeps who, when and the proof", async () => {
@@ -162,7 +162,7 @@ describe("the swap on a line closed by store credit", () => {
     expect(r.summary).toMatch(/closed by store credit MC-C3658-1114, which was taken back: opened again/);
     const o = f.read(`online_orders/${KEY}`);
     expect(o.status).toBe("new");
-    expect(o.lines[0]).toMatchObject({ size: "9", routeGen: 1, unitPriceCents: 84000, source: { locationId: "hub1", status: "pick" }, resolution: { outcome: { kind: "swap" }, takenBack: { ref: REF, takenBackAt: NOW } } });
+    expect(o.lines[0]).toMatchObject({ size: "9", routeGen: 1, unitPriceCents: 84000, source: { locationId: "hub1", status: "pick" }, resolution: { outcome: { kind: "swap" }, takenBack: { ref: REF, takenBackAt: NOW - 5000 } } });
     expect(o.lines[0].resolution.money).toBeUndefined();
     expect(o.reopenedLines["0_1"]).toMatchObject({ lineIndex: 0, at: NOW, by: { name: "Yasmin" }, via: "pos", requestId: "r1", orderWas: "closed", outcome: { kind: "store_credit" }, proof });
     expect(f.read(`online_reservations/SNK/9/${KEY}`)).toMatchObject({ qty: 1 });
@@ -170,6 +170,12 @@ describe("the swap on a line closed by store credit", () => {
     // Asked again: the line is an ordinary line now and the check is not consulted.
     const again = await run(f, { creditCheck: async () => { throw new Error("not asked"); } });
     expect(again.refused).toMatch(/already is that product and size/);
+  });
+  it("never loaded: opened, and the line does not say a credit was taken back", async () => {
+    const f = fakeDb(world());
+    expect((await run(f, { creditCheck: async () => ({ ok: true, proof: { ref: REF, how: "never_loaded" } }) })).summary).toMatch(/never loaded: opened again/);
+    expect(f.read(`online_orders/${KEY}/lines/0/resolution/takenBack`)).toBeNull();
+    expect(f.read(`online_orders/${KEY}/reopenedLines/0_1/proof/how`)).toBe("never_loaded");
   });
   it("the credit is not back: refused in plain words, nothing written, a dry run too", async () => {
     for (const dry of [false, true]) {

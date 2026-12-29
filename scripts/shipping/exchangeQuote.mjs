@@ -18,7 +18,8 @@
 // createShipment at all). Reads: /online_orders/<orderKey>, /products/<pid> by exact path, /config/shipping.
 //
 // Blockers: the return leg's ceiling and every outbound live blocker (collection contact missing, the ceiling) are
-// REPORTED, never a refusal — the booking still enforces them. A parcel no box fits is a refusal (ok:false), on either leg.
+// REPORTED, never a refusal — the booking still enforces them. Both legs are priced as the one small parcel every booking
+// declares (Junid, 29 Dec 2026: src/shipping/smallParcel.js); no size or weight ever refuses a quote.
 //
 // → { ok: true, returnLeg: { rand, service, mode, locker: { name, address, km } | null }, outboundLeg: { rand, service } | null,
 //     totalCents, blockers: [] }
@@ -126,8 +127,6 @@ export async function quoteExchange({ orderKey, returning = [], replacement = []
     const sh = await planShipment(rec, { db, client, products, ...g });
     if (!sh.ok) return { ok: false, reason: `outbound leg: ${sh.reason}`, ...(sh.transient ? { transient: true } : {}) };
     const live = sh.liveBlockers || [];
-    const noBox = live.find((b) => /no standard box fits/.test(b));
-    if (noBox) return { ok: false, reason: `outbound leg: ${noBox}` };
     const shipments = Array.isArray(sh.payloads) && sh.payloads.length ? sh.payloads.length : 1;
     outboundLeg = { rand: rand(sh.chosen.rate.rate * shipments), service: sh.chosen.rate.code };
     blockers.push(...live.map((b) => `outbound leg: ${b}`));

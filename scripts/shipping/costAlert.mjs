@@ -29,7 +29,7 @@ const contentKind = (c) => (typeof c === "string" ? c : c?.kind) || "item";
 
 function boxWords(p) {
   const dims = [p?.lengthCm, p?.widthCm, p?.heightCm].every(finite) ? ` ${p.lengthCm}×${p.widthCm}×${p.heightCm} cm` : "";
-  const name = p?.kind === "shoebox" ? (Number(p.pairs) > 1 ? `${p.pairs} shoeboxes` : "shoebox") : `${p?.boxCode || "custom"} box`;
+  const name = p?.kind === "oneShoe" ? "small parcel (the fixed declaration)" : p?.kind === "shoebox" ? (Number(p.pairs) > 1 ? `${p.pairs} shoeboxes` : "shoebox") : `${p?.boxCode || "custom"} box`;
   const n = {};
   for (const c of Array.isArray(p?.contents) ? p.contents : []) n[contentKind(c)] = (n[contentKind(c)] || 0) + 1;
   const what = Object.entries(n).map(([k, c]) => `${c} × ${k}`).join(", ");
@@ -47,7 +47,9 @@ export function expensiveWhy(shipping) {
   const charged = finite(pr.chargedKg) ? Number(pr.chargedKg) : finite(parcel.chargeableKg) ? Number(parcel.chargeableKg) : null;
   const why = [];
 
-  if (vol && actual && vol >= actual * 1.5 && (!charged || charged >= vol * 0.95)) {
+  // The small parcel (smallParcel.js) is a fixed declaration: its volume and weight are not the goods', and no box is smaller.
+  const fixed = parcels.length > 0 && parcels.every((p) => p.kind === "oneShoe");
+  if (!fixed && vol && actual && vol >= actual * 1.5 && (!charged || charged >= vol * 0.95)) {
     const shoeboxes = parcels.length > 0 && parcels.every((p) => p.kind === "shoebox");
     why.push(`Box size: charged on ${kg(charged ?? vol)} because of the box's volume, while the goods weigh only ${kg(actual)}.${shoeboxes ? "" : " A smaller box would cut this."}`);
   } else if (actual && charged && actual >= charged * 0.95 && actual >= 5) {
