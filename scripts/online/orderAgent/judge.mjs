@@ -140,6 +140,8 @@ export function repickAllowed(line, facts) {
   const last = facts?.lastRepick;
   if (last && num(last.expectRouteGen) === num(line?.routeGen)) {
     if (last.state === "refused") return { ok: false, why: last.why || "refused", escalate: "refused" };
+    // Not the last word when a place still showing it was skipped only because its unit was kept for a waiting order (S179).
+    if (last.state === "not_in_stock" && (last.evidence?.kept || []).some((l) => num(facts.free?.[l]) > 0)) return { ok: true };
     if (last.state === "not_in_stock") return { ok: false, why: "no free unit after all" };
   }
   return { ok: true };
@@ -273,7 +275,7 @@ export function judgeLine(order, i, line, facts = {}, now = Date.now()) {
     }
     // Only the units kept for a waiting customer are left: nothing is asked and nobody is told this run; the next one looks again.
     if (to && !unclaimed(exclude)) return out("finding", PRIORITY.finding, `${head} — finding stock`);
-    if (to) return out("finding", PRIORITY.finding, `${head} — re-picking at ${place(unclaimed(exclude))}`, [{ type: "repick", i, exclude: skipping(exclude), to: unclaimed(exclude), evidence: { failed: { status: st, at: loc, since: failedAt || null }, free: facts.free || {}, exclude, restockedAt: exclude.length ? null : facts.stockAt?.[loc]?.updatedAtMs || null } }]);
+    if (to) return out("finding", PRIORITY.finding, `${head} — re-picking at ${place(unclaimed(exclude))}`, [{ type: "repick", i, exclude: skipping(exclude), to: unclaimed(exclude), evidence: { failed: { status: st, at: loc, since: failedAt || null }, free: facts.free || {}, exclude, kept: skipping(exclude).slice(exclude.length), restockedAt: exclude.length ? null : facts.stockAt?.[loc]?.updatedAtMs || null } }]);
     if (num(facts.central) > 0) return out("wait_stock", PRIORITY.wait_stock, `${head} — waiting on refill from Central`);
     // Genuinely unavailable: Jamie offers alternatives at once (unless the line is already his).
     const recent = failedAt > 0 && now - failedAt < JAMIE_GAP_MS;

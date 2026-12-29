@@ -111,6 +111,29 @@ describe("stock is back for a waiting line", () => {
     await run(g);
     expect(asks(g, 200)[0].exclude || []).toEqual([]);
   });
+  it("an ordinary failed line told 'not in stock' only because a unit was kept: no alternatives message; it gets the unit once it is free", async () => {
+    const old = order(100, { createdAt: 1, agentRepicks: { x: answered({ by: "order-agent", answeredAt: NOW - 3600e3 }) } });
+    const young = order(200, { jimmyStatus: null, agentRepicks: null, lines: [{ ...order(1).lines[0], source: { status: "not_found", locationId: "hub3", at: NOW - 5 * 3600e3 } }] });
+    const f = fakeDb(world({ 100: old, 200: young }, 1, { stock: { hub1: { SHOE: { 8: { qty: 1 } } }, hub2: { SHOE: { 8: { qty: 1 } } } } }));
+    const sent = [];
+    const go = (now) => run(f, { now, chase: { insert: (x) => (sent.push(x), true), exists: () => false } });
+    await go(NOW);
+    expect(asks(f, 200)[0]).toMatchObject({ exclude: ["hub3", "hub1"], evidence: { kept: ["hub1"] } });
+    const rid = Object.keys(f.read("online_orders/200/agentRepicks"))[0];
+    await f.db.ref(`online_orders/200/agentRepicks/${rid}`).update({ state: "not_in_stock", answeredAt: NOW + 60e3 });
+    await f.db.ref("stock/hub2/SHOE/8/qty").set(0);
+    await go(NOW + 15 * 60e3);
+    expect(sent).toEqual([]);
+    await f.db.ref("online_orders/100/status").set("cancelled");
+    await go(NOW + 3600e3);
+    expect(asks(f, 200)).toHaveLength(2);
+    expect(asks(f, 200).at(-1).exclude).toEqual(["hub3"]);
+    // Gone everywhere: the usual ending.
+    await f.db.ref("stock/hub1/SHOE/8/qty").set(0);
+    for (const [k, r] of Object.entries(f.read("online_orders/200/agentRepicks"))) if (r.state === "pending") await f.db.ref(`online_orders/200/agentRepicks/${k}`).update({ state: "not_in_stock", answeredAt: NOW + 3700e3 });
+    await go(NOW + 2 * 3600e3);
+    expect(sent.length).toBe(1);
+  });
   it("switched off: as before, the old answer stands", async () => {
     const f = fakeDb(world({ 3806: order(3806) }, 1, { config: { onlineOrders: { waitStockRepickOff: true } } }));
     await run(f);
