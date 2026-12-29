@@ -654,6 +654,15 @@ is never fulfilled twice, even when one Shopify line is split over a shipped
 and a resolving app line. A pack that shipped every line fulfils the whole
 order exactly as before.
 
+## A customer waits for new stock (Junid, 29 Dec 2026, #3806)
+
+One "not in stock" answer to a re-pick no longer ends the wait. The order agent asks again, through the same
+`agentRepicks` request, when a place that had none has the item free: oldest waiting order first, one unit never promised
+twice, at once when that shelf moved since the last answer, else after 6 h and at most 4 times. Not for an order that is
+held, cancelled or refunded, or whose customer wants or got money back (Jamie's records; unreadable = no). The poller
+checks that again when it applies the request, and before its own re-route of a waiting line (`waitingReroute.mjs`, which
+does not sort orders by age). Off switch: `/config/onlineOrders/waitStockRepickOff = true`. No refill or request logic.
+
 ## Swap a line (Replace) — owner spec 2026-10-24
 
 ONE implementation: `scripts/lib/swap-line.mjs` `swapOnlineOrderLine`. Callers:
