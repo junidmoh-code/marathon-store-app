@@ -44,7 +44,8 @@ const authCb = (user) => { for (const cb of [...authCbs]) cb(user); };
 vi.mock("firebase/auth", () => ({
   onAuthStateChanged: (_a, cb) => { authCbs.add(cb); cb({ uid: "u1" }); return () => { authCbs.delete(cb); }; },
 }));
-vi.mock("../firebase", () => ({ database: {}, auth: { currentUser: { uid: "u1" } } }));
+vi.mock("firebase/functions", () => ({ httpsCallable: () => async () => { throw { code: "functions/unavailable" }; } }));
+vi.mock("../firebase", () => ({ functions: {}, database: {}, auth: { currentUser: { uid: "u1" } } }));
 
 const {
   holdsInMode, lingerPolicyFor, childQueryKey, isPlaceholderKey,
@@ -478,11 +479,13 @@ describe("the Display Checks feed", () => {
     expect(countOf("displayChecks_active/marathon-pe")).toBe(1);
   });
 
-  it("a denied read is surfaced as an error, never as an empty feed", () => {
+  it("a denied read is surfaced as an error, never as an empty feed", async () => {
     const h = mountHook(() => checks.useTodayFeedSources("trophy", "2026-11-11"));
     act(() => { handlers.get("displayChecks_active/trophy").errCb({ code: "PERMISSION_DENIED" }); });
     push("displayChecks/trophy/2026-11-11", null);
-    expect(h.out.value.error).toBe("PERMISSION_DENIED");
+    expect(h.out.value.ready).toBe(false);          // the server is asked instead (29 Dec 2026): loading, not empty
+    await act(async () => {});
+    expect(h.out.value).toMatchObject({ ready: true, error: "functions/unavailable" });
   });
 });
 
