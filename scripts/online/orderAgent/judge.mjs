@@ -23,6 +23,7 @@
 // Never: a stock or refill request created, changed or cancelled; a policy value; a stock movement.
 import { tradingHoursBetween } from "./hours.mjs";
 import { routeFor } from "../../shopify/onlineOrders/routing.mjs";
+import { isHeld } from "../../shopify/onlineOrders/courierHold.mjs";
 import { isReturnOnlyOrder, isReturnOnlyLine } from "../../../src/utils/onlineOrders.js";
 
 export const PACKING_STORE = "marathon-pe";
@@ -143,6 +144,32 @@ export function repickAllowed(line, facts) {
   }
   return { ok: true };
 }
+/** A line waiting for stock is asked for again at most this often, whatever the shelves seem to say. */
+export const WAIT_AGAIN_MS = 6 * 3600e3;
+// Refusals that were about that moment, not about the line. Jamie "waiting on the customer" is one: they have chosen since.
+const PASSING_REFUSAL = /being packed|still being applied|Jamie is waiting on the customer|customer is being asked|changed since the agent looked|routed again since|on hold/;
+/**
+ * THE CUSTOMER WAITS FOR THIS ITEM (S179, Junid 29 Dec 2026, #3806). One "not in stock" answer used to end it for good, so
+ * the line was never picked when the stock did arrive. For a waiting line that answer only stands until a place it found
+ * empty (or skipped) has the item free. The re-pick itself is the same request as always. → repickAllowed's shape. PURE.
+ */
+export function waitRepickAllowed(line, facts, { exclude = [], qty = 1, now = 0 } = {}) {
+  const gate = repickAllowed(line, facts);
+  const last = facts?.lastRepick;
+  if (gate.ok || facts?.waitRepickOff || num(line?.repickCount) >= MAX_REPICKS || !last) return gate;
+  // Its own last try was a short while ago: the poller sees something the shelves do not show. Not every 15 minutes.
+  if (last.by === "order-agent" && now - (num(last.answeredAt) || num(last.at)) < WAIT_AGAIN_MS) return gate;
+  if (last.state === "refused") return PASSING_REFUSAL.test(String(last.why || "")) ? { ok: true, again: true } : gate;
+  const then = Object.fromEntries((Array.isArray(last.checked?.free) ? last.checked.free : []).filter(Boolean).map((c) => [c.loc, c]));
+  const back = Object.entries(facts.free || {}).some(([loc, n]) => !exclude.includes(loc) && num(n) >= qty && (!then[loc] || then[loc].excluded || num(then[loc].free) < qty));
+  return back ? { ok: true, again: true } : gate;
+}
+/** Why a waiting line must not go to picking now, or null. facts.moneyBack: undefined = not read, which is a no. PURE. */
+export function waitBlocker(order, facts) {
+  if (isHeld(order)) return "the order is on hold";
+  if (facts?.moneyBack === undefined) return "refunds could not be checked";
+  return facts.moneyBack || null;
+}
 // The router's own chain (routing.mjs routeFor; shop strips for footwear since 1 Dec 2026), never a copy of it: a copy
 // kept footwear hub-only here and would send a shop-only pair to "alternatives now" (architect review of PR #1052, 1).
 const firstFree = (free, exclude, isFootwear, qty) => {
@@ -205,9 +232,11 @@ export function judgeLine(order, i, line, facts = {}, now = Date.now()) {
   // The customer chose to wait for this very item: it goes on a pick the moment a place has it.
   if (rec && choseToWait(rec) && (st === "unavailable" || FAILED.has(st))) {
     const exclude = excludedPlaces(line, facts, failedAtOf(line, order));
-    const gate = repickAllowed(line, facts);
+    const gate = waitRepickAllowed(line, facts, { exclude, qty, now });
     const to = line.pid && gate.ok ? freeAnywhere(exclude) : null;
-    if (to) return out("finding", PRIORITY.finding, `Customer waiting — found at ${place(to)}, re-picking`, [{ type: "repick", i, exclude, to, evidence: { free: facts.free || {}, exclude, choseAt: rec.customerSaid?.at || null } }]);
+    const stop = to ? waitBlocker(order, facts) : null;
+    if (stop) return out("wait_stock", PRIORITY.wait_stock, `Customer waiting for stock — found at ${place(to)}, not picked: ${stop}`);
+    if (to) return out("finding", PRIORITY.finding, `Customer waiting — found at ${place(to)}, re-picking`, [{ type: "repick", i, exclude, to, evidence: { free: facts.free || {}, exclude, ...(gate.again ? { again: true } : {}), choseAt: rec.customerSaid?.at || null } }]);
     return out("wait_stock", PRIORITY.wait_stock, num(facts.central) > 0 ? "Customer waiting for stock (coming from Central)" : "Customer waiting for stock");
   }
 

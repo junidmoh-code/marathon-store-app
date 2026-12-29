@@ -35,6 +35,7 @@
 // written. The routing order is routing.mjs's, unchanged.
 import { ONLINE_ORDERS_PATH, LINE_STATUS, orderLabel } from "../../../src/utils/onlineOrders.js";
 import { linesOf } from "./orderModel.mjs";
+import { isHeld } from "./courierHold.mjs";
 import { routeLines, routeFor, chainOrder } from "./routing.mjs";
 import { clearAttentionIfSettled, PLACE } from "./orderNowRequests.mjs";
 
@@ -98,6 +99,8 @@ export function repickBlocker({ line, req, enabled, order = null, i = Number(req
   if (!enabled) return "the website-order feeds are switched off, so no pick can be raised";
   if (order?.packClaim || order?.pack) return "the order is being packed";
   if (!line?.pid) return "the line is gone or not linked to a product";
+  // A line waiting for stock never goes to picking on a held order (S179): somebody stopped it, often for a refund.
+  if (req?.by === "order-agent" && isHeld(order) && customerChoseToWait(order, i, line)) return "the order is on hold";
   if (line.reship) return "the line is a re-sent item already sold (a second parcel)";
   if (String(line.pid) !== String(req?.expectPid ?? "") || String(line.sizeKey ?? "") !== String(req?.expectSizeKey ?? "")) return "the line changed since the agent looked (another item or size)";
   if ((Number(line.routeGen) || 0) !== (Number(req?.expectRouteGen) || 0)) return "the line was routed again since the agent looked";

@@ -14,7 +14,7 @@
 // 29 Dec were removed BECAUSE the money goes back through PayFast). Anything unclear or unreadable is a no, in plain words.
 // READS ONLY. Nothing here takes back, gives or changes a credit.
 import { LINE_STATUS } from "../../src/utils/onlineOrders.js";
-import { readMoneyRecords, refundOnRecord, LIVE_MONEY } from "./order-money.mjs";
+import { readMoneyRecords, refundOnRecord, creditIsElsewhere, LIVE_MONEY } from "./order-money.mjs";
 
 export const TAKEN_BACK = new Set(["voided", "reversed"]);
 const TILL_DEBITS = "pos/shopifyCreditDebits";
@@ -73,8 +73,7 @@ export function judgeCreditBack({ order, orderKey, i, line, shopify, records, ti
   // Money going back another way, or a second credit for the same line.
   const other = refundOnRecord(records, i, { creditRow: row });
   if (other) return no(`${other}, so the customer could get the goods and the money`);
-  const elsewhere = (r) => r.line_key === "delivery-fee" || (() => { const m = /^line_choice:([^:]*):(\d+)$/.exec(String(r.line_key || "")) || /^(R-\d+)-L(\d+)$/.exec(String(r.line_key || "")); return !!m && Number(m[2]) !== i; })();
-  const second = records.money.find((r) => r.kind === "credit" && r.id !== row.id && !r.released_at && LIVE_MONEY.has(String(r.status)) && !elsewhere(r));
+  const second = records.money.find((r) => r.kind === "credit" && r.id !== row.id && !r.released_at && LIVE_MONEY.has(String(r.status)) && !creditIsElsewhere(r, i));
   if (second) return no(`another store credit of ${rands(second.amount_cents)} (${second.reference || `entry ${second.id}`}) may be for this line`);
 
   const base = { ref, amountCents: amount, ledgerId: Number(row.id), ledgerStatus: String(row.status), checkedAt: now };
