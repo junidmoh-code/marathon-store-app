@@ -285,7 +285,7 @@ false` = the 20 Nov refusal again.
 
 On the order: `shipping/deliveryMode: "door"`, `shipping/doorFallback:
 { reason, kind, at }`, **no** `deliveryLocker`, no `waybills[]`, `priced.mode:
-"door"`, `parcel.ruleVersion` set (a real estimate). Junid's line ("#2411:
+"door"`, the same small parcel (no `parcel.ruleVersion`). Junid's line ("#2411:
 booked door-to-door: no Courier Guy locker within 30 km of Jansenville … ECO
 R185.00, waybill X.") is queued at `shipping_recon/junidLines/<key>-door` (its
 own slot: an order refused under the old rule already used `<key>`; a

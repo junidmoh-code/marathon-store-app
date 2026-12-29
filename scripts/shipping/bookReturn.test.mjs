@@ -149,6 +149,7 @@ describe("bookReturn", () => {
     const d = db();
     const client = fakeClient();
     const out = await bookReturn(KEY, deps(d, client));
+    expect(out.parcel).toMatchObject({ kind: "oneShoe", lengthCm: 34, estimated: [expect.objectContaining({ lengthCm: expect.any(Number) })] }); // declared small, the goods' estimate kept beside it
     expect(out).toMatchObject({ booked: true, waybill: "TEST01", dropOffRef: "LD-TEST01", locker: { id: "RVM01017" } });
     expect(d.root.online_orders[KEY].returnShipping).toMatchObject({ waybill: "TEST01", courierBooking: { state: "booked" } });
     const again = await bookReturn(KEY, deps(d, client));
