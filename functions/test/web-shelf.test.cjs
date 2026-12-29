@@ -219,10 +219,10 @@ test("Central has a website strip (on unless switched off); a hub still has none
   assert.equal(lib.isWebsiteStripEnabled("nowhere", null, null), false);
 });
 
-test("who may answer Central's strip: whoever may work Source; a shop's strip still needs display_checks", () => {
+test("who may answer Central's strip: whoever may work Source; a shop's strip: any staff (29 Dec 2026)", () => {
   const allowed = (permissions, store) => _displayCheckAllowed({ email: "s@marathon.internal", emailVerified: false, userRec: { permissions }, store });
   assert.equal(allowed(["source"], "central"), true);
-  assert.equal(allowed(["source"], "marathon-pe"), false);
+  assert.equal(allowed(["source"], "marathon-pe"), true);
   assert.equal(allowed(["display_checks"], "central"), false); // Central is not a shop
   assert.equal(allowed([], "central"), false);
 });

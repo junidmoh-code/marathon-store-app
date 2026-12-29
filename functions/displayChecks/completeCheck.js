@@ -76,6 +76,7 @@ async function holdNoStock(db, store, record) {
 const { locationName, SEED_REGISTRY } = require("../lib/network-registry.cjs");
 const { loadNetwork } = require("../lib/network-load.cjs");
 const { loadStoreSettings } = require("./settings.cjs");
+const { isStaffAccount, isTvAccount } = require("./staffAccess.cjs");
 
 if (!admin.apps.length) {
   admin.initializeApp({
@@ -239,9 +240,9 @@ async function runComplete(db, { store, key, checkId, result, override, actor, n
 }
 
 // Who may complete a check for THIS store: a super admin (Junid or Jafer) with a
-// VERIFIED email, or an account holding display_checks — for ANY shop (Junid,
-// 20 Nov 2026: every user works all four shops; the app confirms and banners a
-// switch away from their own). It used to also require destShop === store.
+// VERIFIED email, or ANY signed-in staff account — for ANY shop (Junid, 29 Dec
+// 2026; staffAccess.cjs). It used to need the display_checks tick, and before
+// that destShop === store too. The shared TV login is not staff.
 // The shop itself is checked by the caller (enabled / website strip).
 function displayCheckAllowed({ email, emailVerified, userRec, store }) {
   const perms = Array.isArray(userRec?.permissions) ? userRec.permissions : [];
@@ -249,7 +250,9 @@ function displayCheckAllowed({ email, emailVerified, userRec, store }) {
   // Central's website strip lives inside Source (Junid, 24 Nov 2026): whoever may work Source may answer it.
   // Central is not a shop: display_checks does not reach it.
   if (store === "central") return isSuper || perms.includes("source");
-  return isSuper || (perms.includes("display_checks") && typeof store === "string" && store.length > 0);
+  if (typeof store !== "string" || !store) return isSuper;
+  if (isSuper) return true;
+  return !isTvAccount({ email, userRec }) && (perms.includes("display_checks") || isStaffAccount({ email, userRec }));
 }
 
 // The completer's stamp: who, plus the shop the action counted for and their
@@ -310,13 +313,13 @@ exports.completeDisplayCheck = onCall(
 
     const db = admin.database();
 
-    // ── Authorize for THIS store: super-admin, or display_checks (any shop)
+    // ── Authorize: super-admin, or any signed-in staff account, any shop
     // (mirrors config/displayChecks.canUseDisplayChecks server-side). ──
     // The super-admin shortcut trusts the email claim, so it MUST be a VERIFIED
     // email — otherwise a self-signed-up account claiming a super-admin address with
     // email_verified:false would inherit super-admin. Google sign-in (the real
     // super-admin's provider) sets email_verified:true, so this is safe. The
-    // staff path never trusts email — it authorizes by uid-keyed /users perms.
+    // staff path never GRANTS on email — it authorizes by the uid-keyed /users record.
     const emailVerified = !!(request.auth.token && request.auth.token.email_verified);
     const userRec = (await db.ref(`users/${uid}`).get()).val() || {};
     const allowed = displayCheckAllowed({ email, emailVerified, userRec, store });

@@ -4455,6 +4455,12 @@ exports.wakeHeldChecks = require("./displayChecks/wakeHeldChecks.js").wakeHeldCh
 //   firebase deploy --only functions:completeDisplayCheck
 exports.completeDisplayCheck = require("./displayChecks/completeCheck.js").completeDisplayCheck;
 
+// ─── DISPLAY CHECKS — getDisplayChecksFeed (read only: any staff, any store) ──
+// The feed + the per-store switches for staff the database rules do not let
+// read another store's nodes. IO + pure diffing in displayChecks/readFeed.js.
+//   firebase deploy --only functions:getDisplayChecksFeed
+exports.getDisplayChecksFeed = require("./displayChecks/readFeed.js").getDisplayChecksFeed;
+
 // ─── SHELF CHECKS + CENTRAL'S WEBSITE STRIP (Junid, 24 Nov 2026) ──────────────
 // Each shop and hub works a short daily list of its riskiest shelves (Found /
 // Not found / the real number, never typed); Central's website-orders strip is

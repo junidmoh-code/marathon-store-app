@@ -2,7 +2,7 @@
 // Mounted once by AuthGate around the whole signed-in app, so EVERY screen gets
 // the same banner and the same modal (src/utils/activeStore.js holds the state).
 //
-//   • Modal: full screen, warning colour, large text. Only "Yes, switch to X"
+//   • Modal: full screen, warning colour, large text. Only "Confirm: switch to X"
 //     commits; Cancel or a tap on the backdrop leaves everything as it was.
 //   • Banner: while the active shop is not the home shop, a sticky bar across
 //     the top of every screen — "Working in X (your store: Y)" — with a one-tap
@@ -63,7 +63,7 @@ export function SwitchStoreModal({ from, to, onConfirm, onCancel }) {
                 style={{ marginTop: 26, width: "100%", minHeight: 64, borderRadius: 16, border: "none", cursor: "pointer",
                          background: `linear-gradient(180deg, ${WARN}, ${WARN_DEEP})`, color: "#000",
                          fontFamily: FONT, fontSize: 21, fontWeight: 850 }}>
-          Yes, switch to {toName}
+          Confirm: switch to {toName}
         </button>
         <button type="button" ref={cancelRef} onClick={onCancel} data-testid="store-switch-cancel"
                 style={{ marginTop: 12, width: "100%", minHeight: 52, borderRadius: 14, cursor: "pointer",
@@ -109,7 +109,7 @@ export default function ActiveStoreLayer({ children }) {
     <>
       {isAwayFromHome(s) && <AwayBanner active={s.activeShop} home={s.homeShop} onBack={backToHome} />}
       {children}
-      {s.pending && <SwitchStoreModal from={s.activeShop} to={s.pending} onConfirm={confirmSwitch} onCancel={cancelSwitch} />}
+      {s.pending && <SwitchStoreModal from={s.pendingFrom || s.activeShop} to={s.pending} onConfirm={confirmSwitch} onCancel={cancelSwitch} />}
     </>
   );
 }

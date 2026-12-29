@@ -103,6 +103,12 @@ export async function primeDisplayCheckSwitches(network = currentNetwork(), read
   return out;
 }
 
+// Has this store's switch actually been READ? Until it has, "off" is a guess
+// from the live flag and must not be stated as a fact.
+export function isDisplayCheckSwitchKnown(storeId, switches = currentDisplayCheckSwitches()) {
+  return !!(switches && switches[storeId]);
+}
+
 export function displayCheckSwitchOf(storeId, switches = currentDisplayCheckSwitches()) {
   const s = switches && switches[storeId];
   return {
@@ -161,14 +167,33 @@ export function isDisplayChecksSuperAdmin(user) {
   return !!user && isSuperAdminEmail(user.email);
 }
 
+// STAFF (Junid, 29 Dec 2026: "every signed-in staff user gets Display Checks").
+// A real sign-in with a /users record. Never the permissions array or destShop:
+// many accounts have neither. The shops' shared TV login (username "tv") has a
+// person-like record but is not staff, and an anonymous session never is.
+// Server mirror: functions/displayChecks/staffAccess.cjs.
+export function isDisplayChecksStaff(authUser, record) {
+  if (!authUser || authUser.isAnonymous || !record || typeof record !== "object") return false;
+  const lower = (v) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+  return lower(record.username) !== "tv" && lower(authUser.email).split("@")[0] !== "tv";
+}
+
+// May this account LISTEN to this store's checks in the database? What the live
+// rules say today: an owner, or the account's own destShop. Anything else goes
+// through the server (pages/DisplayChecks/remoteFeed.js).
+export function canListenToDisplayChecks(user, storeId) {
+  return isDisplayChecksSuperAdmin(user) || (!!storeId && user?.destShop === storeId);
+}
+
 // BASE ACCESS — may this user see the module (card, route, Today, Availability)
-// for the store being viewed? Super-admin: always. Otherwise: holds the base
-// permission. ANY shop (Junid, 20 Nov 2026: every user works all four shops;
+// for the store being viewed? Super-admin: always. Otherwise: any staff account
+// (`staff`, above) or a holder of the base permission. ANY shop (Junid, 20 Nov 2026: every user works all four shops;
 // leaving your own is confirmed and banner-marked by src/utils/activeStore.js).
 // It used to also require destShop === storeId.
 export function canUseDisplayChecks(user, storeId) {
   if (isDisplayChecksSuperAdmin(user)) return true;
   if (!storeId) return false; // a check is always for one shop
+  if (user?.staff === true) return true;
   const perms = Array.isArray(user?.permissions) ? user.permissions : [];
   return perms.includes(DISPLAY_CHECKS_PERMISSION);
 }
@@ -188,13 +213,13 @@ export function canManageDisplayChecks(user, storeId) {
 // ROUTER CONVENIENCE — should the Home card + route be visible to this viewer?
 // Composes master flag + base access + per-store enable. Super-admin sees the
 // entry whenever the master flag is on (the store toggle lives inside the view);
-// staff see it only for their own, enabled store.
-// Staff: the base permission and at least ONE shop with checks or its website
+// and so does every staff account, whatever its own shop's switch says.
+// A holder of the tick who is not counted as staff: the base permission and at least ONE shop with checks or its website
 // strip on — not "their" shop: the module opens for every shop, and switching
 // to a shop whose checks are off (Pine) inside it must not close the route.
 export function displayChecksVisibleForViewer(user, network = currentNetwork(), switches = currentDisplayCheckSwitches()) {
   if (!DISPLAY_CHECKS_MASTER_ENABLED) return false;
-  if (isDisplayChecksSuperAdmin(user)) return true;
+  if (isDisplayChecksSuperAdmin(user) || user?.staff === true) return true;
   const perms = Array.isArray(user?.permissions) ? user.permissions : [];
   if (!perms.includes(DISPLAY_CHECKS_PERMISSION)) return false;
   // The website strip lives in this module, so a store with only its strip on

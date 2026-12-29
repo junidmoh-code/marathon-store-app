@@ -1,5 +1,6 @@
 // ─── DISPLAY CHECKS — TODAY FEED DATA HOOKS (PR 5, read-only) ─────────────────
-// The first staff-facing READER of the module. Two live RTDB subscriptions per
+// A store the rules do not let this account listen to is read through the server
+// instead (useRemoteFeed, below). Otherwise: two live RTDB subscriptions per
 // store, both auth-gated and both quiet on the pre-rules permission-denied state
 // (the displayChecks* paths still have no database.rules.json entry while the
 // module is dark — a denied read is expected, not a crash). Mirrors the layby
@@ -12,11 +13,12 @@
 // (feedModel.deriveFeed) turns them into the three sections. NOTHING here writes
 // — confirmation (the write path) is PR 7.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../../firebase";
 import { subscribeLivePath } from "../../utils/sharedLiveRead";
 import { saDateString } from "../../utils/serverTime";
+import { fetchRemoteFeed, heldFeed, feedLists, REMOTE_REFRESH_MS } from "./remoteFeed";
 
 // Local mirror of App.jsx's useAuthReady — RTDB rejects reads before sign-in and
 // will not auto-retry on a permission error, so every listener gates on this.
@@ -101,20 +103,90 @@ function useSaDate(override) {
   return day;
 }
 
+// The feed through the server (remoteFeed.js), for a store this account may not
+// listen to. Refreshed on open / store switch / day rollover, once a minute
+// while the page is in front, when it comes back to the front, and by
+// `refresh()` after a confirm. One failed refresh keeps what is on screen (shop
+// wifi blinks); MAX_MISSES in a row, or a failure with nothing on screen yet, is
+// an ERROR, never an empty day.
+const MAX_MISSES = 3;
+function useRemoteFeed(store, day, enabled) {
+  const authReady = useAuthReady();
+  const uid = (authReady && auth.currentUser && auth.currentUser.uid) || null;
+  const want = enabled && store && uid ? `${uid}|${store}|${day}` : null;
+  const [state, setState] = useState({ want: null, lists: null, error: null });
+  const loadRef = useRef(null);
+  useEffect(() => {
+    if (!want) { loadRef.current = null; return undefined; }
+    let live = true, running = null, again = null, misses = 0;
+    const show = (copy) => setState({ want, lists: feedLists(copy), error: null });
+    const have = heldFeed(uid, store);
+    if (have && have.saDate === day) show(have);
+    const run = async () => {
+      try {
+        const copy = await fetchRemoteFeed(uid, store);
+        misses = 0;
+        if (live && copy) show(copy);
+      } catch (err) {
+        console.warn(`Display Checks feed read failed for ${store}:`, err?.code || err);
+        misses += 1;
+        const giveUp = misses >= MAX_MISSES;
+        if (live) setState((s) => (s.want === want && s.lists && !giveUp ? s : { want, lists: null, error: err?.code || "read-error" }));
+      }
+    };
+    // One call at a time. A refresh asked for DURING a call runs after it, so a
+    // confirm is never answered by a read that started before it.
+    const load = () => {
+      if (!running) { running = run().finally(() => { running = null; }); return running; }
+      if (!again) again = running.then(() => { again = null; return live ? load() : undefined; });
+      return again;
+    };
+    loadRef.current = load;
+    load();
+    const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+    const t = setInterval(() => { if (!hidden() && !running) load(); }, REMOTE_REFRESH_MS);
+    const onVis = () => { if (!hidden() && !running) load(); };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVis);
+    return () => {
+      live = false; clearInterval(t);
+      if (loadRef.current === load) loadRef.current = null;
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [want, uid, store, day]);
+  const refresh = useCallback(() => (loadRef.current ? loadRef.current() : Promise.resolve()), []);
+  const mine = state.want === want && want !== null;
+  return {
+    activeItems: mine && state.lists ? state.lists.activeItems : [],
+    completedItems: mine && state.lists ? state.lists.completedItems : [],
+    ready: mine && !!(state.lists || state.error),
+    error: mine ? state.error : null,
+    refresh,
+  };
+}
+
 // The Today feed's two raw sources for one store. `saDate` defaults to the
 // server's SA calendar day (the same key the trigger writes) but is injectable
-// for tests/preview. When `store` is falsy both listeners stand down.
-export function useTodayFeedSources(store, saDate) {
+// for tests/preview. When `store` is falsy everything stands down.
+//
+// `direct` = the rules let this account listen to this store (an owner, or its
+// own destShop): the live listener. Otherwise, or if that listener is refused
+// after all, the feed comes through the server. `refresh` is null on the
+// live listener — it needs none.
+export function useTodayFeedSources(store, saDate, { direct = true } = {}) {
   const day = useSaDate(saDate);
-  const enabled = !!store;
-  const active = useKeyedNode(store ? `displayChecks_active/${store}` : null, enabled);
-  const completed = useKeyedNode(store ? `displayChecks/${store}/${day}` : null, enabled);
+  const listen = !!store && direct;
+  const active = useKeyedNode(listen ? `displayChecks_active/${store}` : null, listen);
+  const completed = useKeyedNode(listen ? `displayChecks/${store}/${day}` : null, listen);
+  const liveError = active.error || completed.error || null;
+  const viaServer = !!store && (!direct || !!liveError);
+  const remote = useRemoteFeed(store, day, viaServer);
+  if (viaServer) return { ...remote, saDate: day };
   return {
     activeItems: active.items,
     completedItems: completed.items,
     ready: active.ready && completed.ready,
-    // Either listener failing means the feed can't be trusted as "empty".
-    error: active.error || completed.error || null,
+    error: null,
     saDate: day,
+    refresh: null,
   };
 }
