@@ -23,7 +23,7 @@ export const TAKEN_BACK = new Set(["voided", "reversed"]);
  * goods, another way: "customer refunded in cash in store" (#3599), "money goes back in refund batch 2", "the parcel was
  * also sent", "duplicate of the till credit". Any such word is a no; a person who knows better corrects the note first.
  */
-export const NOTE_SAYS_NO = /refund|cash|\beft\b|payfast|\bbank|\bmoney\b|\bpaid\b|payment|in store|\btill\b|\bsent\b|delivered|collected|replacement|duplicate|instead/i;
+export const NOTE_SAYS_NO = /refund|cash|\beft\b|payfast|\bbank|\bmoney\b|\bpaid\b|payment|in store|\btill\b|\bsent\b|delivered|collected|replacement|duplicate|instead|\breturn|repaid|reimburs|voucher/i;
 const TILL_DEBITS = "pos/shopifyCreditDebits";
 const DAY = 86400e3;
 const rands = (c) => `R${(Number(c) / 100).toFixed(2).replace(/\.00$/, "")}`;
