@@ -14,15 +14,10 @@
 //                 an order: shipping/lockerParcels on the order
 //                 (rebook-locker.mjs --parcels) is N one-shoe shipments to the
 //                 SAME locker (a pickup-point shipment carries one parcel).
-//   the parcel    the smallest Courier Guy locker box the parcel really
-//                 fits (Junid, 21 Nov 2026, replacing "every parcel is one
-//                 shoe"): lockerSizeFor, from what Courier Guy measured 406
-//                 of our parcels at. 1 pair → M (declared as one shoe); 1 pair
-//                 with goods on top, or 2+ pairs → L (the order's own parcel);
-//                 no footwear → M; heavier than the box → one up. The service
-//                 booked is the cheapest for a box at least that size, so the
-//                 price is right at booking. Past the L box: refused like "no
-//                 locker", a person books it.
+//   the parcel    ALWAYS one small parcel, the one-shoebox size and weight
+//                 (Junid, 29 Dec 2026, replacing 21 Nov's "the real locker box
+//                 the parcel fits"; src/shipping/smallParcel.js). Booked as an
+//                 M box. No parcel is ever too big or too heavy to book.
 //   the locker    the customer's address placed on the map (placeAddress:
 //                 OpenStreetMap, the street first; a street it does not know —
 //                 most of ours — is placed by its POSTAL CODE, which in a city
@@ -49,7 +44,7 @@
 // door-to-door plan instead for
 //   "none_near"    no fitting locker within locker.maxKm of the address
 //                  (locker.maxTownKm when only the postal code / town was placed)
-//   "too_big"      the parcel is bigger or heavier than the largest locker box
+//   ("too_big", before 29 Dec 2026: a parcel past the largest locker box; no booking refuses for that any more)
 //   "none_priced"  Courier Guy quotes no door-to-locker service to any of the
 //                  near lockers (an answer, not a failed lookup)
 // Every other refusal carries no kind and is refused exactly as before, with
@@ -65,6 +60,7 @@
 // invents one.
 import { normalizeRates, chooseRate } from "../../src/shipping/chooseService.js";
 import { DEFAULT_SHIPPING_CONFIG } from "../../src/shipping/shippingConfig.js";
+import { oneShoe } from "../../src/shipping/smallParcel.js";
 import { quoteParcel, tcgParcel } from "./quote.mjs";
 import { addressSig, tcgZone } from "../../src/shipping/orderShipment.js";
 import { geocode, nearestLockers, placedByStreet, nominatimHit, inProvince, allowedProvinces } from "./bookReturn.mjs";
@@ -161,12 +157,6 @@ export async function pointInProvince(at, address, { fetchImpl = globalThis.fetc
   } catch { return null; }
 }
 
-/** The one parcel every booking declares. Pure. */
-export function oneShoe(cfg) {
-  const p = cfg?.locker?.parcel ?? {};
-  return { kind: "oneShoe", lengthCm: pos(p.lengthCm, 34), widthCm: pos(p.widthCm, 23), heightCm: pos(p.heightCm, 13), actualKg: pos(p.kg, 1.5) };
-}
-
 /**
  * How many shipments the order is booked as. Pure. ALWAYS ONE (Junid, 20 Nov 2026: "one order ships as one parcel"),
  * unless a person set shipping/lockerParcels on the order (rebook-locker.mjs --parcels). Never derived from the lines.
@@ -176,22 +166,8 @@ export function lockerParcelCount(order) {
   return Number.isInteger(set) && set >= 1 ? set : 1;
 }
 
-/** The pairs of shoes in the order (the parcel rule's count). Pure. */
-export const pairsIn = (estimate) => (estimate?.parcels ?? []).reduce((t, p) => t + (Number(p?.pairs) || 0), 0);
-
-// ── THE LOCKER BOX SIZE (Junid, 21 Nov 2026: "stop declaring every parcel as one shoe; book the smallest real Courier
-// Guy locker box each parcel fits, so the price is right up front with no adjustment later") ─────────────────────────
-// Courier Guy's door-to-locker price is flat per box: XS R86.51, S R97.46, M R130.31, L R192.72 (quoted 21 Nov 2026,
-// the same to every locker). Its hub measures the parcel and re-rates it to the box it really needs, so the box is
-// chosen from what Courier Guy MEASURED our parcels at (406 door parcels it dimensioned, Sep–Nov 2026), not from the
-// estimate's centimetres:
-//   one pair, nothing on top      → M   (198 of 205 measured M; 6 L, 1 S)
-//   one pair with goods on top    → L   (every one measured L: #1773, #1822, #1876 …; #2257 booked M, re-rated L)
-//   two or more pairs             → L   (74 two-pair parcels: 60 L, 13 M, 1 bigger; every 3–6 pairs L)
-//   no footwear (clothes, caps, bags) → M (S only half the time: 41 of 82 the estimate called S measured 8–14 cm high,
-//                                   too tall for the 8 cm S box, so S would be re-rated about every second order)
-// A parcel heavier than the box takes (M 10 kg, L 15 kg) goes one box up; past L, or bigger than L, no locker takes it
-// and a person books it (refused like "no locker").
+// THE LOCKER BOX. Courier Guy's door-to-locker price is flat per box (XS R86.51, S R97.46, M R130.31, L R192.72, quoted
+// 21 Nov 2026); its hub measures the parcel and bills the box it really needs.
 export const LOCKER_SIZES = ["XS", "S", "M", "L"];
 const BOX_RANK = Object.fromEntries(LOCKER_SIZES.map((s, i) => [s, i]));
 
@@ -208,51 +184,13 @@ const fitsBox = (dims, kg, box) => {
 };
 
 /**
- * The box this order's ONE parcel is booked as: "M" | "L" | null (no locker takes it). Pure.
- * estimate: estimateParcel(lines) (null when the lines could not be read → M, the one-shoe box).
+ * The parcel each shipment declares: ALWAYS the one-shoebox parcel (Junid, 29 Dec 2026: src/shipping/smallParcel.js),
+ * whatever and however much is in the order, with the locker box it is booked as: M, which a shoebox fits (L only when
+ * /config/shipping/locker/parcel is set to something M cannot take). Pure.
  */
-export function lockerSizeFor(cfg, estimate) {
-  const p = estimate?.parcels?.length === 1 ? estimate.parcels[0] : null;
-  if (!p) return "M";
-  const pairs = Number(p.pairs) || 0;
-  const kg = Number(p.actualKg) || 0;
-  const onTop = (Number(p.overflowBundles) || 0) > 0;
-  let size = pairs >= 2 || (pairs === 1 && onTop) ? "L" : "M";
-  if (size === "M" && !(kg <= Number(lockerBox(cfg, "M")?.maxKg ?? 10))) size = "L";
-  if (size === "L") {
-    const box = lockerBox(cfg, "L");
-    // The whole order must fit the L box: its weight always, its size when it is a stack of shoeboxes (clothes squash).
-    if (!(kg <= Number(box?.maxKg ?? 15))) return null;
-    if (pairs >= 1 && box && !fitsBox([p.lengthCm, p.widthCm, p.heightCm], kg, box)) return null;
-  }
-  return size;
-}
-
-/**
- * The parcel each shipment declares. Pure.
- *   M: one shoe (cfg.locker.parcel, 34 × 23 × 13 cm), at the order's own weight when it is heavier than 1.5 kg;
- *   L: the order's own parcel when it fits the L box, else a two-shoebox parcel (34 × 23 × 26) at the order's weight;
- *   a person's split (count > 1): one shoe each, as before.
- * → { kind: "oneShoe" | "wholeOrder", size, lengthCm, widthCm, heightCm, actualKg } | { kind: "tooBig", size: null, … }
- */
-export function declaredParcel(cfg, estimate, count = 1) {
+export function declaredParcel(cfg) {
   const shoe = oneShoe(cfg);
-  if (count > 1) return { ...shoe, size: "M" };
-  const p = estimate?.parcels?.length === 1 ? estimate.parcels[0] : null;
-  const kg = Number(p?.actualKg) > shoe.actualKg ? Number(p.actualKg) : shoe.actualKg;
-  let size = lockerSizeFor(cfg, estimate);
-  // The declaration itself must fit its box too (a /config/shipping one-shoe override can be heavier or taller than M).
-  if (size === "M" && !fitsBox([shoe.lengthCm, shoe.widthCm, shoe.heightCm], kg, lockerBox(cfg, "M"))) size = "L";
-  if (size === "L" && !(kg <= Number(lockerBox(cfg, "L")?.maxKg ?? 15))) size = null;
-  const dims = p ? [p.lengthCm, p.widthCm, p.heightCm].map(Number) : [];
-  const own = dims.length === 3 && dims.every((n) => Number.isFinite(n) && n > 0);
-  if (size === "M") return { ...shoe, actualKg: kg, size };
-  if (size === "L") {
-    return own && fitsBox(dims, kg, lockerBox(cfg, "L"))
-      ? { kind: "wholeOrder", size, lengthCm: dims[0], widthCm: dims[1], heightCm: dims[2], actualKg: kg }
-      : { kind: "wholeOrder", size, lengthCm: Math.min(shoe.lengthCm, 60), widthCm: Math.min(shoe.widthCm, 41), heightCm: Math.min(shoe.heightCm * 2, 41), actualKg: kg };
-  }
-  return { kind: "tooBig", size: null, ...(own ? { lengthCm: dims[0], widthCm: dims[1], heightCm: dims[2] } : { lengthCm: shoe.lengthCm, widthCm: shoe.widthCm, heightCm: shoe.heightCm }), actualKg: Number(p?.actualKg) || kg };
+  return { ...shoe, size: fitsBox([shoe.lengthCm, shoe.widthCm, shoe.heightCm], shoe.actualKg, lockerBox(cfg, "M")) ? "M" : "L" };
 }
 
 /** The size letter of a door-to-locker service code ("D2LM - ECO" → "M"), or null. Pure. */
@@ -281,23 +219,23 @@ async function rates(client, body) {
 /**
  * Everything up to (not including) the shipment calls.
  * → { ok: true, payload, payloads, parcel, chosen, quoted, ref, liveBlockers, overCeiling: null, quotes, locker, doorQuote }
- *   | { ok: false, reason, attention?, junidLine?, transient?, parcel, noLockerKind?: "none_near" | "too_big" | "none_priced", withinKm? }
+ *   | { ok: false, reason, attention?, junidLine?, transient?, parcel, noLockerKind?: "none_near" | "none_priced", withinKm? }
  *     (noLockerKind: there is no locker for this parcel — planShipment books door-to-door instead, Junid 24 Nov 2026)
  */
 export async function planLockerDelivery({ order, key = "<orderKey>", cfg, client, estimate, address, contact, ref, liveBlockers, geocoder = placeAddress }) {
   const lk = cfg.locker ?? {};
   const count = lockerParcelCount(order);
-  // `shoe` is the parcel EVERY shipment of this order declares (one shoe, or the whole order in one parcel).
-  const shoe = declaredParcel(cfg, estimate, count);
+  // `shoe` is the parcel EVERY shipment of this order declares.
+  const shoe = declaredParcel(cfg);
   const parcel = {
-    declaredAs: shoe.kind === "wholeOrder" ? "whole_order" : shoe.kind === "tooBig" ? "too_big" : "one_shoe",
-    // The Courier Guy locker box it is booked as (lockerSizeFor), null when no locker takes it.
-    lockerSize: shoe.size ?? null,
+    declaredAs: "one_shoe",
+    // The Courier Guy locker box it is booked as.
+    lockerSize: shoe.size,
     parcels: Array.from({ length: count }, () => ({ ...shoe })),
     parcelCount: count,
     actualKg: shoe.actualKg * count,
-    // What the old rule would have declared, kept beside it for the comparison only.
-    estimated: (estimate?.parcels ?? []).map((p) => ({ kind: p.kind ?? null, lengthCm: finiteOrNull(p.lengthCm), widthCm: finiteOrNull(p.widthCm), heightCm: finiteOrNull(p.heightCm), actualKg: finiteOrNull(p.actualKg), pairs: Number(p.pairs) || 0 })),
+    // What the goods were worked out to be, kept beside it for the comparison only.
+    estimated: estimate?.estimated ?? [],
   };
   const town = townOf(address);
   const refuse = (reason, extra = {}) => ({
@@ -307,11 +245,10 @@ export async function planLockerDelivery({ order, key = "<orderKey>", cfg, clien
     ...extra,
   });
 
-  if (!shoe.size) return refuse(`the parcel is bigger or heavier than the largest Courier Guy locker box (L: 60 × 41 × 41 cm, 15 kg)`, { noLockerKind: "too_big" });
   const maxParcels = pos(lk.maxParcels, 10);
   if (count > maxParcels) return refuse(`the order needs ${count} locker parcels, more than the ${maxParcels} booked automatically`);
 
-  // The door-to-door price of the parcel the OLD rule would have declared — asked beside the map lookup (rates book nothing).
+  // The door-to-door price of the same small parcel — asked beside the map lookup (rates book nothing).
   const doorAsk = lk.doorQuote !== false && estimate?.parcels?.length
     ? quoteParcel(client, { collectionAddress: cfg.collectionAddress, deliveryAddress: address, parcels: estimate.parcels, dropBox: null })
         .then((q) => chooseRate({ door: q.door.rates, locker: [] }, estimate, cfg), () => null)
