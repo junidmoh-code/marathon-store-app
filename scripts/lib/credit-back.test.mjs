@@ -26,7 +26,7 @@ const credit = (over = {}) => ({ __typename: "StoreCreditAccountCreditTransactio
 const debit = (over = {}) => ({ __typename: "StoreCreditAccountDebitTransaction", id: "gid://shopify/StoreCreditAccountDebitTransaction/2", createdAt: "2026-12-29T13:43:00Z", event: "ADJUSTMENT", amount: { amount: "-840.0" }, ...over });
 const shop = (nodes = [debit(), credit()], over = {}) => ({ id: `gid://shopify/Order/${KEY}`, cancelledAt: null, displayFulfillmentStatus: "UNFULFILLED", totalRefundedSet: { shopMoney: { amount: "0.0" } },
   customer: { id: CUST, storeCreditAccounts: { nodes: [{ id: ACC, balance: { amount: "0.0", currencyCode: "ZAR" }, transactions: { pageInfo: { hasNextPage: false }, nodes } }] } }, ...over });
-const row = (over = {}) => ({ id: 1114, kind: "credit", amount_cents: 84000, reference: REF, shopify_id: CREDIT, status: "voided", note: null, line_key: `line_choice:${KEY}:0`, released_at: null, at: T("2026-12-25T10:00:00Z"), done_at: T("2026-12-25T10:00:00Z"), order_gid: `gid://shopify/Order/${KEY}`, ...over });
+const row = (over = {}) => ({ id: 1114, kind: "credit", amount_cents: 84000, reference: REF, shopify_id: CREDIT, status: "voided", note: "S176, Junid 29 Dec 18:00: R840 credit taken back, line reopened, size 8 ships. Do not reissue, do not tell the customer.", line_key: `line_choice:${KEY}:0`, released_at: null, at: T("2026-12-25T10:00:00Z"), done_at: T("2026-12-25T10:00:00Z"), order_gid: `gid://shopify/Order/${KEY}`, ...over });
 const recs = (over = {}) => ({ readable: true, orderNumber: "3658", money: [row()], cases: [], batches: [], pin: null, settledInStore: false, ...over });
 const till = (ids = [], busy = []) => ({ ids: new Set(ids), busy: new Set(busy) });
 const judge = (o = {}) => judgeCreditBack({ order: o.order || orderOf(), orderKey: KEY, i: 0, line: o.line || line(), shopify: "shopify" in o ? o.shopify : shop(), records: o.records || recs(), till: o.till || till(), now: NOW });
@@ -68,6 +68,11 @@ describe("the judgement", () => {
     ["another amount in our records", { records: recs({ money: [row({ amount_cents: 50000 })] }) }, /R500 in our money records but R840/],
     ["another order's credit", { records: recs({ money: [row({ order_gid: "gid://shopify/Order/5" })] }) }, /belongs to another order/],
     ["never loaded on Shopify but marked voided", { shopify: shop([]) }, /does not show it was ever loaded/],
+    ["#3599: refunded in cash, said only in the note", { records: recs({ money: [row({ note: "VOIDED 18 Dec by Junid (S120): customer refunded in cash in store; Shopify credit debited to R0. Do not show as spendable, do not tell the customer." })] }) }, /by its note: "VOIDED 18 Dec.*cash/],
+    ["voided for a refund batch", { records: recs({ money: [row({ note: "VOIDED 29 Dec by Junid's instruction (S170): money goes back to the customer in refund batch 3; Shopify credit debited." })] }) }, /by its note/],
+    ["the parcel was also sent", { records: recs({ money: [row({ status: "reversed", note: "taken back 4 Dec 2026: credit given and the parcel was also sent" })] }) }, /by its note/],
+    ["a duplicate of a till credit", { records: recs({ money: [row({ status: "reversed", note: "duplicate of Junid's R549 till credit" })] }) }, /by its note/],
+    ["no reason on record", { records: recs({ money: [row({ note: null })] }) }, /do not say why/],
     ["a payment still being made", { records: recs({ money: [row({ status: "executing" })] }) }, /do not say it was taken back/],
     ["on a refund list", { records: recs({ batches: [{ day: "2026-12-18", state: "open" }] }) }, /refund list/],
     ["marked on the Refunds tab", { records: recs({ pin: "In refund batch 3 to Junid 29 Dec (R1,609, PayFast)." }) }, /Refunds tab: "In refund batch 3/],

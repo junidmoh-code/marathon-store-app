@@ -8,6 +8,7 @@
 //   TAKEN BACK    our ledger says that credit was voided / reversed, AND Shopify shows the credit used up and a manual
 //                 debit of exactly that amount after it. Both are needed: credit SPENT AT A TILL is a manual debit on
 //                 Shopify too (marathon-pos-app shopifyStoreCredit.js), so an empty balance on its own proves nothing.
+//                 And the credit's note must not say the customer got the money or the goods another way (#3599).
 //   NEVER LOADED  our ledger says the credit failed, and Shopify shows no credit of that amount since.
 //
 // and no refund, refund list, cash settlement or refund case stands beside it (order-money.mjs: credits removed on 28 and
@@ -17,6 +18,12 @@ import { LINE_STATUS } from "../../src/utils/onlineOrders.js";
 import { readMoneyRecords, refundOnRecord, LIVE_MONEY } from "./order-money.mjs";
 
 export const TAKEN_BACK = new Set(["voided", "reversed"]);
+/**
+ * Why a credit was taken back stands only in its note. Most were taken back BECAUSE the customer got the money, or the
+ * goods, another way: "customer refunded in cash in store" (#3599), "money goes back in refund batch 2", "the parcel was
+ * also sent", "duplicate of the till credit". Any such word is a no; a person who knows better corrects the note first.
+ */
+export const NOTE_SAYS_NO = /refund|cash|\beft\b|payfast|\bbank|\bmoney\b|\bpaid\b|payment|in store|\btill\b|\bsent\b|delivered|collected|replacement|duplicate|instead/i;
 const TILL_DEBITS = "pos/shopifyCreditDebits";
 const DAY = 86400e3;
 const rands = (c) => `R${(Number(c) / 100).toFixed(2).replace(/\.00$/, "")}`;
@@ -79,6 +86,9 @@ export function judgeCreditBack({ order, orderKey, i, line, shopify, records, ti
 
   const base = { ref, amountCents: amount, ledgerId: Number(row.id), ledgerStatus: String(row.status), checkedAt: now };
   if (TAKEN_BACK.has(String(row.status))) {
+    const note = String(row.note || "").replace(/\s+/g, " ").trim();
+    if (!note) return no(`our records do not say why store credit ${ref} was taken back`);
+    if (NOTE_SAYS_NO.test(note)) return no(`store credit ${ref} was taken back for another reason, by its note: "${note.slice(0, 160)}"`);
     if (!loaded) return no(`store credit ${ref} is marked taken back, but Shopify does not show it was ever loaded`);
     if (loaded.cents !== amount) return no(`store credit ${ref} is ${rands(loaded.cents)} on Shopify, not ${rands(amount)}`);
     const after = txs.filter((t) => t.account === loaded.account && t.id !== loaded.id && !(t.at < loaded.at));
