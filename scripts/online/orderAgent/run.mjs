@@ -98,10 +98,14 @@ export function waitingFirst(orders) {
   const first = new Set(waiting.map(([id]) => id));
   return [...waiting, ...all.filter(([id]) => !first.has(id))];
 }
+/** How often the agent itself already asked for this line in this route generation. PURE. */
+export const waitTriesFor = (order, i, line) => Object.values(order?.agentRepicks || {}).filter((r) => r && r.by === "order-agent" && Number(r.lineIndex) === i && num(r.expectRouteGen) === num(line?.routeGen)).length;
 /** Money back, or wanted back, for a waiting line: plain words | null | undefined when it could not be read. */
 async function moneyBackFor(moneyRecords, order, i, line, refunds) {
   if (!moneyRecords || !refunds || refunds.missing) return undefined;
   if (refunds.cancelledAt) return "the order is cancelled on Shopify";
+  if (["REFUNDED", "VOIDED"].includes(String(refunds.financial))) return "the order is refunded on Shopify";
+  if (refunds.unnamed) return "Shopify shows a refund that names no item";
   if (refunds.byLine?.[String(line?.shopifyLineItemId || "").split("/").pop()]) return "Shopify shows a refund for this item";
   const records = await moneyRecords(order.orderNumber || String(order.shopifyName || "").replace(/\D/g, ""));
   return records?.readable ? refundOnRecord(records, i, { wish: true }) : undefined;
@@ -170,6 +174,8 @@ export async function shopifyRefunds(graphql, gid) {
   const o = data?.order;
   if (!o) return { missing: true, byLine: {} };
   const byLine = {};
+  // Money sent back by amount only, no item named: nobody can tell from it which line it was for.
+  const unnamed = (o.refunds || []).some((r) => num(r.totalRefundedSet?.shopMoney?.amount) > 0 && !r.refundLineItems?.nodes?.length);
   for (const r of o.refunds || []) {
     const at = Date.parse(r.createdAt) || 0;
     for (const n of r.refundLineItems?.nodes || []) {
@@ -179,7 +185,7 @@ export async function shopifyRefunds(graphql, gid) {
       byLine[k] = { at: Math.max(prev.at, at), cents: prev.cents + Math.round(num(n.subtotalSet?.shopMoney?.amount) * 100), qty: prev.qty + num(n.quantity) };
     }
   }
-  return { cancelledAt: o.cancelledAt || null, financial: o.displayFinancialStatus || null, byLine };
+  return { cancelledAt: o.cancelledAt || null, financial: o.displayFinancialStatus || null, byLine, ...(unnamed ? { unnamed: true } : {}) };
 }
 
 /** The note for the card: what the agent did this run, short. */
@@ -210,11 +216,11 @@ export async function runOrderAgent(deps) {
 
   // The new "ask again when stock is back" (S179) can be switched off alone; everything else then runs as before.
   const waitRepickOff = (await get(db, "config/onlineOrders/waitStockRepickOff")) === true;
-  // Units this run already asked for: a second order is never sent to the same pair.
+  // Units this run keeps for a waiting line (asked for, or kept until its next try): no other order is sent to them.
   const claimed = {};
   const claimKey = (l, loc) => `${l?.pid}|${l?.sizeKey}|${loc}`;
 
-  for (const [id, order] of waitingFirst(orders)) {
+  for (const [id, order] of waitRepickOff ? Object.entries(orders) : waitingFirst(orders)) {
     result.checked++;
     const label = labelOf(order, id);
     const facts = { lines: {} };
@@ -231,9 +237,10 @@ export async function runOrderAgent(deps) {
         facts.lines[i] = read[n];
         if (covered[i]) facts.lines[i].shopifyRefund = covered[i];
         facts.lines[i].lastRepick = lastRepickFor(order, i);
-        for (const loc of ROUTED) if (claimed[claimKey(l, loc)]) facts.lines[i].free[loc] = Math.max(0, num(facts.lines[i].free[loc]) - claimed[claimKey(l, loc)]);
+        facts.lines[i].claimed = Object.fromEntries(ROUTED.filter((loc) => claimed[claimKey(l, loc)]).map((loc) => [loc, claimed[claimKey(l, loc)]]));
         if (choseToWait(jamieRecord(order, i, l))) {
           facts.lines[i].waitRepickOff = waitRepickOff;
+          facts.lines[i].waitTries = waitTriesFor(order, i, l);
           facts.lines[i].moneyBack = await moneyBackFor(moneyRecords, order, i, l, refunds);
         }
       }
@@ -241,6 +248,8 @@ export async function runOrderAgent(deps) {
       result[verdict.group] = (result[verdict.group] || 0) + 1;
       if (refunds?.cancelledAt) verdict.lines.push({ i: -1, why: "Cancelled on Shopify — the poller closes it" });
 
+      const keep = (i, loc) => { const l = linesOf(order).find(([k]) => k === i)?.[1]; if (!waitRepickOff && l && loc) claimed[claimKey(l, loc)] = num(claimed[claimKey(l, loc)]) + Math.max(1, num(l.qty) || 1); };
+      for (const j of verdict.lines) if (j.reserve) keep(j.i, j.reserve);
       const marks = (await get(db, `${AGENT_ROOT}/marks/${id}`)) || {};
       const done = [];
       for (const a of bundle(verdict.actions, order)) {
@@ -250,7 +259,7 @@ export async function runOrderAgent(deps) {
         const line = linesOf(order).find(([k]) => k === a.i)?.[1];
         const rg = num(line?.routeGen);
         const res = await act({ db, chase, push, commit, now, day, id, order, label, line, a, rg, marks, log });
-        if (a.type === "repick" && a.to && res && (!res.skipped || res.open)) claimed[claimKey(line, a.to)] = num(claimed[claimKey(line, a.to)]) + Math.max(1, num(line?.qty) || 1);
+        if (a.type === "repick" && a.evidence?.waiting && res && (!res.skipped || res.open)) keep(a.i, a.to);
         if (!res || res.skipped) continue;
         if (a.type === "nudge") budget.nudge--;
         if (a.type === "escalate") budget.escalate--;

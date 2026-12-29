@@ -2,8 +2,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { fakeDb } from "../../shopify/onlineOrders/fakeDb.testutil.mjs";
 import { runOrderAgent, waitingFirst } from "./run.mjs";
-import { waitRepickAllowed, WAIT_AGAIN_MS } from "./judge.mjs";
-import { repickBlocker } from "../../shopify/onlineOrders/agentRepick.mjs";
+import { waitRepickAllowed, WAIT_AGAIN_MS, WAIT_TRIES } from "./judge.mjs";
+import { applyWaitingReroutes } from "../../shopify/onlineOrders/waitingReroute.mjs";
+import { repickBlocker, applyAgentRepicks } from "../../shopify/onlineOrders/agentRepick.mjs";
 
 let fetchGuard;
 beforeEach(() => { fetchGuard = vi.spyOn(globalThis, "fetch").mockImplementation(() => { throw new Error("NETWORK IS FORBIDDEN IN TESTS"); }); });
@@ -65,6 +66,8 @@ describe("stock is back for a waiting line", () => {
     ["held", { courierHold: { at: 1 } }, {}, /on hold/],
     ["cancelled on Shopify", {}, { graphql: shopify({ cancelledAt: "2026-12-28T00:00:00Z" }) }, /cancelled on Shopify/],
     ["refunded on Shopify", {}, { graphql: shopify({ refunds: [{ createdAt: "2026-12-29T09:29:00Z", totalRefundedSet: { shopMoney: { amount: "5" } }, refundLineItems: { nodes: [{ quantity: 1, restockType: "NO_RESTOCK", lineItem: { id: "gid://shopify/LineItem/3806" }, subtotalSet: { shopMoney: { amount: "5" } } }] } }] }) }, /refund for this item/],
+    ["refunded by amount, no item named", {}, { graphql: shopify({ displayFinancialStatus: "PARTIALLY_REFUNDED", refunds: [{ createdAt: "2026-12-29T09:00:00Z", totalRefundedSet: { shopMoney: { amount: "300" } }, refundLineItems: { nodes: [] } }] }) }, /names no item/],
+    ["fully refunded", {}, { graphql: shopify({ displayFinancialStatus: "REFUNDED" }) }, /refunded on Shopify/],
     ["a refund wish", {}, { moneyRecords: async () => ({ ...clear, cases: [{ id: "R-3806-L0", line_index: 0, state: "DUE", choice: "refund" }] }) }, /refund case/],
     ["on a refund list", {}, { moneyRecords: async () => ({ ...clear, pin: "Requested from PayFast 29 Dec" }) }, /Refunds tab/],
     ["store credit given", {}, { moneyRecords: async () => ({ ...clear, money: [{ id: 1, kind: "credit", status: "done", amount_cents: 78000, reference: "MC-1" }] }) }, /store credit of R780/],
@@ -76,6 +79,27 @@ describe("stock is back for a waiting line", () => {
     const r = await run(f, deps);
     expect(asks(f, 3806)).toEqual([]);
     expect(r.outcomes[0].lines.map((l) => l.why).join()).toMatch(why);
+  });
+  it("an ordinary failed line never gets an alternatives message over a unit kept for a waiting customer", async () => {
+    const plain = order(200, { status: "needs_attention", jimmyStatus: null, agentRepicks: null });
+    plain.lines[0].source = { status: "not_found", locationId: "hub2", at: 1 };
+    const f = fakeDb(world({ 100: order(100), 200: plain }));
+    const chased = [];
+    await run(f, { chase: { insert: (r) => { chased.push(r.id); return true; }, exists: () => false } });
+    expect([asks(f, 100).length, asks(f, 200).length, chased]).toEqual([1, 0, []]);
+    const g = fakeDb(world({ 100: order(100), 200: plain }, 2));
+    await run(g);
+    expect([asks(g, 100).length, asks(g, 200).length]).toEqual([1, 1]);
+  });
+  it("the longest waiting one is not due yet: the unit is kept for it, not given to a younger order", async () => {
+    const old = order(100, { createdAt: 1, agentRepicks: { x: answered({ by: "order-agent", answeredAt: NOW - 3600e3 }) } });
+    const f = fakeDb(world({ 100: old, 200: order(200) }));
+    await run(f);
+    expect([asks(f, 100).length, asks(f, 200).length]).toEqual([1, 0]); // 100: only its old request
+    // The shelf moved since that answer: asked at once.
+    const g = fakeDb(world({ 100: old }, 1, { stock: { hub1: { SHOE: { 8: { qty: 1, updatedAt: new Date(NOW - 60e3).toISOString() } } } } }));
+    await run(g);
+    expect(asks(g, 100)).toHaveLength(2);
   });
   it("switched off: as before, the old answer stands", async () => {
     const f = fakeDb(world({ 3806: order(3806) }, 1, { config: { onlineOrders: { waitStockRepickOff: true } } }));
@@ -111,6 +135,13 @@ describe("when an old answer stops standing", () => {
     expect(ask(answered({ by: "order-agent", answeredAt: NOW - WAIT_AGAIN_MS }))).toBe(true);
     expect(waitRepickAllowed({ routeGen: 0, repickCount: 99 }, { free: { hub1: 1 }, lastRepick: answered() }, { now: NOW }).ok).toBe(false);
   });
+  it("a shelf that never moves is asked at most a few times", () => {
+    const old = answered({ by: "order-agent", answeredAt: NOW - WAIT_AGAIN_MS });
+    expect(ask(old, { waitTries: WAIT_TRIES - 1 })).toBe(true);
+    expect(ask(old, { waitTries: WAIT_TRIES })).toBe(false);
+    expect(ask(old, { waitTries: WAIT_TRIES, stockAt: { hub1: { updatedAtMs: NOW - 1 } } })).toBe(true);
+    for (const why of ["failed: timeout", "the website-order feeds are switched off, so no pick can be raised"]) expect(ask(answered({ state: "refused", why }))).toBe(true);
+  });
   it("a refusal about that moment passes; a lasting one stands", () => {
     expect(ask(answered({ state: "refused", why: "Jamie is waiting on the customer about this line" }))).toBe(true);
     expect(ask(answered({ state: "refused", why: "a line of several units needs a person" }))).toBe(false);
@@ -125,5 +156,48 @@ describe("when an old answer stops standing", () => {
     const req = { by: "order-agent", lineIndex: 0, expectPid: "SHOE", expectSizeKey: "8", expectStatus: "unavailable", expectRouteGen: 0 };
     expect(repickBlocker({ line: o.lines[0], req, enabled: true, order: o, i: 0 })).toBeNull();
     expect(repickBlocker({ line: o.lines[0], req, enabled: true, order: { ...o, courierHold: { at: 1 } }, i: 0 })).toBe("the order is on hold");
+  });
+});
+
+describe("where the request is applied", () => {
+  const ctxOf = (f, over = {}) => ({ db: f.db, now: NOW, enabled: true, summary: {}, log: () => {}, get: async (p) => f.read(p), moneyRecords: async () => clear, ...over });
+  const helpers = { availabilityFor: async (_c, _i, [r]) => ({ [`${r.pid}|${r.sizeKey}`]: { hub1: 1 } }), cancelLine: async () => [], resolveVariant: async () => ({ pid: "SHOE", sizeKey: "8", isFootwear: true }) };
+  const asked = (over = {}) => ({ r1: { lineIndex: 0, by: "order-agent", state: "pending", at: NOW - 60e3, expectPid: "SHOE", expectSizeKey: "8", expectStatus: "unavailable", expectRouteGen: 0, exclude: [], evidence: { waiting: true }, ...over } });
+  const apply = async (over = {}, ctx = {}) => {
+    const o = order(3806, { agentRepicks: asked(), ...over });
+    const f = fakeDb(world({ 3806: o }));
+    await applyAgentRepicks(ctxOf(f, ctx), "3806", o, helpers);
+    return { r: f.read("online_orders/3806/agentRepicks/r1"), line: f.read("online_orders/3806/lines/0") };
+  };
+  it("goes to picking at the place that has it, one new route generation", async () => {
+    const { r, line } = await apply();
+    expect(r).toMatchObject({ state: "ordered", routedTo: "hub1" });
+    expect(line).toMatchObject({ routeGen: 1, source: { status: "pick", locationId: "hub1" } });
+  });
+  it.each([
+    ["a refund wish since", {}, { moneyRecords: async () => ({ ...clear, cases: [{ id: "R", line_index: null, state: "DUE", choice: "refund" }] }) }, /refund case/],
+    ["records unreadable", {}, { moneyRecords: async () => ({ readable: false }) }, /could not be read/],
+    ["asked long ago", { agentRepicks: asked({ at: NOW - 31 * 60e3 }) }, {}, /too long ago/],
+    ["held since", { courierHold: { at: 1 } }, {}, /on hold/],
+  ])("%s: refused, the line stays", async (_n, over, ctx, why) => {
+    const { r, line } = await apply(over, ctx);
+    expect(r).toMatchObject({ state: "refused", why: expect.stringMatching(why) });
+    expect(line.source.status).toBe("unavailable");
+  });
+  it("a failed line whose customer stopped waiting: refused", async () => {
+    const { r } = await apply({ lines: [{ ...order(1).lines[0], source: { status: "not_found", locationId: "hub2" } }], agentRepicks: asked({ expectStatus: "not_found" }), jimmyStatus: { 0: { pid: "SHOE", state: "refund_pending" } } });
+    expect(r).toMatchObject({ state: "refused", why: expect.stringMatching(/no longer waits/) });
+  });
+  it("the poller's own re-route of a waiting line stops for a hold and for money back too", async () => {
+    const go = async (over = {}, ctx = {}) => {
+      const o = order(3806, { lines: [{ ...order(1).lines[0], source: { status: "unavailable", by: "jamie", was: "no_stock" } }], ...over });
+      const f = fakeDb(world({ 3806: o }));
+      const moved = await applyWaitingReroutes(ctxOf(f, ctx), "3806", o, helpers);
+      return [moved, f.read("online_orders/3806/lines/0/source/status")];
+    };
+    expect(await go()).toEqual([true, "reroute"]);
+    expect(await go({ courierHold: { at: 1 } })).toEqual([false, "unavailable"]);
+    expect(await go({}, { moneyRecords: async () => ({ ...clear, pin: "Requested from PayFast" }) })).toEqual([false, "unavailable"]);
+    expect(await go({ courierHold: { at: 1 }, jimmyStatus: null })).toEqual([true, "reroute"]); // nobody waits: as before
   });
 });

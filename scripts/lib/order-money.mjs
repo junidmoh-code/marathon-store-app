@@ -53,6 +53,12 @@ export async function readMoneyRecords(orderNumber, { file = JAMIE_DB } = {}) {
   }
 }
 
+/** Just before a waiting line goes to picking: money back or wanted back on Jamie's records (unreadable counts)? → words | null. */
+export async function waitMoneyStop(moneyRecords, order, i) {
+  if (!moneyRecords) return null; // a caller without the reader (tests, other shops): the agent checked when it asked
+  return refundOnRecord(await moneyRecords(order.orderNumber || String(order.shopifyName || "").replace(/\D/g, "")), i, { wish: true });
+}
+
 /** Is this credit plainly for something other than line i (the delivery fee, or another line)? Unlabelled ones are not. PURE. */
 export function creditIsElsewhere(row, i) {
   const key = String(row?.line_key || "");
