@@ -250,7 +250,7 @@ card does not edit it; set it in the database.
 | What | Rule |
 |---|---|
 | How many | **One order is ONE parcel on ONE waybill** (Junid, 20 Nov 2026 evening). The first version booked one shipment per pair of shoes: #2256 (2 pairs) cost R260.62 on two waybills and #2309 (5 pairs) R651.55 on five; one parcel to the same locker is R192.72. Only a person splits an order: `shipping/lockerParcels` on the order (`rebook-locker.mjs --parcels`), N one-shoe shipments to the SAME locker. Above `locker/maxParcels` (10) a person books it. |
-| The parcel | At most one pair of shoes in the order: declared as ONE SHOE, 34 x 23 x 13 cm, 1.5 kg (`/config/shipping/locker/parcel`), never estimated from the order's lines. Two or more pairs: declared as the one parcel the parcel rule packs the order in, so Courier Guy quotes a locker size it fits (measured 20 Nov: 2 to 6 pairs is D2LL - ECO, R192.72 flat). A parcel no locker takes goes door-to-door (24 Nov 2026, below); only one that fits no standard box either is not booked and a person decides. Courier Guy measures at collection and re-rates; see "The adjustment" under the reconciliation loop. |
+| The parcel | **Always one small parcel, 34 x 23 x 13 cm, 1.5 kg** (`/config/shipping/locker/parcel`), whatever is in the order (Junid, 29 Dec 2026: "The small parcel" below). Booked as an M box. |
 | The locker | The address is placed on the map (OpenStreetMap: the street; when the map does not know the street, which is most of ours, the postal code's own point; failing that the suburb/town), then `GET /pickup-points` nearest first: online, listed, with a compartment a shoe fits. The nearest one Courier Guy prices wins (`locker/tryLockers`, 3). |
 | How near | Within `locker/maxKm` (**30 km**) of the address; within `locker/maxTownKm` (**20 km**) when only the postal code or the town could be placed on the map (`deliveryLocker.placedBy` says which: "nearest" is then nearest to that point, not to the customer's door). Further: **door-to-door instead** (24 Nov 2026, below). An address that cannot be placed at all: **not booked**. |
 | The service | The cheapest service Courier Guy quotes for that locker (`D2LM - ECO` for a shoe), `excludeServiceCodes` left out. |
@@ -264,13 +264,13 @@ locker within 30 km'), book DOOR-TO-DOOR delivery to their address
 automatically instead of failing. Never leave an order unbooked because
 there's no locker." This reverses the 20 Nov rule ("no locker, no booking").
 `planShipment` books the door-to-door plan (exactly what `deliveryMode: "door"`
-books: the estimated parcel, the customer's address, the cheapest door
+books: the small parcel, the customer's address, the cheapest door
 service) when the locker plan fails for one of these, and only these:
 
 | `doorFallback.kind` | The locker plan's reason |
 |---|---|
 | `none_near` | "no Courier Guy locker within N km of <town> …" (30 km; 20 km when only the postal code or town was placed) |
-| `too_big` | "the parcel is bigger or heavier than the largest Courier Guy locker box" (the door plan then needs a standard box to fit) |
+| `too_big` | Only on orders refused before 29 Dec 2026 ("the parcel is bigger or heavier than the largest Courier Guy locker box"). No booking is refused for size or weight any more. |
 | `none_priced` | "Courier Guy quoted no door-to-locker service to the lockers near <town>" (an answer, not a failed lookup) |
 
 The same ceiling (`maxChargeRand`), cost alert (> R250 email), claim and live
@@ -285,7 +285,7 @@ false` = the 20 Nov refusal again.
 
 On the order: `shipping/deliveryMode: "door"`, `shipping/doorFallback:
 { reason, kind, at }`, **no** `deliveryLocker`, no `waybills[]`, `priced.mode:
-"door"`, `parcel.ruleVersion` set (a real estimate). Junid's line ("#2411:
+"door"`, the same small parcel (no `parcel.ruleVersion`). Junid's line ("#2411:
 booked door-to-door: no Courier Guy locker within 30 km of Jansenville … ECO
 R185.00, waybill X.") is queued at `shipping_recon/junidLines/<key>-door` (its
 own slot: an order refused under the old rule already used `<key>`; a
@@ -326,8 +326,8 @@ The Courier Guy locker at …" and must read `mode` first.
 | `deliveryLocker` | `{ id, provider, name, address, hours, description, km, placedBy: "street" \| "postcode" \| "town", smsTo, hasCollectionCode: false, collectionCodeNote }`: what Jamie tells the customer. |
 | `waybill`, `waybills[]`, `shipments[]` | The first waybill (what every older reader uses), every waybill, and each shipment `{ shipmentId, waybill, trackingReference, service, cost, quoted }`. |
 | `cost`, `priced.quoted` | Every shipment added up. `priced.mode` is `door_to_locker` for a locker booking (`door` after a no-locker door-to-door fallback). |
-| `doorQuote` | `{ code, rate }`: what door-to-door would have cost for the parcel the old rule declared (one more `/rates` call; `locker/doorQuote: false` switches it off). |
-| `parcel` | A locker booking: `{ declaredAs: "one_shoe", parcels: [...], estimated: [...] }`, no `ruleVersion` (a fixed declaration never teaches the parcel table). A door-to-door fallback: the parcel rule's estimate, with `ruleVersion`. |
+| `doorQuote` | `{ code, rate }`: what door-to-door would have cost for the same small parcel (one more `/rates` call; `locker/doorQuote: false` switches it off). |
+| `parcel` | `{ declaredAs: "one_shoe", parcels: [the small parcel], estimated: [what the goods were worked out to be] }`, door or locker, no `ruleVersion` (a fixed declaration never teaches the parcel table). |
 | `partial` | Only while a split is half booked (a later parcel failed): the parcels already booked. The retry books only the rest, to the same locker. |
 
 **There is no collection code at booking.** Courier Guy SMSes the PIN to the
@@ -404,7 +404,27 @@ HTTP 500 "cannot find a latitude/longitude for the address", which bookShipment 
   later parcels go straight to the locker's address. Shopify's point is checked against the order's
   province (OpenStreetMap reverse) before it is used.
 
-## The parcel rule (Junid, 23 Oct 2026 — ONE parcel, never split)
+## The small parcel (Junid, 29 Dec 2026, STANDING RULE — what every booking declares)
+
+"Every Courier Guy booking declares a SMALL parcel (the one-shoebox size and
+weight), whatever the item count. Courier Guy measures at collection and bills
+on what they collect. A booking must NEVER fail or wait because 'no standard
+box fits' or because of estimated size or weight. Still one parcel per order."
+
+This **replaces** the 21 Nov 2026 rule (declare the real box the goods fit).
+Do not bring that rule back. Code: `src/shipping/smallParcel.js`, 34 × 23 × 13
+cm, 1.5 kg from `/config/shipping/locker/parcel`. Used by `bookShipment.mjs`
+(door, locker, exchange replacements, second parcels, retries, rebooks),
+`bookReturn.mjs` (returns) and `exchangeQuote.mjs`. The service choice, door or
+locker, and the ceiling (`maxChargeRand`) are unchanged; they work on the small
+parcel's quote, so what Courier Guy bills after measuring a big order can be
+more than the quote (and more than the ceiling). `shipping/adjustment` and the
+Monday line show the difference.
+
+The parcel rule and the box list below are now only the **estimate**: what the
+packing screen shows and what is kept beside the booking as `parcel.estimated`.
+
+## The parcel rule (Junid, 23 Oct 2026 — ONE parcel, never split) — the estimate only
 
 An order ALWAYS ships as ONE parcel. The sneaker box is the unit of size —
 34 × 23 × 13 cm outer (range 33–35 / 22–24 / 12–14, midpoint until measured;
@@ -428,8 +448,8 @@ gone. `estimateSig` carries `ESTIMATE_RULE_VERSION`, so every open order's
 estimate is rewritten on the poller's first tick after the rule changes.
 
 The poller writes the estimate to `online_orders/{id}/shipping/estimate`; the
-POS order card shows "Ships as 1 parcel — <dims>, <kg>" before Pack, and
-bookShipment sends that one parcel.
+POS order card shows "Ships as 1 parcel — <dims>, <kg>" before Pack.
+bookShipment does not send it: it declares the small parcel.
 
 ## No padding (Junid, 6 Nov 2026) — docs/courier-rate-audit.md
 

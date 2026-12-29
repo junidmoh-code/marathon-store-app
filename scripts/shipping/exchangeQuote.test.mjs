@@ -174,15 +174,15 @@ describe("architect review of #997", () => {
     expect(out.blockers).toContain("outbound leg: collection_contact");
   });
 
-  it("door refusals: no SA mobile (an email alone is not enough for a driver), and a parcel no box fits", async () => {
+  it("door refusals: no SA mobile (an email alone is not enough for a driver); the size never refuses a quote (Junid, 29 Dec 2026)", async () => {
     const noPhone = ORIGINAL({ customer: { name: "P" }, shipping: { address: { ...ORIGINAL().shipping.address, phone: "" } } });
     const a = await quoteExchange({ orderKey: ORDER_KEY, returning: ONE, replacement: [], mode: "door" }, { ...deps(db({ original: noPhone }), fakeClient()), email: "p@example.com" });
     expect(a).toMatchObject({ ok: false });
     expect(a.reason).toMatch(/mobile number is missing/);
     const tiny = { boxes: [{ id: "box-tiny", code: "TINY", label: "Tiny", lengthCm: 10, widthCm: 10, heightCm: 2, tareKg: 0.1, measured: true }] };
     const b = await quoteExchange({ orderKey: ORDER_KEY, returning: ONE, replacement: [{ pid: "p2", size: "XL", qty: 10 }], mode: "door" }, deps(db({ cfg: tiny }), fakeClient()));
-    expect(b).toMatchObject({ ok: false });
-    expect(b.reason).toMatch(/no standard box fits/);
+    expect(b).toMatchObject({ ok: true, blockers: [] });
+    expect(b.outboundLeg.rand).toBeGreaterThan(0);
   });
 
   it("the CLI's client can only price: no createShipment", () => {

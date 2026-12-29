@@ -62,8 +62,8 @@ describe("bookShipment — dry run (live off)", () => {
       collection_contact: CONTACT,
       delivery_address: { type: "residential", company: "", street_address: "5 Esplanade Road", local_area: "Century City", city: "Cape Town", zone: "WC", country: "ZA", code: "7441" },
       delivery_contact: { name: "A Customer", mobile_number: "0820000000", email: "a@example.com" },
-      // The parcel rule: one pair = one shoebox, 34×23×13, 1.3 kg (size 9).
-      parcels: [{ parcel_description: "Retail", submitted_length_cm: 34, submitted_width_cm: 23, submitted_height_cm: 13, submitted_weight_kg: 1.2 }],
+      // The small parcel, always (Junid, 29 Dec 2026).
+      parcels: [{ parcel_description: "Retail", submitted_length_cm: 34, submitted_width_cm: 23, submitted_height_cm: 13, submitted_weight_kg: 1.5 }],
       // Door-to-door: the cheapest door service quoted (Cape Town → ECO).
       service_level_code: "ECO",
       customer_reference: "#1801",
@@ -74,12 +74,13 @@ describe("bookShipment — dry run (live off)", () => {
     expect(logs.join("\n")).toContain(JSON.stringify(res.dryRun));
   });
 
-  it("ten pairs = ONE shipment of ONE parcel (the shoeboxes stacked), door-to-door on the cheapest door service", async () => {
+  it("ten pairs = ONE shipment of ONE small parcel (Junid, 29 Dec 2026), door-to-door on the cheapest door service", async () => {
     const client = fakeClient();
     const res = await bookShipment(DOOR_ORDER(), deps(db(false), client));
     expect(res.dryRun.parcels).toHaveLength(1);
-    expect(res.dryRun.parcels[0]).toMatchObject({ submitted_length_cm: 34, submitted_width_cm: 46, submitted_height_cm: 65 });
-    expect(res.dryRun.parcels[0].submitted_weight_kg).toBeGreaterThanOrEqual(12); // ten pairs, size-banded
+    expect(res.dryRun.parcels[0]).toMatchObject({ submitted_length_cm: 34, submitted_width_cm: 23, submitted_height_cm: 13, submitted_weight_kg: 1.5 });
+    // what the goods really are is kept beside it, for the comparison only
+    expect(res.parcel.estimated[0]).toMatchObject({ kind: "shoebox", pairs: 10, lengthCm: 34, widthCm: 46, heightCm: 65 });
     expect(res.dryRun.service_level_code).toBe("ECO");
     expect(res.dryRun).not.toHaveProperty("collection_pickup_point_id");
     expect(res.quote).toMatchObject({ mode: "door", code: "ECO" });
@@ -194,8 +195,8 @@ describe("bookShipment — live", () => {
     });
     expect(res.quotes.map((q) => q.rate)).toEqual([...res.quotes.map((q) => q.rate)].sort((a, b) => a - b));
     expect(d.root.online_orders["1001"].shipping.quotes).toEqual(res.quotes);
-    // The rule the parcel was declared under (the reconciliation loop learns only from the current one).
-    expect(d.root.online_orders["1001"].shipping.parcel.ruleVersion).toBe(4);
+    // A fixed declaration: no rule version, so the reconciliation loop never learns a size from it.
+    expect(d.root.online_orders["1001"].shipping.parcel.ruleVersion).toBeUndefined();
     expect(d.root.online_orders["1001"].shipping).toMatchObject({ provider: "courier_guy", waybill: "LD-TEST01", courierBooking: { state: "booked" } });
   });
 
@@ -230,13 +231,38 @@ describe("bookShipment — live", () => {
     expect(client.shipmentCalls()).toHaveLength(1);
   });
 
-  it("refuses live without a collection contact, and when no box fits", async () => {
+  it("refuses live without a collection contact", async () => {
     const d = fakeDb({ config: { shipping: { deliveryMode: "door", live: true } }, online_orders: { 1001: { shopifyGid: "gid://shopify/Order/1001" } } });
     const client = fakeClient();
     expect((await bookShipment(ORDER(), deps(d, client))).reason).toBe("collection_contact");
-    const res = await bookShipment(ORDER({ lines: [{ category: "Accessories", subcategory: "Bags", qty: 30 }] }), deps(db(true), client));
-    expect(res.reason).toMatch(/no standard box fits/);
     expect(client.shipmentCalls()).toEqual([]);
+  });
+
+  // Junid, 29 Dec 2026: "A booking must NEVER fail or wait because 'no standard box fits' or because of estimated size or weight."
+  it.each([
+    ["#3252: 17 mixed items", [{ category: "Footwear", subcategory: "Sneakers", size: "9", qty: 5 }, { category: "Accessories", subcategory: "Bags", qty: 6 }, { category: "Clothing", subcategory: "Tracksuits & Sets", qty: 6 }]],
+    ["12 tracksuits", [{ category: "Clothing", subcategory: "Tracksuits & Sets", qty: 12 }]],
+    ["60 bags, 30 kg", [{ category: "Accessories", subcategory: "Bags", qty: 60 }]],
+    ["40 pairs", [{ category: "Footwear", subcategory: "Sneakers", size: "9", qty: 40 }]],
+    ["one cap", [{ category: "Clothing", subcategory: "Caps & Hats", qty: 1 }]],
+  ])("%s: booked, one small parcel, quoted as the same small parcel", async (_name, lines) => {
+    const client = fakeClient();
+    const res = await bookShipment(ORDER({ lines }), deps(db(true), client));
+    expect(res.waybill).toBe("LD-TEST01");
+    const creates = client.shipmentCalls();
+    expect(creates).toHaveLength(1);
+    expect(creates[0][1].parcels).toEqual([{ parcel_description: "Retail", submitted_length_cm: 34, submitted_width_cm: 23, submitted_height_cm: 13, submitted_weight_kg: 1.5 }]);
+    for (const [name, body] of client.calls) if (name === "getRates") expect(body.parcels).toEqual(creates[0][1].parcels);
+  });
+
+  it("an estimate that cannot be worked out (a broken box list) never stops a booking; an order with nothing to ship still does", async () => {
+    const broken = fakeDb({ config: { shipping: { deliveryMode: "door", live: true, collectionContact: CONTACT, boxes: { a: 1 } } }, online_orders: { 1001: { shopifyGid: "gid://shopify/Order/1001" } } });
+    const client = fakeClient();
+    const res = await bookShipment(ORDER({ lines: [{ category: "Accessories", subcategory: "Bags", qty: 30 }] }), deps(broken, client));
+    expect(res.waybill).toBe("LD-TEST01");
+    expect(res.parcel.estimated).toEqual([]);
+    await expect(bookShipment(ORDER({ lines: [] }), deps(db(true), client))).rejects.toThrow(/no units to ship/);
+    expect(client.shipmentCalls()).toHaveLength(1);
   });
 
   it("an illegal order key is refused before anything", async () => {
@@ -293,8 +319,9 @@ describe("the website-order ingester's real shape (feat/online-orders orderModel
     expect(body.customer_reference).toBe("#1042"); // owner decision 2026-10-21: the Shopify number, never a code
     expect(body.delivery_address).toMatchObject({ street_address: "5 Esplanade Road, Century City", zone: "WC", country: "ZA", code: "7441" });
     expect(body.delivery_contact).toEqual({ name: "Ann Bee", mobile_number: "+27820000000", email: "ann@example.com" });
-    // "Item 7" says nothing; /products/p_x says jeans → 2 × 0.5 kg in the flat courier bag (0.05 kg), 8 cm
-    expect(body.parcels[0]).toMatchObject({ submitted_length_cm: 41, submitted_width_cm: 34, submitted_height_cm: 8, submitted_weight_kg: 1.05 });
+    expect(body.parcels[0]).toMatchObject({ submitted_length_cm: 34, submitted_width_cm: 23, submitted_height_cm: 13, submitted_weight_kg: 1.5 });
+    // "Item 7" says nothing; /products/p_x says jeans → 2 × 0.5 kg in the flat courier bag (0.05 kg), 8 cm: kept, not declared
+    expect(d.root.online_orders["5551234"].shipping.parcel.estimated[0]).toMatchObject({ kind: "flatBag", lengthCm: 41, widthCm: 34, heightCm: 8, actualKg: 1.05 });
     expect(d.root.online_orders["5551234"].shipping.provider).toBe("courier_guy");
     expect(d.root.online_orders["KQZ"]).toBeUndefined();
   });

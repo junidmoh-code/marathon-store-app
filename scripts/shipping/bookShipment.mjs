@@ -1,6 +1,7 @@
 // ── bookShipment(order) / cancelShipment(order) — DORMANT until Junid flips live
 //
-// bookShipment: estimateParcel → TCG rates (door + locker) → the cheapest
+// bookShipment: the small parcel (src/shipping/smallParcel.js: every booking
+// declares one shoebox, Junid 29 Dec 2026) → TCG rates (door + locker) → the cheapest
 // service that matches the drop-box rule (src/shipping/chooseService.js) →
 // the POST /shipments payload: the order's shipping address, the customer's
 // phone and email, the order ref as customer_reference.
@@ -46,9 +47,9 @@
 // within 30 km'), book DOOR-TO-DOOR delivery to their address automatically
 // instead of failing. Never leave an order unbooked because there's no locker."
 // planShipment books the door-to-door plan (the one /config/shipping/deliveryMode
-// "door" books: the estimated parcel, the customer's address, the cheapest door
+// "door" books: the small parcel, the customer's address, the cheapest door
 // service) when the locker plan fails for one of doorFallbackFor's reasons, and
-// ONLY those: no locker within the limit, a parcel no locker box takes, or no
+// ONLY those: no locker within the limit, or no
 // door-to-locker service quoted to any near locker. The same ceiling
 // (maxChargeRand), cost alert, claim and live switch apply. Written on the
 // order: shipping/deliveryMode "door" and shipping/doorFallback { reason, kind,
@@ -75,6 +76,7 @@
 // that, and a later label-print step can open TCG's label PDF
 // (GET /shipments/label?id=) with window.print — never WebUSB.
 import { estimateParcel, chooseLocker } from "../../src/shipping/estimateParcel.js";
+import { smallParcel } from "../../src/shipping/smallParcel.js";
 import { mergeShippingConfig } from "../../src/shipping/shippingConfig.js";
 import { chooseRate } from "../../src/shipping/chooseService.js";
 import { orderLines, deliveryAddress, deliveryContact, orderRef, orderKey as keyOf } from "../../src/shipping/orderShipment.js";
@@ -271,7 +273,10 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
   const [rawCfg, productMap] = await Promise.all([db.ref("config/shipping").get(), products ?? productsFor(db, order)]);
   const cfg = mergeShippingConfig(rawCfg.val());
   const lines = orderLines(order, productMap);
-  const parcel = estimateParcel(lines, cfg);
+  // EVERY BOOKING DECLARES ONE SMALL PARCEL (Junid, 29 Dec 2026: src/shipping/smallParcel.js). The estimate of the goods is
+  // kept beside it on the record and decides nothing: no size, weight or box ever stops a booking. It still refuses an
+  // order with nothing to ship.
+  const parcel = smallParcel(cfg, lines);
   const { address, missing: addrMissing } = deliveryAddress(order);
   const { contact: baseContact, missing: baseContactMissing } = deliveryContact(order);
   const { ref, contact } = exchangeOverrides(order, orderRef(order), baseContact);
@@ -286,7 +291,6 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
   // Our own side only has to be complete to BOOK: a dry run still shows the
   // whole payload, with the gap named, so the card/log is useful before
   // Junid has filled the collection contact in.
-  // Door-to-locker declares one shoe whatever the goods are: size never stops that booking.
   // Door for every order (Junid, 4 Dec 2026) unless the customer asked Jamie for a locker on THIS order.
   // SAME LOCKER (Junid, 5 Dec 2026): a replacement parcel (dropOff, decided once in planShipment) goes to the locker the
   // customer used, whatever the delivery mode, so toLocker is set too. The locker is pinned like a person-named one, which
@@ -295,7 +299,6 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
   const toLocker = cfg.deliveryMode !== "door" || !!order?.shipping?.lockerAsked?.at || !!dropOff?.id;
   const liveBlockers = [
     ...(!collectionContact.mobile_number && !collectionContact.email ? ["collection_contact"] : []),
-    ...(!toLocker && !parcel.fits ? ["no standard box fits"] : []),
   ];
   if (toLocker) {
     const lockerPlan = await planLockerDelivery({ order, key: keyOf(order), cfg, client, estimate: parcel, address, contact, ref, liveBlockers, ...(geocoder ? { geocoder } : {}) });
@@ -311,8 +314,7 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
       }
       return lockerPlan;
     }
-    // The door plan's own blockers: the box list matters again (a locker booking never asked it).
-    const door = await planDoor([...liveBlockers, ...(!parcel.fits ? ["no standard box fits"] : [])], { noDropBox: true });
+    const door = await planDoor([...liveBlockers], { noDropBox: true });
     if (door.ok) return { ...door, doorFallback: fallback };
     // No locker AND no door price: refused with the door plan's own reason (what the POS reads), the locker's kept beside it.
     return {
@@ -330,7 +332,7 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
   if (!why) return door;
   // A refused door has no price: not asked for again.
   const lockerCfg = door.doorRefused ? { ...cfg, locker: { ...cfg.locker, doorQuote: false } } : cfg;
-  const nearest = await planLockerDelivery({ order, key: keyOf(order), cfg: lockerCfg, client, estimate: parcel, address, contact, ref, liveBlockers: liveBlockers.filter((b) => b !== "no standard box fits"), ...(geocoder ? { geocoder } : {}) });
+  const nearest = await planLockerDelivery({ order, key: keyOf(order), cfg: lockerCfg, client, estimate: parcel, address, contact, ref, liveBlockers, ...(geocoder ? { geocoder } : {}) });
   if (!nearest.ok || lockerGate(order, nearest.locker, cfg)) return door;
   // A usable high-risk door is never swapped for a locker that live would refuse for a reason of its own (no mobile for
   // the PIN, the locker quote over the ceiling; CodeRabbit on #1095): the door's plan stands. A refused door has none.
@@ -377,7 +379,7 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
       // The address TCG priced (the town as suburb when the typed suburb gave no rates).
       delivery_address: quoted.deliveryAddress ?? address,
       delivery_contact: contact,
-      // ONE shipment, every parcel of the parcel rule (N shoeboxes + any flat box).
+      // ONE shipment, ONE small parcel.
       parcels: tcgParcels(parcel.parcels),
       service_level_code: chosen.rate.code,
       customer_reference: ref,
@@ -764,7 +766,7 @@ export async function bookShipment(order, deps = {}) {
   // ── LIVE ──────────────────────────────────────────────────────────────────
   if (plan.liveBlockers.length) {
     log(`bookShipment ${key} REFUSED ${plan.liveBlockers.join(", ")}`);
-    // No locker AND the door-to-door booking is stopped (over the ceiling, no box fits): the same refusal as any door
+    // No locker AND the door-to-door booking is stopped (over the ceiling): the same refusal as any door
     // booking (the reason unchanged, as the POS reads it), with the locker's reason beside it and in Junid's line.
     const fb = plan.doorFallback ?? null;
     const junidLine = ceilingLine(plan.ref, plan)
@@ -874,11 +876,9 @@ export async function bookShipment(order, deps = {}) {
     waybill: first.waybill,
     trackingReference: first.trackingReference,
     service: first.service,
-    // The rule the parcel was declared under: the reconciliation loop learns
-    // only from parcels declared by the current rule (reconcile.mjs). A
-    // door-to-locker parcel is a FIXED declaration (one shoe), not an
-    // estimate: it carries no rule version, so it never teaches the table.
-    parcel: plain(plan.locker ? plan.parcel : { ...plan.parcel, ruleVersion: ESTIMATE_RULE_VERSION }),
+    // The declaration is FIXED (the small parcel), not an estimate: it carries
+    // no rule version, so it never teaches the parcel table (reconcile.mjs).
+    parcel: plain(plan.parcel),
     // Every shipment's charge added up (one shipment: its own charge).
     cost: made.length > 1 && costs.every((c) => c !== null) ? Math.round(costs.reduce((t, c) => t + c, 0) * 100) / 100 : first.cost,
     // The quote's make-up (base, surcharges, weights) — what the >R250 email explains.
@@ -896,7 +896,7 @@ export async function bookShipment(order, deps = {}) {
       // EVERY waybill (a split has several); shipping.waybill above is the first.
       waybills: made.map((m) => m.waybill).filter(Boolean),
       shipments: plain(made),
-      // What door-to-door would have cost for the parcel the old rule declared.
+      // What door-to-door would have cost for the same parcel.
       doorQuote: plain(plan.doorQuote ?? null),
     } : {}),
     // NO LOCKER → DOOR-TO-DOOR (Junid, 24 Nov 2026): delivered to the customer's own address, and why — so the packing
@@ -968,7 +968,8 @@ export async function cancelShipment(order, deps = {}) {
 }
 
 /**
- * The parcels an order will ship as — the parcel rule over its lines, with
+ * How an order's goods really pack (NOT what is declared to Courier Guy: that is
+ * always the small parcel) — the parcel rule over its lines, with
  * the live /config/shipping — in the small shape the POS order card shows
  * before Pack. No rates, no network. `sig` changes when the lines do.
  */
