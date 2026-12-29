@@ -164,9 +164,10 @@ export function waitRepickAllowed(line, facts, { exclude = [], qty = 1, now = 0 
   const answeredAt = num(last.answeredAt) || num(last.at);
   const due = !own || now - answeredAt >= WAIT_AGAIN_MS;
   const triesLeft = !own || num(facts.waitTries) < WAIT_TRIES;
-  if (last.state === "refused") return due && triesLeft && PASSING_REFUSAL.test(String(last.why || "")) ? { ok: true, again: true } : gate;
+  const refused = last.state === "refused";
+  if (refused && !PASSING_REFUSAL.test(String(last.why || ""))) return gate;
   const then = Object.fromEntries((Array.isArray(last.checked?.free) ? last.checked.free : []).filter(Boolean).map((c) => [c.loc, c]));
-  const back = Object.entries(facts.free || {}).filter(([loc, n]) => !exclude.includes(loc) && num(n) >= qty && (!then[loc] || then[loc].excluded || num(then[loc].free) < qty)).map(([loc]) => loc);
+  const back = Object.entries(facts.free || {}).filter(([loc, n]) => !exclude.includes(loc) && num(n) >= qty && (refused || !then[loc] || then[loc].excluded || num(then[loc].free) < qty)).map(([loc]) => loc);
   if (!back.length) return gate;
   if (back.some((loc) => num(facts.stockAt?.[loc]?.updatedAtMs) > answeredAt) || (due && triesLeft)) return { ok: true, again: true };
   return triesLeft ? { ...gate, later: true } : gate;

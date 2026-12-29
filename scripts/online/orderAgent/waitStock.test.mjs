@@ -140,6 +140,10 @@ describe("when an old answer stops standing", () => {
     expect(ask(old, { waitTries: WAIT_TRIES - 1 })).toBe(true);
     expect(ask(old, { waitTries: WAIT_TRIES })).toBe(false);
     expect(ask(old, { waitTries: WAIT_TRIES, stockAt: { hub1: { updatedAtMs: NOW - 1 } } })).toBe(true);
+    // Refusals count the same: a moved shelf revives the line, and until its next try the unit is kept for it.
+    const refused = answered({ by: "order-agent", state: "refused", why: "failed: timeout", answeredAt: NOW - 3600e3 });
+    expect(ask(refused, { waitTries: WAIT_TRIES, stockAt: { hub1: { updatedAtMs: NOW - 1 } } })).toBe(true);
+    expect(waitRepickAllowed({ routeGen: 0 }, { free: { hub1: 1 }, lastRepick: refused, waitTries: 1 }, { now: NOW })).toMatchObject({ ok: false, later: true });
     for (const why of ["failed: timeout", "the website-order feeds are switched off, so no pick can be raised"]) expect(ask(answered({ state: "refused", why }))).toBe(true);
   });
   it("a refusal about that moment passes; a lasting one stands", () => {
@@ -198,6 +202,8 @@ describe("where the request is applied", () => {
     expect(await go()).toEqual([true, "reroute"]);
     expect(await go({ courierHold: { at: 1 } })).toEqual([false, "unavailable"]);
     expect(await go({}, { moneyRecords: async () => ({ ...clear, pin: "Requested from PayFast" }) })).toEqual([false, "unavailable"]);
+    const wants = { jimmyStatus: { 0: { pid: "SHOE", state: "refund_pending" } } };
+    expect(await go(wants, { moneyRecords: async () => ({ ...clear, cases: [{ id: "R", line_index: 0, state: "DUE", choice: "refund" }] }) })).toEqual([false, "unavailable"]);
     expect(await go({ courierHold: { at: 1 }, jimmyStatus: null })).toEqual([true, "reroute"]); // nobody waits: as before
   });
 });

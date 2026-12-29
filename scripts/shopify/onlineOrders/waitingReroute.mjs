@@ -24,7 +24,6 @@
 import { ONLINE_ORDERS_PATH, LINE_STATUS, orderLabel } from "../../../src/utils/onlineOrders.js";
 import { linesOf } from "./orderModel.mjs";
 import { isHeld } from "./courierHold.mjs";
-import { customerChoseToWait } from "./agentRepick.mjs";
 import { waitMoneyStop } from "../../lib/order-money.mjs";
 import { routeLines } from "./routing.mjs";
 
@@ -92,8 +91,10 @@ export async function applyWaitingReroutes(ctx, id, order, helpers) {
     const qty = Math.max(1, Number(line.qty) || 1);
     const pieces = routeLines([{ key, qty, isFootwear: r.isFootwear }], { [key]: available })[0] || [];
     const routable = pieces.some((p) => p.locationId);
-    // A customer who chose to wait (S179, Junid 29 Dec 2026): never picked on a held order, or with money back or wanted back.
-    if (routable && customerChoseToWait(order, i, line)) {
+    // A line Jamie spoke to the customer about (S179, Junid 29 Dec 2026): never picked on a held order, or with money back or
+    // wanted back. Any record of theirs, not only "chose to wait": who waited and then asked for a refund reads otherwise.
+    const said = order.jimmyStatus?.[i];
+    if (routable && said && (!said.pid || String(said.pid) === String(line.pid))) {
       const stop = isHeld(order) ? "the order is on hold" : await waitMoneyStop(ctx.moneyRecords, order, i);
       if (stop) { ctx.log(`  · ${orderLabel(order)} line ${i + 1}: stock is here for a waiting customer, not picked: ${stop}`); continue; }
     }
