@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { ensureLabelCode } from "./labelNumber.mjs";
 import { chooseSide, coverUnder, DESIGN, FRAME_INSET, numberExif, numberOn, numberText, pillBox, stampPhoto } from "./pill.mjs";
 import { stampForPost, summary } from "./stamp.mjs";
-import { socialRegion } from "./social.mjs";
+import { socialRegion, withoutNumber } from "./social.mjs";
 import { websitePhotoSource } from "./website.mjs";
 
 const sharp = createRequire(import.meta.url)("sharp");
@@ -147,7 +147,35 @@ describe("a post never waits on it", () => {
   it("has an off switch for each channel alone", async () => {
     const db = fakeDb({ config: { photoNumber: { whatsapp: false } }, products: { a: product("A", "00041487") } }), bytes = await picture();
     expect(await stampForPost({ ...base, db, bytes })).toMatchObject({ stamped: false, why: "off" });
-    expect((await stampForPost({ ...base, db, bytes, channel: "social" })).stamped).toBe(true);
+    expect((await stampForPost({ ...base, db: fakeDb({ config: { photoNumber: { social: true } }, products: { a: product("A", "00041487") } }), bytes, channel: "social" })).stamped).toBe(true);
+  });
+  it.each([["whatsapp", true], ["website", true], ["social", false], ["tiktok", false]])("a missing or unreadable switch: %s draws = %s", async (channel, draws) => {
+    const tree = { products: { a: product("A", "00041487") } }, bytes = await picture(), good = fakeDb(tree);
+    const broken = { ref: (p) => (p.startsWith("config/") ? { once: async () => { throw new Error("down"); } } : good.ref(p)) };
+    for (const db of [good, broken]) expect((await stampForPost({ ...base, db, bytes, channel })).stamped).toBe(draws);
+  });
+});
+
+describe("a picture stored with the number, used again (TikTok)", () => {
+  const url = "https://firebasestorage.googleapis.com/v0/b/b/o/aiStudio%2Fsocial%2Fweekly%2F2026-12-21-feed-rl--K1.jpg?alt=media&token=t";
+  const tree = (tiktok, art = "https://x/art.jpg") => ({ config: { photoNumber: { tiktok } }, social_weekly: { relabel: { "-K1": { newUrl: art } } }, products: { a: product("A", "00041487") } });
+  const boxed = async () => (await stampForPost({ sharp, pid: "a", channel: "whatsapp", cover: null, ledger, db: fakeDb({ products: { a: product("A", "00041487") } }), bytes: await picture(1080, 1350) })).bytes;
+  const run = async (db, bytes, o = {}) => withoutNumber({ db, sharp, url, bytes, channel: "tiktok", fetchImage: async () => picture(1080, 1920), ...o });
+  it("comes from the clean art, cut to the feed window", async () => {
+    const out = await run(fakeDb(tree(false)), await boxed());
+    expect(await numberOn(sharp, out)).toBeNull();
+    expect(await sharp(out).metadata()).toMatchObject({ width: 1080, height: 1350 });
+  });
+  it("is left alone with the switch on, or with no number on it", async () => {
+    const b = await boxed(), clean = await picture();
+    expect(await run(fakeDb(tree(true)), b)).toBe(b);
+    expect(await run(fakeDb(tree(false)), clean)).toBe(clean);
+  });
+  it("is refused when there is no clean original", async () => {
+    const b = await boxed();
+    await expect(run(fakeDb(tree(false, null)), b)).rejects.toMatchObject({ gone: true });
+    await expect(run(fakeDb(tree(false)), b, { url: "https://x/o/aiStudio%2Fsocial%2Fweekly%2F2026-12-26-feed-p1.jpg" })).rejects.toMatchObject({ gone: true });
+    await expect(run(fakeDb(tree(false)), b, { fetchImage: async () => b })).rejects.toMatchObject({ gone: true });
   });
 });
 

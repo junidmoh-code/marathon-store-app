@@ -2,8 +2,9 @@
 // The one door every channel uses: (the photo's bytes, the product) → the bytes to post. Whatever goes wrong, the bytes
 // that came in go back out, the reason is logged and kept for the daily report.
 //
-// OFF SWITCH, one per channel, read at every post (no restart): config/photoNumber/{whatsapp|social|tiktok|website} = false.
-// A switch that cannot be read counts as on; a number that cannot be read posts without one.
+// SWITCH, one per channel, read at every post (no restart): config/photoNumber/{whatsapp|social|tiktok|website} = true | false.
+// A switch that is missing or cannot be read takes the channel's default: social and TikTok OFF (Junid, 30 Dec 2026: no
+// number on social media posts), WhatsApp and the website ON. A number that cannot be read posts without one.
 // marathon-group-poster carries a byte-for-byte copy (src/photonumber/): change both together.
 import { execFile } from "node:child_process";
 import fs from "node:fs";
@@ -14,6 +15,7 @@ import { ensureLabelCode, isLabelCode } from "./labelNumber.mjs";
 import { chooseSide, coverUnder, numberOn, numberText, pillBox, stampPhoto } from "./pill.mjs";
 
 export const CHANNELS = Object.freeze(["whatsapp", "social", "tiktok", "website"]);
+export const DEFAULT_ON = Object.freeze({ whatsapp: true, social: false, tiktok: false, website: true });
 export const LEDGER = process.env.PHOTO_NUMBER_LEDGER || path.join(os.homedir(), ".marathon-photo-number", "stamps.jsonl");
 const CHILD = path.join(path.dirname(fileURLToPath(import.meta.url)), "mask-child.mjs");
 const STEP_MS = 15_000, MIN_FREE = 20; // % of memory free below which the outline is not looked for (Jamie comes first)
@@ -25,7 +27,10 @@ const within = (p, ms, what) => {
 
 export async function channelOn(db, channel) {
   if (!CHANNELS.includes(channel)) throw new Error(`unknown channel ${channel}`);
-  try { return (await within(db.ref(`config/photoNumber/${channel}`).once("value"), STEP_MS, "the switch")).val() !== false; } catch { return true; }
+  try {
+    const v = (await within(db.ref(`config/photoNumber/${channel}`).once("value"), STEP_MS, "the switch")).val();
+    return typeof v === "boolean" ? v : DEFAULT_ON[channel];
+  } catch { return DEFAULT_ON[channel]; }
 }
 
 function freeMemory() {

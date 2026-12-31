@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import { adminRequire } from "../adminRequire.mjs";
 import { buildQueue } from "./tiktokQueue.mjs";
 import { toPhoto, toVideo } from "./tiktokQueueMedia.mjs";
+import { withoutNumber } from "../photoNumber/social.mjs";
 import {
   BATCH_ID_RE, PER_BATCH, PHOTO_H, PHOTO_MAX_BYTES, PHOTO_MAX_ITEMS, PHOTO_W, POST_ID_RE, SLOT_NAMES, SLOT_READY,
   batchId, batchOrder, carryOver, isVertical, pickBatch, sast, slotFor, tiktokCaption, videoPlan,
@@ -103,7 +104,9 @@ async function prepare(c) {
       if (why) log(`  ${c.key}: re-encoded video (${why})`);
     } else {
       const tmp = `${dest}.part`;
-      writeFileSync(tmp, await toPhoto(raw));
+      // a reused picture stored with the product number goes out as its clean original (TikTok's switch off)
+      const load = adminRequire(import.meta.url);
+      writeFileSync(tmp, await toPhoto(await withoutNumber({ db: load("firebase-admin").database(), sharp: load("sharp"), url: c.urls[i], bytes: raw, channel: "tiktok", fetchImage: download })));
       renameSync(tmp, dest);
     }
   }

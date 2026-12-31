@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { stampForPost } from "../photoNumber/stamp.mjs";
-import { socialRegion } from "../photoNumber/social.mjs";
+import { feedWindow, socialRegion } from "../photoNumber/social.mjs";
 import { numberExif, numberOn } from "../photoNumber/pill.mjs";
 const require = createRequire(new URL("../../functions/package.json", import.meta.url));
 const admin = require("firebase-admin");
@@ -174,8 +174,7 @@ try {
     const art = await getBytes(rl.r.newUrl);
     const meta = await sharp(art).metadata();
     if (Math.abs(meta.width / meta.height - 9 / 16) > 0.02) throw new Error(`relabelled art is ${meta.width}x${meta.height}, not 9:16`);
-    const k = meta.height / 1920, ch = Math.round(1350 * k);   // central 4:5 window of the 9:16 art, scaled to the art's own size
-    const buf = format === "feed" ? await sharp(art).extract({ left: 0, top: Math.round(235 * k), width: meta.width, height: Math.min(ch, meta.height - Math.round(235 * k)) }).resize(1080, 1350, { fit: "cover" }).jpeg({ quality: 92 }).toBuffer() : art;
+    const buf = format === "feed" ? await feedWindow(sharp, art) : art;
     // One product: its number goes on the copy that is posted. Several products in one picture have no one number.
     const st = rl.r.pids.length === 1 ? await numbered(buf, rl.r.pids[0], await socialRegion(sharp, buf)) : { bytes: buf, stamped: false };
     const imageUrl = format === "feed" || st.stamped ? await upload(st.bytes, `${slot.key}-rl-${rl.relabel}.jpg`) : rl.r.newUrl;
