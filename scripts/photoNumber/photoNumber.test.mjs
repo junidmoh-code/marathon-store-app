@@ -171,6 +171,10 @@ describe("a picture stored with the number, used again (TikTok)", () => {
     expect(await run(fakeDb(tree(true)), b)).toBe(b);
     expect(await run(fakeDb(tree(false)), clean)).toBe(clean);
   });
+  it("leaves a file that is no picture to the caller", async () => {
+    const junk = Buffer.from("no");
+    expect(await run(fakeDb(tree(false)), junk)).toBe(junk);
+  });
   it("is refused when there is no clean original", async () => {
     const b = await boxed();
     await expect(run(fakeDb(tree(false, null)), b)).rejects.toMatchObject({ gone: true });

@@ -26,11 +26,17 @@ const RELABELLED = /\/aiStudio\/social\/weekly\/[^/]*-(story|feed)-rl-([^/]+)\.j
  * → the bytes to post. No clean art to be had: throws with `gone` set (the picture must not go out with the number).
  */
 export async function withoutNumber({ db, sharp, url, bytes, channel, fetchImage }) {
-  if (!(await numberOn(sharp, bytes)) || (await channelOn(db, channel))) return bytes;
+  // (a file that cannot be read as a picture is the caller's to refuse, as before)
+  const on = await numberOn(sharp, bytes).catch(() => null);
+  if (!on || (await channelOn(db, channel))) return bytes;
   const gone = (why) => Object.assign(new Error(`this picture has the product number on it and ${why}`), { gone: true });
   const m = RELABELLED.exec(decodeURIComponent(new URL(url).pathname));
   if (!m) throw gone("has no clean original");
-  const art = (await db.ref(`social_weekly/relabel/${m[2]}/newUrl`).once("value")).val();
+  let t;
+  const art = await Promise.race([
+    db.ref(`social_weekly/relabel/${m[2]}/newUrl`).once("value").then((s) => s.val()),
+    new Promise((_, no) => { t = setTimeout(() => no(new Error("the database did not answer")), 15_000); }),
+  ]).catch((e) => { throw Object.assign(e, { service: true }); }).finally(() => clearTimeout(t)); // our side: no attempt is counted
   if (!art) throw gone("its clean original is not recorded");
   const clean = await fetchImage(art);
   if (await numberOn(sharp, clean)) throw gone("so has its original");
