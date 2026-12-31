@@ -40,7 +40,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminRequire } from "../adminRequire.mjs";
 import { stampForPost } from "../photoNumber/stamp.mjs";
-import { socialRegion } from "../photoNumber/social.mjs";
+import { socialRegion, withoutNumber } from "../photoNumber/social.mjs";
 import {
   MAX_ATTEMPTS, PER_SLOT, PHOTO_MAX_H, PHOTO_MAX_W, STUCK_MS, VIDEO_MAX_S, VIDEO_MIN_S, alertsFor, backoff, buildQueue, classifyPost, counts, pickNext, retryable, slotGap, tiktokText,
 } from "./tiktokQueue.mjs";
@@ -270,6 +270,11 @@ async function numbered(raw, pid) {
   } catch (e) { log(`photo number: ${pid} goes out WITHOUT its number (${e.message})`); return raw; }
 }
 
+/** A reused picture that was stored with the number goes out as its clean original while TikTok's switch is off. */
+async function clean(url, raw) {
+  return withoutNumber({ db: numberDb, sharp: adminRequire(import.meta.url)("sharp"), url, bytes: raw, channel: "tiktok", fetchImage: download });
+}
+
 /** JPEG within 1080x1920, whatever came in (PNG, WebP, oversize). */
 async function photoBytes(buf) {
   const sharp = adminRequire(import.meta.url)("sharp");
@@ -327,7 +332,7 @@ async function postOne(c, ledger) {
     for (const url of c.urls) {
       const raw = await download(url);
       let bytes = raw;
-      if (c.media === "PHOTO") bytes = await photoBytes(await numbered(raw, c.pid));
+      if (c.media === "PHOTO") bytes = await photoBytes(await numbered(await clean(url, raw), c.pid));
       else { const bad = checkVideo(raw); if (bad) throw new Error(`video not usable: ${bad}`); }
       const up = await retrying("upload", () => local(`/tiktok/media?type=${c.media === "PHOTO" ? "jpg" : "mp4"}`, { method: "POST", body: bytes, type: "application/octet-stream" }));
       if (up.status !== 200) { const e = new Error(`upload refused: HTTP ${up.status} ${up.json?.error || ""}`.trim()); e.service = up.status !== 400; throw e; }
