@@ -158,7 +158,7 @@ describe("a post never waits on it", () => {
 
 describe("a picture stored with the number, used again (TikTok)", () => {
   const url = "https://firebasestorage.googleapis.com/v0/b/b/o/aiStudio%2Fsocial%2Fweekly%2F2026-12-21-feed-rl--K1.jpg?alt=media&token=t";
-  const tree = (tiktok, art = "https://x/art.jpg") => ({ config: { photoNumber: { tiktok } }, social_weekly: { relabel: { "-K1": { newUrl: art } } }, products: { a: product("A", "00041487") } });
+  const tree = (tiktok, art = "https://x/art.jpg", price = 900) => ({ config: { photoNumber: { tiktok } }, social_weekly: { relabel: { "-K1": { newUrl: art, newPrices: [price] } }, log: { "2026-12-21-feed": { relabel: "-K1", priceRand: [900] } } }, products: { a: product("A", "00041487") } });
   const boxed = async () => (await stampForPost({ sharp, pid: "a", channel: "whatsapp", cover: null, ledger, db: fakeDb({ products: { a: product("A", "00041487") } }), bytes: await picture(1080, 1350) })).bytes;
   const run = async (db, bytes, o = {}) => withoutNumber({ db, sharp, url, bytes, channel: "tiktok", fetchImage: async () => picture(1080, 1920), ...o });
   it("comes from the clean art, cut to the feed window", async () => {
@@ -180,6 +180,8 @@ describe("a picture stored with the number, used again (TikTok)", () => {
     await expect(run(fakeDb(tree(false, null)), b)).rejects.toMatchObject({ gone: true });
     await expect(run(fakeDb(tree(false)), b, { url: "https://x/o/aiStudio%2Fsocial%2Fweekly%2F2026-12-26-feed-p1.jpg" })).rejects.toMatchObject({ gone: true });
     await expect(run(fakeDb(tree(false)), b, { fetchImage: async () => b })).rejects.toMatchObject({ gone: true });
+    await expect(run(fakeDb(tree(false)), b, { fetchImage: async () => Buffer.from("no") })).rejects.toMatchObject({ gone: true });
+    await expect(run(fakeDb(tree(false, "https://x/art.jpg", 800)), b)).rejects.toMatchObject({ gone: true });
   });
 });
 

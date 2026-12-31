@@ -18,7 +18,7 @@ export async function feedWindow(sharp, art) {
   return sharp(art).extract({ left: 0, top, width, height: Math.min(Math.round(1350 * k), height - top) }).resize(1080, 1350, { fit: "cover" }).jpeg({ quality: 92 }).toBuffer();
 }
 
-const RELABELLED = /\/aiStudio\/social\/weekly\/[^/]*-(story|feed)-rl-([^/]+)\.jpg$/;
+const RELABELLED = /\/aiStudio\/social\/weekly\/([^/]*-(story|feed))-rl-([^/]+)\.jpg$/;
 
 /**
  * A picture Instagram already posted is used again for TikTok. Some (17 to 29 Dec 2026) were stored with the number
@@ -32,13 +32,18 @@ export async function withoutNumber({ db, sharp, url, bytes, channel, fetchImage
   const gone = (why) => Object.assign(new Error(`this picture has the product number on it and ${why}`), { gone: true });
   const m = RELABELLED.exec(decodeURIComponent(new URL(url).pathname));
   if (!m) throw gone("has no clean original");
+  const [, slot, format, key] = m;
   let t;
-  const art = await Promise.race([
-    db.ref(`social_weekly/relabel/${m[2]}/newUrl`).once("value").then((s) => s.val()),
+  const [rec, posted] = await Promise.race([
+    Promise.all([`social_weekly/relabel/${key}`, `social_weekly/log/${slot}`].map((p) => db.ref(p).once("value").then((s) => s.val()))),
     new Promise((_, no) => { t = setTimeout(() => no(new Error("the database did not answer")), 15_000); }),
   ]).catch((e) => { throw Object.assign(e, { service: true }); }).finally(() => clearTimeout(t)); // our side: no attempt is counted
-  if (!art) throw gone("its clean original is not recorded");
-  const clean = await fetchImage(art);
-  if (await numberOn(sharp, clean)) throw gone("so has its original");
-  return m[1] === "feed" ? feedWindow(sharp, clean) : clean;
+  if (!rec?.newUrl) throw gone("its clean original is not recorded");
+  // the art can be drawn again at another price: it must show what the posted picture showed
+  const prices = (v) => JSON.stringify([].concat(v || []).map(Number));
+  if (posted?.relabel !== key || prices(posted.priceRand) !== prices(rec.newPrices)) throw gone("its original now shows another price");
+  const clean = await fetchImage(rec.newUrl);
+  const still = await numberOn(sharp, clean).catch(() => { throw gone("its original cannot be read"); });
+  if (still) throw gone("so has its original");
+  return format === "feed" ? feedWindow(sharp, clean) : clean;
 }
